@@ -56,6 +56,11 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'update'])->name('admin.farmers.update');
         Route::delete('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'destroy'])->name('admin.farmers.destroy');
 
+        // RSBSA Enrollment Form (01-2024) Routes
+        Route::get('/farmers/{farmer}/rsbsa-form', [App\Http\Controllers\Admin\RsbsaFormController::class, 'data'])->name('admin.farmers.rsbsa-form.data');
+        Route::post('/farmers/{farmer}/rsbsa-form', [App\Http\Controllers\Admin\RsbsaFormController::class, 'save'])->name('admin.farmers.rsbsa-form.save');
+        Route::get('/farmers/{farmer}/rsbsa-form/print', [App\Http\Controllers\Admin\RsbsaFormController::class, 'printForm'])->name('admin.farmers.rsbsa-form.print');
+
         // Points Management Routes
         Route::get('/points-management', [App\Http\Controllers\Admin\PointsManagementController::class, 'index'])->name('admin.points-management');
         Route::post('/points/award', [App\Http\Controllers\Admin\PointsManagementController::class, 'awardPoints'])->name('admin.points.award');
@@ -79,7 +84,11 @@ Route::middleware(['auth'])->group(function () {
 
         // Farm Routes
         Route::get('/farms', [App\Http\Controllers\Admin\FarmController::class, 'index'])->name('admin.farms');
+        Route::get('/farms/audit-logs', [App\Http\Controllers\Admin\FarmController::class, 'auditLogs'])->name('admin.farms.audit-logs');
+        Route::get('/farms/report/preview', [App\Http\Controllers\Admin\FarmController::class, 'reportPreview'])->name('admin.farms.report.preview');
+        Route::get('/farms/report/print', [App\Http\Controllers\Admin\FarmController::class, 'printReport'])->name('admin.farms.report.print');
         Route::get('/farms/{farm}', [App\Http\Controllers\Admin\FarmController::class, 'show'])->name('admin.farms.show');
+        Route::put('/farms/{farm}', [App\Http\Controllers\Admin\FarmController::class, 'update'])->name('admin.farms.update');
 
         // Program Routes
         Route::get('/programs', [App\Http\Controllers\Admin\ProgramController::class, 'index'])->name('admin.programs');
@@ -114,6 +123,9 @@ Route::middleware(['auth'])->group(function () {
 
         // Distribution Record Items Routes (Detailed List)
         Route::get('/distribution-records/{distributionRecord}/items', [App\Http\Controllers\Admin\DistributionRecordItemController::class, 'index'])->name('admin.distribution-records.items');
+        Route::get('/distribution-records/{distributionRecord}/audit-logs', [App\Http\Controllers\Admin\DistributionRecordItemController::class, 'auditLogs'])->name('admin.distribution-records.audit-logs');
+        Route::get('/distribution-records/{distributionRecord}/report/preview', [App\Http\Controllers\Admin\DistributionRecordItemController::class, 'reportPreview'])->name('admin.distribution-records.report.preview');
+        Route::get('/distribution-records/{distributionRecord}/report/print', [App\Http\Controllers\Admin\DistributionRecordItemController::class, 'printReport'])->name('admin.distribution-records.report.print');
         Route::post('/distribution-record-items', [App\Http\Controllers\Admin\DistributionRecordItemController::class, 'store'])->name('admin.distribution-record-items.store');
         Route::put('/distribution-record-items/{distributionRecordItem}', [App\Http\Controllers\Admin\DistributionRecordItemController::class, 'update'])->name('admin.distribution-record-items.update');
         Route::delete('/distribution-record-items/{distributionRecordItem}', [App\Http\Controllers\Admin\DistributionRecordItemController::class, 'destroy'])->name('admin.distribution-record-items.destroy');
@@ -171,6 +183,9 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/crop-damage-records/{cropDamageRecord}', [App\Http\Controllers\Admin\CropDamageRecordController::class, 'destroy'])->name('admin.crop-damage-records.destroy');
 
         // Crop Damage Record Items Routes (Files inside folders)
+        Route::get('/crop-damage-records/{cropDamageRecord}/audit-logs', [App\Http\Controllers\Admin\CropDamageRecordItemController::class, 'auditLogs'])->name('admin.crop-damage-records.audit-logs');
+        Route::get('/crop-damage-records/{cropDamageRecord}/report/preview', [App\Http\Controllers\Admin\CropDamageRecordItemController::class, 'reportPreview'])->name('admin.crop-damage-records.report.preview');
+        Route::get('/crop-damage-records/{cropDamageRecord}/report/print', [App\Http\Controllers\Admin\CropDamageRecordItemController::class, 'printReport'])->name('admin.crop-damage-records.report.print');
         Route::post('/crop-damage-records/{cropDamageRecord}/items', [App\Http\Controllers\Admin\CropDamageRecordItemController::class, 'store'])->name('admin.crop-damage-record-items.store');
         Route::put('/crop-damage-record-items/{cropDamageRecordItem}', [App\Http\Controllers\Admin\CropDamageRecordItemController::class, 'update'])->name('admin.crop-damage-record-items.update');
         Route::delete('/crop-damage-record-items/{cropDamageRecordItem}', [App\Http\Controllers\Admin\CropDamageRecordItemController::class, 'destroy'])->name('admin.crop-damage-record-items.destroy');
@@ -189,6 +204,9 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/monitoring-folders/{folder}', [App\Http\Controllers\Admin\CropMonitoringFolderController::class, 'destroy'])->name('admin.monitoring-folders.destroy');
 
         // Crop Monitoring Items (Timeline Entries) Routes
+        Route::get('/monitoring-folders/{cropMonitoringFolder}/audit-logs', [App\Http\Controllers\Admin\CropMonitoringItemController::class, 'auditLogs'])->name('admin.monitoring-folders.audit-logs');
+        Route::get('/monitoring-folders/{cropMonitoringFolder}/report/preview', [App\Http\Controllers\Admin\CropMonitoringItemController::class, 'reportPreview'])->name('admin.monitoring-folders.report.preview');
+        Route::get('/monitoring-folders/{cropMonitoringFolder}/report/print', [App\Http\Controllers\Admin\CropMonitoringItemController::class, 'printReport'])->name('admin.monitoring-folders.report.print');
         Route::post('/monitoring-folders/{folder}/items', [App\Http\Controllers\Admin\CropMonitoringItemController::class, 'store'])->name('admin.monitoring-items.store');
         Route::put('/monitoring-items/{item}', [App\Http\Controllers\Admin\CropMonitoringItemController::class, 'update'])->name('admin.monitoring-items.update');
         Route::delete('/monitoring-items/{item}', [App\Http\Controllers\Admin\CropMonitoringItemController::class, 'destroy'])->name('admin.monitoring-items.destroy');

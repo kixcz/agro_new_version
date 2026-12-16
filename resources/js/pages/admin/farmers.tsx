@@ -295,7 +295,8 @@ export default function Farmers() {
             return;
         }
 
-        router.put(`/admin/farmers/${selectedFarmer.id}`, formData, {
+        router.post(`/admin/farmers/${selectedFarmer.id}`, { ...formData, _method: 'put' }, {
+            forceFormData: true,
             preserveScroll: false,
             onSuccess: () => {
                 setIsEditModalOpen(false);

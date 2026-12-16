@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Farm;
 use App\Models\FarmParcel;
 use App\Models\Farmer;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 use Inertia\Inertia;
 
 class FarmController extends Controller
@@ -184,7 +188,206 @@ class FarmController extends Controller
         $farm->load(['farmer', 'farmParcels']);
 
         return Inertia::render('admin/farms/show', [
-            'farm' => $farm
+            'farm' => $farm,
+            'auditLogs' => $this->fetchFarmAuditLogs($farm->id),
         ]);
+    }
+
+    /**
+     * Update farm details and record exact field-level changes in AuditLog.
+     */
+    public function update(Request $request, Farm $farm): RedirectResponse
+    {
+        $validated = $request->validate([
+            'farm_name' => 'required|string|max:255',
+        ]);
+
+        $oldValues = [];
+        $newValues = [];
+        foreach ($validated as $key => $val) {
+            $prev = $farm->{$key};
+            if ((string) ($prev ?? '') !== (string) ($val ?? '')) {
+                $oldValues[$key] = $prev ?? '';
+                $newValues[$key] = $val ?? '';
+            }
+        }
+
+        $farm->update($validated);
+
+        if (!empty($newValues)) {
+            $user = $request->user();
+            $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+            $fields = implode(', ', array_keys($newValues));
+
+            AuditLog::create([
+                'user_id' => $user?->id,
+                'user_type' => $user?->role?->name ?? 'admin',
+                'event' => 'updated',
+                'module' => 'farms',
+                'model_type' => Farm::class,
+                'model_id' => $farm->id,
+                'old_values' => $oldValues,
+                'new_values' => $newValues,
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'description' => "{$userName} updated farm #{$farm->id} ({$fields})",
+            ]);
+        }
+
+        return back()->with('success', 'Farm details updated and change recorded.');
+    }
+
+    /**
+     * Return farm audit & download history (optionally scoped to a single farm).
+     */
+    public function auditLogs(Request $request): JsonResponse
+    {
+        $farmId = $request->integer('farm_id') ?: null;
+
+        return response()->json([
+            'audit_logs' => $this->fetchFarmAuditLogs($farmId),
+        ]);
+    }
+
+    /**
+     * Return structured farm rows for the live Report Configurator preview.
+     */
+    public function reportPreview(Request $request): JsonResponse
+    {
+        $farmId = $request->integer('farm_id') ?: null;
+        $rows = $this->buildFarmReportRows($farmId);
+
+        return response()->json([
+            'rows' => $rows,
+            'total_farms' => count($rows),
+            'total_parcels' => collect($rows)->sum('parcel_count'),
+            'total_area' => round(collect($rows)->sum('total_area_raw'), 2),
+        ]);
+    }
+
+    /**
+     * Render the formal printable/PDF Farm Report with configurable heading & columns,
+     * and record who downloaded what in AuditLog.
+     */
+    public function printReport(Request $request): View
+    {
+        $farmId = $request->integer('farm_id') ?: null;
+        $rows = $this->buildFarmReportRows($farmId);
+
+        $defaultColumns = ['fid', 'farm_name', 'farmer_name', 'rsbsa_number', 'location', 'parcel_count', 'total_area', 'ownership_type'];
+        $columnsParam = $request->get('columns');
+        $selectedColumns = is_string($columnsParam) && trim($columnsParam) !== ''
+            ? array_values(array_filter(explode(',', $columnsParam)))
+            : $defaultColumns;
+
+        $config = [
+            'agency' => $request->get('agency', 'Office of the City Agriculturist'),
+            'title' => $request->get('title', $farmId ? 'Official Farm Profile & Parcel Report' : 'Master Registry of Farms Report'),
+            'subtitle' => $request->get('subtitle', 'Registry System for Basic Sectors in Agriculture (AgroProfiler)'),
+            'orientation' => $request->get('orientation', 'landscape') === 'portrait' ? 'portrait' : 'landscape',
+            'prepared_by' => $request->get('prepared_by', trim(($request->user()?->first_name ?? '') . ' ' . ($request->user()?->last_name ?? '')) ?: 'System Administrator'),
+            'noted_by' => $request->get('noted_by', 'City / Municipal Agriculturist'),
+            'columns' => $selectedColumns,
+            'generated_at' => now()->format('F d, Y h:i A'),
+        ];
+
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+        $scopeLabel = $farmId ? "Farm #{$farmId} Report" : "All Farms Report (" . count($rows) . " farms)";
+
+        AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => 'downloaded',
+            'module' => 'farms',
+            'model_type' => Farm::class,
+            'model_id' => $farmId ?? 0,
+            'old_values' => null,
+            'new_values' => [
+                'report_title' => $config['title'],
+                'scope' => $scopeLabel,
+                'columns' => implode(', ', $selectedColumns),
+                'orientation' => $config['orientation'],
+            ],
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} downloaded {$scopeLabel}: \"{$config['title']}\"",
+        ]);
+
+        return view('pdf.farm-report', [
+            'rows' => $rows,
+            'config' => $config,
+            'summary' => [
+                'total_farms' => count($rows),
+                'total_parcels' => collect($rows)->sum('parcel_count'),
+                'total_area' => round(collect($rows)->sum('total_area_raw'), 2),
+            ],
+        ]);
+    }
+
+    protected function buildFarmReportRows(?int $farmId = null): array
+    {
+        $query = Farm::with(['farmer', 'farmParcels'])->orderBy('farm_name');
+        if ($farmId) {
+            $query->where('id', $farmId);
+        }
+
+        return $query->get()->map(function (Farm $farm) {
+            $parcels = $farm->farmParcels ?? collect();
+            $totalArea = round((float) $parcels->sum('total_farm_area'), 2);
+            $barangays = $parcels->pluck('barangay')->filter()->unique()->implode(', ');
+            $farmTypes = $parcels->pluck('farm_type')->filter()->unique()->implode(', ');
+            $ownershipTypes = $parcels->pluck('ownership_type')->filter()->unique()->implode(', ');
+            $hasOrganic = $parcels->where('is_organic_practitioner', true)->count() > 0;
+
+            return [
+                'id' => $farm->id,
+                'fid' => $farm->fid ?? ('FARM-' . str_pad((string) $farm->id, 4, '0', STR_PAD_LEFT)),
+                'farm_name' => $farm->farm_name,
+                'farmer_name' => trim(($farm->farmer?->first_name ?? '') . ' ' . ($farm->farmer?->last_name ?? '')) ?: 'Unassigned',
+                'rsbsa_number' => $farm->farmer?->rsbsa_number ?: '—',
+                'location' => $barangays ?: ($farm->farmer?->barangay ?: '—'),
+                'parcel_count' => $parcels->count(),
+                'total_area_raw' => $totalArea,
+                'total_area' => number_format($totalArea, 2) . ' ha',
+                'farm_type' => $farmTypes ?: '—',
+                'ownership_type' => $ownershipTypes ?: '—',
+                'organic_status' => $hasOrganic ? 'Organic' : 'Conventional',
+                'created_at' => $farm->created_at ? $farm->created_at->format('M d, Y') : '—',
+            ];
+        })->values()->toArray();
+    }
+
+    protected function fetchFarmAuditLogs(?int $farmId = null): array
+    {
+        $query = AuditLog::with('user')
+            ->where('module', 'farms')
+            ->latest()
+            ->limit(60);
+
+        if ($farmId) {
+            $query->where(function ($q) use ($farmId) {
+                $q->where('model_id', $farmId)
+                  ->orWhere('model_id', 0);
+            });
+        }
+
+        return $query->get()->map(function (AuditLog $log) {
+            $userName = $log->user
+                ? trim(($log->user->first_name ?? '') . ' ' . ($log->user->last_name ?? '')) ?: $log->user->email
+                : 'System';
+
+            return [
+                'id' => $log->id,
+                'event' => $log->event,
+                'user_name' => $userName,
+                'user_role' => $log->user_type ?? 'admin',
+                'description' => $log->description,
+                'old_values' => $log->old_values ?? [],
+                'new_values' => $log->new_values ?? [],
+                'created_at' => $log->created_at?->format('M d, Y h:i A'),
+                'created_at_human' => $log->created_at?->diffForHumans(),
+            ];
+        })->values()->toArray();
     }
 }

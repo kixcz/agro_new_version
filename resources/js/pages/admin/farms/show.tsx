@@ -1,11 +1,13 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Farm, type Farmer, type FarmParcel } from '@/types';
-import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, User, MapPin, Award, FileText, QrCode } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { ArrowLeft, User, MapPin, Award, FileText, QrCode, Pencil, History } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import {
     Dialog,
@@ -15,6 +17,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { useState } from 'react';
+import { RsbsaFormModal } from '@/components/rsbsa-form-modal';
+import { FarmReportModal } from '@/components/farm-report-modal';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -32,7 +36,29 @@ export default function FarmProfile() {
     }>().props;
 
     const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+    const [isRsbsaModalOpen, setIsRsbsaModalOpen] = useState(false);
+    const [isFarmReportOpen, setIsFarmReportOpen] = useState(false);
+    const [farmReportTab, setFarmReportTab] = useState<'config' | 'history'>('config');
+    const [isEditFarmOpen, setIsEditFarmOpen] = useState(false);
+    const [editFarmName, setEditFarmName] = useState(farm.farm_name || '');
+    const [savingFarm, setSavingFarm] = useState(false);
     const [selectedParcel, setSelectedParcel] = useState<any>(null);
+
+    const handleSaveFarmDetails = () => {
+        if (!editFarmName.trim()) return;
+        setSavingFarm(true);
+        router.put(
+            `/admin/farms/${farm.id}`,
+            { farm_name: editFarmName.trim() },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setIsEditFarmOpen(false);
+                },
+                onFinish: () => setSavingFarm(false),
+            },
+        );
+    };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -68,8 +94,106 @@ export default function FarmProfile() {
                                     </div>
                                 </div>
                             </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        setEditFarmName(farm.farm_name || '');
+                                        setIsEditFarmOpen(true);
+                                    }}
+                                    className="gap-1.5"
+                                >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                    Edit Farm
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        setFarmReportTab('history');
+                                        setIsFarmReportOpen(true);
+                                    }}
+                                    className="gap-1.5"
+                                >
+                                    <History className="h-3.5 w-3.5" />
+                                    History
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        setFarmReportTab('config');
+                                        setIsFarmReportOpen(true);
+                                    }}
+                                    className="gap-1.5"
+                                >
+                                    <FileText className="h-3.5 w-3.5" />
+                                    Farm Report
+                                </Button>
+                                {farm.farmer?.id && (
+                                    <Button
+                                        size="sm"
+                                        onClick={() => setIsRsbsaModalOpen(true)}
+                                        className="gap-1.5 bg-[#003725] text-white hover:bg-[#004d34]"
+                                    >
+                                        <FileText className="h-3.5 w-3.5" />
+                                        RSBSA Form
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                     </div>
+
+                    <FarmReportModal
+                        open={isFarmReportOpen}
+                        onOpenChange={setIsFarmReportOpen}
+                        farmId={farm.id}
+                        defaultTab={farmReportTab}
+                    />
+
+                    <Dialog open={isEditFarmOpen} onOpenChange={setIsEditFarmOpen}>
+                        <DialogContent className="sm:max-w-md">
+                            <DialogHeader>
+                                <DialogTitle>Edit Farm Details</DialogTitle>
+                                <DialogDescription>
+                                    Changes are automatically tracked in the farm audit log with your user name and timestamp.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-4 py-2">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="edit_farm_name">Farm Name</Label>
+                                    <Input
+                                        id="edit_farm_name"
+                                        value={editFarmName}
+                                        onChange={(e) => setEditFarmName(e.target.value)}
+                                        placeholder="Enter farm name"
+                                    />
+                                </div>
+                                <div className="flex justify-end gap-2">
+                                    <Button variant="outline" size="sm" onClick={() => setIsEditFarmOpen(false)}>
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        disabled={savingFarm || !editFarmName.trim()}
+                                        onClick={handleSaveFarmDetails}
+                                        className="bg-[#003725] text-white hover:bg-[#004d34]"
+                                    >
+                                        {savingFarm ? 'Saving...' : 'Save Changes'}
+                                    </Button>
+                                </div>
+                            </div>
+                        </DialogContent>
+                    </Dialog>
+
+                    {farm.farmer?.id && (
+                        <RsbsaFormModal
+                            farmerId={farm.farmer.id}
+                            open={isRsbsaModalOpen}
+                            onOpenChange={setIsRsbsaModalOpen}
+                        />
+                    )}
 
                     <div className="grid gap-6 p-6 md:grid-cols-2">
                         {/* Farmer Information */}

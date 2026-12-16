@@ -1,8 +1,9 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type DistributionRecord, type DistributionRecordItem, type AllocationPolicy } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, FileDown, MoreHorizontal, Pencil, Search, Trash2, CheckCircle2, Eye, ArrowUpDown } from 'lucide-react';
+import { ArrowLeft, FileDown, MoreHorizontal, Pencil, Search, Trash2, CheckCircle2, Eye, ArrowUpDown, FileText, History } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { DistributionReportModal } from '@/components/distribution-report-modal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -43,6 +44,8 @@ const DistributionRecordsItems = () => {
     const [isAcknowledgeModalOpen, setIsAcknowledgeModalOpen] = useState(false);
     const [isViewAckModalOpen, setIsViewAckModalOpen] = useState(false);
     const [isReportsModalOpen, setIsReportsModalOpen] = useState(false);
+    const [isFormalReportOpen, setIsFormalReportOpen] = useState(false);
+    const [formalReportTab, setFormalReportTab] = useState<'config' | 'history'>('config');
     const [selectedItem, setSelectedItem] = useState<DistributionRecordItem | null>(null);
     const [formData, setFormData] = useState({
         distribution_record_id: distributionRecord.id,
@@ -200,12 +203,45 @@ const DistributionRecordsItems = () => {
             <div className="flex h-full flex-1 flex-col gap-5 rounded-xl p-4 md:p-6">
                 <div className="glass-card rounded-2xl shadow-sm">
                     <div className="p-6">
-                        <div className="mb-4 flex items-center gap-2">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                             <Button variant="ghost" size="sm" onClick={() => router.get('/admin/distribution-records')}>
                                 <ArrowLeft className="h-4 w-4 mr-2" />
                                 Back
                             </Button>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        setFormalReportTab('history');
+                                        setIsFormalReportOpen(true);
+                                    }}
+                                    className="gap-1.5"
+                                >
+                                    <History className="h-4 w-4" />
+                                    Audit History
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    onClick={() => {
+                                        setFormalReportTab('config');
+                                        setIsFormalReportOpen(true);
+                                    }}
+                                    className="gap-1.5 bg-[#003725] text-white hover:bg-[#004d34]"
+                                >
+                                    <FileText className="h-4 w-4" />
+                                    Download Formal Report
+                                </Button>
+                            </div>
                         </div>
+
+                        <DistributionReportModal
+                            distributionRecordId={distributionRecord.id}
+                            distributionName={distributionRecord.distribution_name}
+                            open={isFormalReportOpen}
+                            onOpenChange={setIsFormalReportOpen}
+                            defaultTab={formalReportTab}
+                        />
                         
                         <div className="glass-card rounded-2xl overflow-hidden mb-6">
                             <div className="p-4 pb-3">

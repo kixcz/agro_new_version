@@ -41,8 +41,10 @@ import {
     ArrowRight,
     History,
     LineChart,
+    FileText,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { RsbsaFormModal } from '@/components/rsbsa-form-modal';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -275,6 +277,7 @@ export default function FarmerProfile() {
 
     const [activeTab, setActiveTab] = useState<ProfileTab>('overview');
     const [copiedRsbsa, setCopiedRsbsa] = useState(false);
+    const [isRsbsaModalOpen, setIsRsbsaModalOpen] = useState(false);
 
     const profile = farmer.profile || farmer;
     const address = farmer.address || farmer || {};
@@ -500,6 +503,15 @@ export default function FarmerProfile() {
                                     <span>QR Profile</span>
                                 </Button>
                             )}
+
+                            <Button
+                                size="sm"
+                                onClick={() => setIsRsbsaModalOpen(true)}
+                                className="h-8 gap-1.5 rounded-lg bg-[#003725] px-3 text-xs font-semibold text-white hover:bg-[#004d34]"
+                            >
+                                <FileText className="h-3.5 w-3.5" />
+                                <span>RSBSA Form</span>
+                            </Button>
 
                             <Button
                                 variant="outline"
@@ -1494,6 +1506,12 @@ export default function FarmerProfile() {
                     </div>
                 )}
             </div>
+
+            <RsbsaFormModal
+                farmerId={farmer.id}
+                open={isRsbsaModalOpen}
+                onOpenChange={setIsRsbsaModalOpen}
+            />
         </AppLayout>
     );
 }

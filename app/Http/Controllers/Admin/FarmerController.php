@@ -293,6 +293,16 @@ class FarmerController extends Controller
             $validated['enrollment_updated_at'] = now();
         }
 
+        // Handle 2x2 farmer profile picture upload
+        if ($request->hasFile('profile_picture')) {
+            if ($farmer->picture_id && str_starts_with($farmer->picture_id, '/storage/')) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete(str_replace('/storage/', '', $farmer->picture_id));
+            }
+            $path = $request->file('profile_picture')->store('farmer-pictures', 'public');
+            $validated['picture_id'] = '/storage/' . $path;
+        }
+        unset($validated['profile_picture']);
+
         $farmer->update($validated);
 
         // Broadcast real-time event
@@ -330,6 +340,7 @@ class FarmerController extends Controller
             'sex' => 'required|in:Male,Female,Other',
             'birthdate' => 'nullable|date',
             'picture_id' => 'nullable|string|max:255',
+            'profile_picture' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
             
             // Enrollment
             'enrollment_type' => 'nullable|in:new,updating',

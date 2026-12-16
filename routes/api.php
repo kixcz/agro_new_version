@@ -33,16 +33,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
-    
+
     Route::post('/logout', [AuthController::class, 'logout']);
-    
+
     Route::post('/ai/generate-image', [AiController::class, 'generateImage']);
     Route::post('/ai/generate-text', [AiController::class, 'generateText']);
-    
+
+    // Offline-First Synchronization & Geotagged Field Evidence Endpoints
+    Route::get('/offline-bootstrap', [SyncController::class, 'bootstrap']);
     Route::post('/sync', [SyncController::class, 'sync']);
+    Route::post('/evidence/upload', [SyncController::class, 'uploadEvidence']);
 
     Route::apiResource('farmers', FarmerController::class);
-    
+
     Route::get('/farmers/{farmer}/profile', [FarmerController::class, 'profile']);
     Route::put('/farmers/{farmer}/profile', [FarmerController::class, 'updateProfile']);
 });

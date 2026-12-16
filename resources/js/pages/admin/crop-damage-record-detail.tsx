@@ -20,9 +20,11 @@ import {
     LayoutGrid,
     List,
     Sprout,
-    AlertCircle
+    AlertCircle,
+    History,
 } from 'lucide-react';
 import { useState } from 'react';
+import { CropDamageReportModal } from '@/components/crop-damage-report-modal';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -75,6 +77,8 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
     const [isEditItemModalOpen, setIsEditItemModalOpen] = useState(false);
     const [isDeleteItemModalOpen, setIsDeleteItemModalOpen] = useState(false);
     const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+    const [isFormalReportOpen, setIsFormalReportOpen] = useState(false);
+    const [formalReportTab, setFormalReportTab] = useState<'config' | 'history'>('config');
     const [selectedItem, setSelectedItem] = useState<CropDamageRecordItem | null>(null);
     const [itemFormData, setItemFormData] = useState({
         photo: null as File | null,
@@ -205,10 +209,33 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
                                 </span>
                             </p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <Button variant="outline" size="sm" onClick={() => router.visit(route('admin.crop-damage-records'))}>
                                 <ArrowLeft className="mr-2 h-4 w-4" />
                                 Back
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setFormalReportTab('history');
+                                    setIsFormalReportOpen(true);
+                                }}
+                                className="gap-1.5"
+                            >
+                                <History className="h-4 w-4" />
+                                Audit History
+                            </Button>
+                            <Button
+                                size="sm"
+                                onClick={() => {
+                                    setFormalReportTab('config');
+                                    setIsFormalReportOpen(true);
+                                }}
+                                className="gap-1.5 bg-[#003725] text-white hover:bg-[#004d34]"
+                            >
+                                <FileText className="h-4 w-4" />
+                                Formal Report
                             </Button>
                             <Button size="sm" onClick={() => setIsCreateItemModalOpen(true)}>
                                 <Plus className="mr-2 h-4 w-4" />
@@ -216,6 +243,14 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
                             </Button>
                         </div>
                     </div>
+
+                    <CropDamageReportModal
+                        recordId={cropDamageRecord.crop_damage_record_id}
+                        recordName={cropDamageRecord.name}
+                        open={isFormalReportOpen}
+                        onOpenChange={setIsFormalReportOpen}
+                        defaultTab={formalReportTab}
+                    />
                     {cropDamageRecord.notes && (
                         <div className="glass-card rounded-2xl p-4 mt-3">
                             <p className="text-sm text-muted-foreground leading-relaxed">{cropDamageRecord.notes}</p>

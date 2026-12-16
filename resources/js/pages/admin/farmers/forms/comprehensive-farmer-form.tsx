@@ -183,6 +183,79 @@ export default function ComprehensiveFarmerForm({ formData, setFormData, errors,
                     </div>
                 </div>
                 <div className="grid gap-4 p-4 md:grid-cols-2">
+                    {/* 2x2 Farmer Profile Picture Upload */}
+                    <div className="md:col-span-2 flex flex-col sm:flex-row items-start sm:items-center gap-4 rounded-xl border border-dashed border-border bg-muted/20 p-4">
+                        <div className="relative flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-border bg-background shadow-xs">
+                            {formData.profile_picture_preview || formData.picture_id ? (
+                                <img
+                                    src={formData.profile_picture_preview || formData.picture_id}
+                                    alt="Farmer 2x2 Photo"
+                                    className="h-full w-full object-cover"
+                                />
+                            ) : (
+                                <div className="flex flex-col items-center justify-center text-center text-muted-foreground p-2">
+                                    <User className="h-7 w-7 mb-1 opacity-50" />
+                                    <span className="text-[10px] font-semibold leading-tight">2x2 Photo</span>
+                                </div>
+                            )}
+                        </div>
+                        <div className="flex-1 space-y-2">
+                            <div>
+                                <Label htmlFor="profile_picture" className="text-sm font-semibold">
+                                    Farmer Profile Picture (2x2 Photo)
+                                </Label>
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                    Upload a recent 2x2 ID photo (JPG, PNG, or WEBP, max 5MB). This photo is also used on the printable RSBSA Enrollment Form.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Input
+                                    id="profile_picture"
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/jpg,image/webp"
+                                    className="max-w-xs h-9 text-xs cursor-pointer"
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (!file) return;
+                                        if (file.size > 5 * 1024 * 1024) {
+                                            alert('Photo must be less than 5MB.');
+                                            return;
+                                        }
+                                        const reader = new FileReader();
+                                        reader.onloadend = () => {
+                                            setFormData({
+                                                ...formData,
+                                                profile_picture: file,
+                                                profile_picture_preview: reader.result as string,
+                                            });
+                                        };
+                                        reader.readAsDataURL(file);
+                                    }}
+                                />
+                                {(formData.profile_picture_preview || formData.profile_picture) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-9 text-xs"
+                                        onClick={() =>
+                                            setFormData({
+                                                ...formData,
+                                                profile_picture: null,
+                                                profile_picture_preview: null,
+                                            })
+                                        }
+                                    >
+                                        Clear New Photo
+                                    </Button>
+                                )}
+                            </div>
+                            {errors?.profile_picture && (
+                                <p className="text-xs text-destructive">{errors.profile_picture}</p>
+                            )}
+                        </div>
+                    </div>
+
                     <div className="grid gap-2">
                         <Label htmlFor="first_name">First Name <span className="text-destructive">*</span></Label>
                         <Input id="first_name" value={formData.first_name} onChange={(e) => setFormData({ ...formData, first_name: e.target.value })} />

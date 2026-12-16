@@ -23,7 +23,7 @@ class FarmerUpdated implements ShouldBroadcast
      */
     public function __construct(Farmer $farmer)
     {
-        $this->farmer = $farmer->load(['profile', 'location']);
+        $this->farmer = $farmer->load(['profile', 'address']);
         $this->message = "Farmer updated: {$farmer->first_name} {$farmer->last_name}";
     }
 

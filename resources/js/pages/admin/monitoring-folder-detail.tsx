@@ -17,8 +17,9 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ArrowLeft, Plus, MapPin, Calendar, User, FileText, Image as ImageIcon, Video, Cloud, Thermometer, Wind, Droplets, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Plus, MapPin, Calendar, User, FileText, Image as ImageIcon, Video, Cloud, Thermometer, Wind, Droplets, ExternalLink, History } from 'lucide-react';
 import { useState } from 'react';
+import { CropMonitoringReportModal } from '@/components/crop-monitoring-report-modal';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -213,6 +214,8 @@ function TimelineCardContent({
 
 export default function MonitoringFolderDetail({ folder, items }: Props) {
     const [isAddOpen, setIsAddOpen] = useState(false);
+    const [isFormalReportOpen, setIsFormalReportOpen] = useState(false);
+    const [formalReportTab, setFormalReportTab] = useState<'config' | 'history'>('config');
     const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
     const [selectedCoords, setSelectedCoords] = useState<{ lat: number; lng: number } | null>(null);
 
@@ -309,13 +312,35 @@ export default function MonitoringFolderDetail({ folder, items }: Props) {
                                 )}
                             </div>
                         </div>
-                        <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-                            <DialogTrigger asChild>
-                                <Button>
-                                    <Plus className="mr-2 h-4 w-4" />
-                                    Add Update
-                                </Button>
-                            </DialogTrigger>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    setFormalReportTab('history');
+                                    setIsFormalReportOpen(true);
+                                }}
+                                className="gap-1.5"
+                            >
+                                <History className="h-4 w-4" />
+                                Audit History
+                            </Button>
+                            <Button
+                                onClick={() => {
+                                    setFormalReportTab('config');
+                                    setIsFormalReportOpen(true);
+                                }}
+                                className="gap-1.5 bg-[#003725] text-white hover:bg-[#004d34]"
+                            >
+                                <FileText className="h-4 w-4" />
+                                Formal Report
+                            </Button>
+                            <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+                                <DialogTrigger asChild>
+                                    <Button>
+                                        <Plus className="mr-2 h-4 w-4" />
+                                        Add Update
+                                    </Button>
+                                </DialogTrigger>
                             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
                                     <DialogTitle>Add Timeline Entry</DialogTitle>
@@ -454,7 +479,16 @@ export default function MonitoringFolderDetail({ folder, items }: Props) {
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
+                        </div>
                     </div>
+
+                    <CropMonitoringReportModal
+                        folderId={folder.crop_monitoring_folder_id}
+                        folderName={folder.folder_name}
+                        open={isFormalReportOpen}
+                        onOpenChange={setIsFormalReportOpen}
+                        defaultTab={formalReportTab}
+                    />
                 </div>
 
                 {/* Timeline Layout with Center Line */}

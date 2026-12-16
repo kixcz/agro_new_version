@@ -1,5 +1,15 @@
 import { Head, useForm } from '@inertiajs/react';
-import { LoaderCircle, Mail, Lock, Eye, EyeOff, User, Building2, Sprout } from 'lucide-react';
+import {
+    LoaderCircle,
+    Mail,
+    Lock,
+    Eye,
+    EyeOff,
+    User,
+    Sprout,
+    ArrowRight,
+    ChevronRight,
+} from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
 import InputError from '@/components/input-error';
@@ -52,174 +62,203 @@ export default function Login({ status, canResetPassword }: LoginProps) {
     return (
         <>
             <Head title="Log in" />
-            <div className="grid min-h-screen lg:grid-cols-2">
-                {/* Left Column - Cover Image (Sticky) */}
-                <div className="relative hidden lg:block lg:sticky lg:top-0 lg:h-screen">
-                    <div className="absolute inset-0 bg-emerald-700">
-                        <img
-                            src="https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=1200&h=1600&fit=crop"
-                            alt="Agricultural landscape with rice fields"
-                            className="absolute inset-0 h-full w-full object-cover mix-blend-overlay opacity-30"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-br from-emerald-800 to-emerald-900/95" />
-                    </div>
-                    
-                    {/* Branding Overlay */}
-                    <div className="relative z-10 flex h-full flex-col items-center justify-center p-12 text-center text-white">
-                        <div className="mb-8 flex h-20 w-20 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-sm">
-                            <Sprout className="h-10 w-10" />
-                        </div>
-                        <h1 className="mb-4 text-4xl font-bold">Department of Agriculture</h1>
-                        <p className="mb-8 max-w-md text-lg text-emerald-100">
-                            Farmer Registry Information System
+            <div className="grid min-h-screen bg-[#fdfdfb] lg:grid-cols-2">
+                {/* Left Column - Agricultural Background with Brand Palette Gradient Overlay */}
+                <div className="relative hidden overflow-hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-end">
+                    {/* Base Agricultural Landscape Photo */}
+                    <img
+                        src="/agri%20bg.png"
+                        alt="Agricultural landscape with rice fields and mountains"
+                        className="absolute inset-0 h-full w-full object-cover object-center"
+                    />
+
+                    {/* Warm Sunrise Glow Accent (Laranja Sol #d8a12c -> Verde Sereno #b2da80) */}
+                    <div
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                            background:
+                                'radial-gradient(circle at 18% 22%, rgba(216, 161, 44, 0.28) 0%, rgba(178, 218, 128, 0.14) 38%, rgba(0, 55, 37, 0) 70%)',
+                        }}
+                    />
+
+                    {/* Bottom & Edge Gradient Overlay (Verde Orvalho #003725 -> Verde Grama #82b03a) */}
+                    <div
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                            background:
+                                'linear-gradient(180deg, rgba(0, 55, 37, 0.08) 0%, rgba(130, 176, 58, 0.12) 45%, rgba(0, 55, 37, 0.78) 78%, rgba(0, 55, 37, 0.94) 100%)',
+                        }}
+                    />
+
+                    {/* Bottom-Left Editorial Branding */}
+                    <div className="relative z-10 max-w-xl p-10 xl:p-14 text-white">
+                        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[#b2da80]">
+                            Department of Agriculture
                         </p>
-                        <div className="space-y-4 rounded-xl border border-white/20 bg-white/10 p-6 backdrop-blur-sm">
-                            <p className="text-sm text-emerald-50">
-                                Secure access to farmer management, crop monitoring, and agricultural services
-                            </p>
-                            <div className="flex items-center justify-center gap-2 text-xs text-emerald-200">
-                                <Building2 className="h-4 w-4" />
-                                <span>Republic of the Philippines</span>
-                            </div>
-                        </div>
+                        <h1 className="mb-3 text-4xl font-extrabold tracking-tight text-white xl:text-5xl">
+                            Farmer Profiling
+                        </h1>
+                        <p className="max-w-md text-base leading-relaxed text-white/90">
+                            Manage farmer profiles, monitor crops, and coordinate agricultural services.
+                        </p>
                     </div>
                 </div>
 
-                {/* Right Column - Login Form */}
-                <div className="flex flex-col gap-8 p-6 md:p-12 lg:p-16">
-                    {/* Logo */}
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-700">
-                            <Sprout className="h-5 w-5 text-white" />
+                {/* Right Column - Clean Centered Login Form */}
+                <div className="flex min-h-screen flex-col items-center justify-center bg-[#fdfdfb] px-6 py-10 sm:px-10 lg:px-16">
+                    <div className="w-full max-w-[400px]">
+                        {/* Centered AgroProfiler Brand Lockup */}
+                        <div className="mb-6 flex items-center justify-center gap-2.5">
+                            <img
+                                src="/agroprofiler_logo.png"
+                                alt="AgroProfiler"
+                                className="h-9 w-9 rounded-lg object-contain"
+                            />
+                            <span className="text-3xl font-extrabold tracking-tight">
+                                <span className="text-[#003725]">Agro</span>
+                                <span className="text-[#2e7d32]">Profiler</span>
+                            </span>
                         </div>
-                        <div>
-                            <h2 className="text-lg font-semibold text-gray-900">AgriSystem</h2>
-                            <p className="text-sm text-gray-500">Farmer Management Portal</p>
-                        </div>
-                    </div>
 
-                    {/* Login Form Container */}
-                    <div className="flex flex-1 items-center justify-center">
-                        <div className="w-full max-w-md">
-                            <div className="mb-8">
-                                <h1 className="text-2xl font-bold text-gray-900">Welcome back</h1>
-                                <p className="mt-2 text-sm text-gray-600">
-                                    Enter your credentials to access your account
-                                </p>
+                        {/* Welcome Heading */}
+                        <div className="mb-7 text-center">
+                            <h2 className="text-3xl font-extrabold tracking-tight text-[#003725]">
+                                Welcome back
+                            </h2>
+                            <p className="mt-1.5 text-sm text-slate-600">
+                                Log in to your AgroProfiler account.
+                            </p>
+                        </div>
+
+                        {status && (
+                            <div className="mb-5 rounded-xl border border-[#82b03a]/40 bg-[#b2da80]/20 p-3.5 text-sm text-[#003725]">
+                                {status}
+                            </div>
+                        )}
+
+                        <form onSubmit={submit} className="space-y-4">
+                            {/* Email Field */}
+                            <div className="space-y-1.5">
+                                <Label htmlFor="email" className="text-sm font-semibold text-slate-800">
+                                    Email address
+                                </Label>
+                                <div className="relative">
+                                    <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        required
+                                        autoFocus
+                                        tabIndex={1}
+                                        autoComplete="email"
+                                        value={data.email}
+                                        onChange={(e) => setData('email', e.target.value)}
+                                        placeholder="you@example.com"
+                                        className="h-11 rounded-lg border-slate-300 bg-white pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:border-[#003725] focus-visible:ring-[#003725]/20"
+                                    />
+                                </div>
+                                <InputError message={errors.email} />
                             </div>
 
-                            {status && (
-                                <div className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-                                    {status}
-                                </div>
-                            )}
-
-                            <form onSubmit={submit} className="space-y-5">
-                                <div className="space-y-4">
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="email" className="text-sm font-medium text-gray-700">
-                                            Email address
-                                        </Label>
-                                        <div className="relative">
-                                            <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                                            <Input
-                                                id="email"
-                                                type="email"
-                                                required
-                                                autoFocus
-                                                tabIndex={1}
-                                                autoComplete="email"
-                                                value={data.email}
-                                                onChange={(e) => setData('email', e.target.value)}
-                                                placeholder="email@example.com"
-                                                className="pl-10 h-11"
-                                            />
-                                        </div>
-                                        <InputError message={errors.email} />
-                                    </div>
-
-                                    <div className="grid gap-2">
-                                        <div className="flex items-center justify-between">
-                                            <Label htmlFor="password" className="text-sm font-medium text-gray-700">
-                                                Password
-                                            </Label>
-                                            {canResetPassword && (
-                                                <TextLink
-                                                    href={route('password.request')}
-                                                    className="text-sm"
-                                                    tabIndex={5}
-                                                >
-                                                    Forgot password?
-                                                </TextLink>
-                                            )}
-                                        </div>
-                                        <div className="relative">
-                                            <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                                            <Input
-                                                id="password"
-                                                type={showPassword ? 'text' : 'password'}
-                                                required
-                                                tabIndex={2}
-                                                autoComplete="current-password"
-                                                value={data.password}
-                                                onChange={(e) => setData('password', e.target.value)}
-                                                placeholder="Enter your password"
-                                                className="pl-10 pr-10 h-11"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowPassword(!showPassword)}
-                                                className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
-                                                tabIndex={-1}
-                                            >
-                                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                            </button>
-                                        </div>
-                                        <InputError message={errors.password} />
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center space-x-2">
-                                    <Checkbox id="remember" name="remember" tabIndex={3} />
-                                    <Label htmlFor="remember" className="text-sm text-gray-600">
-                                        Remember me
+                            {/* Password Field */}
+                            <div className="space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="password" className="text-sm font-semibold text-slate-800">
+                                        Password
                                     </Label>
+                                    {canResetPassword && (
+                                        <TextLink
+                                            href={route('password.request')}
+                                            className="text-xs font-semibold text-[#003725] no-underline hover:text-[#82b03a] hover:underline"
+                                            tabIndex={5}
+                                        >
+                                            Forgot password?
+                                        </TextLink>
+                                    )}
                                 </div>
-
-                                <Button
-                                    type="submit"
-                                    className="w-full h-11 bg-emerald-700 hover:bg-emerald-800"
-                                    tabIndex={4}
-                                    disabled={processing}
-                                >
-                                    {processing && <LoaderCircle className="mr-2 h-4 w-4 animate-spin text-emerald-400" />}
-                                    Log in
-                                </Button>
-
-                                {!showFarmerJoin ? (
+                                <div className="relative">
+                                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                    <Input
+                                        id="password"
+                                        type={showPassword ? 'text' : 'password'}
+                                        required
+                                        tabIndex={2}
+                                        autoComplete="current-password"
+                                        value={data.password}
+                                        onChange={(e) => setData('password', e.target.value)}
+                                        placeholder="Enter your password"
+                                        className="h-11 rounded-lg border-slate-300 bg-white pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:border-[#003725] focus-visible:ring-[#003725]/20"
+                                    />
                                     <button
                                         type="button"
-                                        onClick={() => setShowFarmerJoin(true)}
-                                        className="w-full text-sm text-emerald-700 hover:text-emerald-800 hover:underline"
+                                        onClick={() => setShowPassword(!showPassword)}
+                                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-600 focus:outline-none"
+                                        tabIndex={-1}
+                                        aria-label={showPassword ? 'Hide password' : 'Show password'}
                                     >
-                                        Join as Farmer →
+                                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                     </button>
-                                ) : null}
-                            </form>
+                                </div>
+                                <InputError message={errors.password} />
+                            </div>
 
-                            {showFarmerJoin && (
-                                <div className="mt-5 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
-                                    <div className="text-sm font-medium text-center text-gray-700">
+                            {/* Remember Me */}
+                            <div className="flex items-center space-x-2 pt-0.5">
+                                <Checkbox
+                                    id="remember"
+                                    name="remember"
+                                    checked={data.remember}
+                                    onCheckedChange={(checked) => setData('remember', checked === true)}
+                                    tabIndex={3}
+                                    className="border-slate-300 data-[state=checked]:border-[#003725] data-[state=checked]:bg-[#003725]"
+                                />
+                                <Label htmlFor="remember" className="cursor-pointer text-sm font-normal text-slate-600">
+                                    Remember me
+                                </Label>
+                            </div>
+
+                            {/* Primary Log In Button */}
+                            <Button
+                                type="submit"
+                                className="mt-2 h-11 w-full rounded-lg bg-[#003725] text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#004d34]"
+                                tabIndex={4}
+                                disabled={processing}
+                            >
+                                {processing ? (
+                                    <LoaderCircle className="mr-2 h-4 w-4 animate-spin text-[#b2da80]" />
+                                ) : null}
+                                <span>Log in</span>
+                                {!processing && <ArrowRight className="ml-1.5 h-4 w-4" />}
+                            </Button>
+                        </form>
+
+                        {/* Join as a Farmer Card Button / Expandable LFID Form */}
+                        <div className="mt-4">
+                            {!showFarmerJoin ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowFarmerJoin(true)}
+                                    className="flex h-12 w-full items-center justify-between rounded-lg bg-[#b2da80]/30 px-4 text-sm font-semibold text-[#003725] transition-colors hover:bg-[#b2da80]/45"
+                                >
+                                    <span className="flex items-center gap-2.5">
+                                        <Sprout className="h-5 w-5 text-[#2e7d32]" />
+                                        <span>Join as a farmer</span>
+                                    </span>
+                                    <ChevronRight className="h-4 w-4 text-[#003725]/70" />
+                                </button>
+                            ) : (
+                                <div className="space-y-3 rounded-xl border border-[#82b03a]/35 bg-[#b2da80]/15 p-4">
+                                    <div className="text-center text-sm font-semibold text-[#003725]">
                                         Enter your Local Farmer ID (LFID)
                                     </div>
                                     <form onSubmit={handleFarmerJoin} className="space-y-3">
                                         <div className="relative">
-                                            <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                                            <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                                             <Input
                                                 id="farmer-lfid"
                                                 type="text"
                                                 value={farmerData.lfid}
-                                                className="pl-10 h-11"
+                                                className="h-10 rounded-lg border-slate-300 bg-white pl-10 text-sm"
                                                 autoComplete="lfid"
                                                 placeholder="Enter your LFID"
                                                 autoFocus
@@ -230,17 +269,19 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                         <div className="flex gap-2">
                                             <Button
                                                 type="submit"
-                                                className="flex-1 h-10 bg-emerald-700 hover:bg-emerald-800"
+                                                className="h-9 flex-1 rounded-lg bg-[#003725] text-xs font-semibold text-white hover:bg-[#004d34]"
                                                 disabled={farmerProcessing}
                                                 size="sm"
                                             >
-                                                {farmerProcessing && <LoaderCircle className="mr-2 h-4 w-4 animate-spin text-emerald-400" />}
+                                                {farmerProcessing && (
+                                                    <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin text-[#b2da80]" />
+                                                )}
                                                 Continue
                                             </Button>
                                             <Button
                                                 type="button"
                                                 variant="outline"
-                                                className="flex-1 h-10"
+                                                className="h-9 flex-1 rounded-lg border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
                                                 onClick={() => {
                                                     setShowFarmerJoin(false);
                                                     setFarmerData('lfid', '');
@@ -253,19 +294,28 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                     </form>
                                 </div>
                             )}
-
-                            <div className="mt-8 text-center text-sm text-gray-600">
-                                Don't have an account?{' '}
-                                <TextLink href={route('register')} tabIndex={5} className="font-medium text-emerald-700 hover:text-emerald-800">
-                                    Sign up
-                                </TextLink>
-                            </div>
                         </div>
-                    </div>
 
-                    {/* Footer */}
-                    <div className="text-center text-xs text-gray-500">
-                        © 2026 Department of Agriculture • Republic of the Philippines
+                        {/* Sign Up Link */}
+                        <div className="mt-6 text-center text-sm text-slate-600">
+                            Need an account?{' '}
+                            <TextLink
+                                href={route('register')}
+                                tabIndex={6}
+                                className="font-semibold text-[#003725] no-underline hover:text-[#82b03a] hover:underline"
+                            >
+                                Sign up
+                            </TextLink>
+                        </div>
+
+                        {/* Republic of the Philippines Footer Divider */}
+                        <div className="mt-8 flex items-center gap-3">
+                            <div className="h-px flex-1 bg-slate-200" />
+                            <span className="text-xs font-medium text-slate-500">
+                                Republic of the Philippines
+                            </span>
+                            <div className="h-px flex-1 bg-slate-200" />
+                        </div>
                     </div>
                 </div>
             </div>

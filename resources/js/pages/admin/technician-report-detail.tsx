@@ -228,7 +228,7 @@ export default function TechnicianReportDetail({ report }: ReportDetailProps) {
                                         Evidence & Activity Data
                                     </CardTitle>
                                     <CardDescription>
-                                        GPS coordinates, timestamps, and attached media
+                                        GPS coordinates, spatial boundary verification, cryptographic SHA-256 hashes, and media
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
@@ -237,7 +237,7 @@ export default function TechnicianReportDetail({ report }: ReportDetailProps) {
                                         <div className="rounded-lg border p-4">
                                             <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
                                                 <MapPin className="h-4 w-4 text-blue-600" />
-                                                GPS Location
+                                                GPS Location & Spatial Verification
                                             </h4>
                                             <div className="grid grid-cols-2 gap-4 text-sm">
                                                 <div>
@@ -251,7 +251,40 @@ export default function TechnicianReportDetail({ report }: ReportDetailProps) {
                                             </div>
                                             {report.evidence_data.gps.accuracy && (
                                                 <div className="mt-2 text-xs text-muted-foreground">
-                                                    Accuracy: ±{report.evidence_data.gps.accuracy}m
+                                                    Horizontal Accuracy: ±{report.evidence_data.gps.accuracy}m
+                                                </div>
+                                            )}
+                                            <div className="mt-3 flex flex-wrap gap-2">
+                                                {report.evidence_data.detected_barangay && (
+                                                    <Badge variant="outline" className={report.evidence_data.barangay_verified ? 'border-green-600 text-green-700' : 'border-amber-600 text-amber-700'}>
+                                                        Brgy. {report.evidence_data.detected_barangay} ({report.evidence_data.barangay_verified ? 'Spatial Boundary Verified' : 'Unverified Boundary'})
+                                                    </Badge>
+                                                )}
+                                                {report.evidence_data.is_mock_location && (
+                                                    <Badge className="bg-red-600 text-white">
+                                                        OS Mock Location Flagged
+                                                    </Badge>
+                                                )}
+                                                {report.evidence_data.is_stale_location && (
+                                                    <Badge className="bg-amber-600 text-white">
+                                                        Stale GPS Coordinate
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            {report.evidence_data.gps_exception_reason && (
+                                                <div className="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                                                    <strong>Documented GPS Exception:</strong> {report.evidence_data.gps_exception_reason}
+                                                    {report.evidence_data.gps_exception_notes && ` — ${report.evidence_data.gps_exception_notes}`}
+                                                </div>
+                                            )}
+                                            {report.evidence_data.file_hash_sha256 && (
+                                                <div className="mt-2 font-mono text-xs text-muted-foreground break-all">
+                                                    SHA-256 File Integrity Hash: {report.evidence_data.file_hash_sha256}
+                                                </div>
+                                            )}
+                                            {report.evidence_data.server_receipt_at && (
+                                                <div className="mt-1 text-xs text-muted-foreground">
+                                                    Server Receipt Timestamp: {new Date(report.evidence_data.server_receipt_at).toLocaleString()}
                                                 </div>
                                             )}
                                         </div>
@@ -279,19 +312,17 @@ export default function TechnicianReportDetail({ report }: ReportDetailProps) {
                                             </h4>
                                             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                                                 {report.evidence_data.photos.map((photo: string, idx: number) => {
-                                                    // Ensure photo path has /storage/ prefix
-                                                    const photoUrl = photo.startsWith('http') || photo.startsWith('/storage/') 
-                                                        ? photo 
+                                                    const photoUrl = photo.startsWith('http') || photo.startsWith('/storage/')
+                                                        ? photo
                                                         : `/storage/${photo}`;
-                                                    
+
                                                     return (
                                                         <div key={idx} className="aspect-square bg-gray-100 rounded-lg overflow-hidden border">
-                                                            <img 
-                                                                src={photoUrl} 
+                                                            <img
+                                                                src={photoUrl}
                                                                 alt={`Evidence photo ${idx + 1}`}
                                                                 className="w-full h-full object-cover"
                                                                 onError={(e) => {
-                                                                    // Fallback for missing images
                                                                     (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Crect fill=%22%23ddd%22 width=%22100%22 height=%22100%22/%3E%3Ctext fill=%22%23999%22 font-family=%22sans-serif%22 font-size=%2214%22 x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dy=%22.3em%22%3EImage%3C/text%3E%3C/svg%3E';
                                                                 }}
                                                             />
@@ -308,13 +339,13 @@ export default function TechnicianReportDetail({ report }: ReportDetailProps) {
                                             <h4 className="text-sm font-medium mb-3">Farmer Signature</h4>
                                             <div className="border rounded-lg p-4 bg-white">
                                                 {(() => {
-                                                    const signatureUrl = report.evidence_data.signature.startsWith('http') || report.evidence_data.signature.startsWith('/storage/') 
-                                                        ? report.evidence_data.signature 
+                                                    const signatureUrl = report.evidence_data.signature.startsWith('http') || report.evidence_data.signature.startsWith('/storage/')
+                                                        ? report.evidence_data.signature
                                                         : `/storage/${report.evidence_data.signature}`;
-                                                    
+
                                                     return (
-                                                        <img 
-                                                            src={signatureUrl} 
+                                                        <img
+                                                            src={signatureUrl}
                                                             alt="Farmer signature"
                                                             className="max-w-full h-auto"
                                                             onError={(e) => {

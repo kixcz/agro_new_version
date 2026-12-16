@@ -1,8 +1,9 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Farmer, type Farm } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowUpDown, MoreHorizontal, Pencil, Plus, Search, Filter, Trash2, Eye, QrCode, MapPin, LandPlot, Users, CalendarDays, BarChart3, PieChartIcon, Ruler, Leaf, Shield, FileText } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, Pencil, Plus, Search, Filter, Trash2, Eye, QrCode, MapPin, LandPlot, Users, CalendarDays, BarChart3, PieChartIcon, Ruler, Leaf, Shield, FileText, History } from 'lucide-react';
 import { useState, useMemo } from 'react';
+import { FarmReportModal } from '@/components/farm-report-modal';
 import { QRCodeSVG } from 'qrcode.react';
 
 import { Badge } from '@/components/ui/badge';
@@ -75,6 +76,8 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
     const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
     const [filterFarmer, setFilterFarmer] = useState<string>('all');
     const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+    const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+    const [reportModalTab, setReportModalTab] = useState<'config' | 'history'>('config');
     const [selectedFarm, setSelectedFarm] = useState<any>(null);
     const [currentPage, setCurrentPage] = useState(farms.current_page || 1);
 
@@ -225,8 +228,35 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                             <Plus className="mr-2 h-4 w-4" />
                             Add Farm via Farmer
                         </Button>
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setReportModalTab('history');
+                                setIsReportModalOpen(true);
+                            }}
+                            className="gap-2"
+                        >
+                            <History className="h-4 w-4" />
+                            Audit History
+                        </Button>
+                        <Button
+                            onClick={() => {
+                                setReportModalTab('config');
+                                setIsReportModalOpen(true);
+                            }}
+                            className="gap-2 bg-[#003725] text-white hover:bg-[#004d34]"
+                        >
+                            <FileText className="h-4 w-4" />
+                            Formal Report
+                        </Button>
                     </div>
                 </div>
+
+                <FarmReportModal
+                    open={isReportModalOpen}
+                    onOpenChange={setIsReportModalOpen}
+                    defaultTab={reportModalTab}
+                />
 
                 {/* Tabs */}
                 <Tabs defaultValue="farms" className="flex flex-col gap-4">
