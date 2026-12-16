@@ -11,8 +11,13 @@ Route::get('/', function () {
 Route::get('/farmer/profile/{lfid}', [App\Http\Controllers\PublicFarmerProfileController::class, 'show'])->name('public.farmer.profile');
 Route::get('/farm/profile/{fid}', [App\Http\Controllers\PublicFarmProfileController::class, 'show'])->name('public.farm.profile');
 Route::get('/farm-parcel/profile/{fpid}', [App\Http\Controllers\PublicFarmParcelProfileController::class, 'show'])->name('public.farm-parcel.profile');
+Route::get('/pwa/health', [App\Http\Controllers\PwaSyncController::class, 'health'])->name('pwa.health');
 
 Route::middleware(['auth'])->group(function () {
+    // PWA Offline-Capable Workspace & Idempotent Sync Endpoints
+    Route::get('/offline', [App\Http\Controllers\PwaSyncController::class, 'offlineWorkspace'])->name('pwa.offline');
+    Route::get('/pwa/bootstrap', [App\Http\Controllers\PwaSyncController::class, 'bootstrap'])->name('pwa.bootstrap');
+    Route::post('/pwa/sync', [App\Http\Controllers\PwaSyncController::class, 'sync'])->name('pwa.sync');
     Route::get('dashboard', function (\Illuminate\Http\Request $request) {
         $user = auth()->user();
         

@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { RealTimeNotifications } from '@/components/real-time-notifications';
 import { OfficeCalendarModal } from '@/components/office-calendar-modal';
+import { PwaHeaderControls } from '@/components/pwa-header-controls';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useInitials } from '@/hooks/use-initials';
 import { type SharedData, getFullName } from '@/types';
@@ -74,6 +75,9 @@ export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: Breadcrum
                         )}
                     </div>
                 </div>
+
+                {/* PWA Connectivity, Sync, Update & Install Controls */}
+                <PwaHeaderControls />
 
                 {/* Action Icons Container */}
                 <div className="flex items-center gap-1 rounded-xl border px-1.5 py-1">

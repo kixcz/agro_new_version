@@ -229,7 +229,7 @@ class DashboardAnalyticsController extends Controller
     {
         $query = FarmParcel::query();
         if ($start && $end) {
-            $query->whereBetween('created_at', [$start . ' 00:00:00', $end . ' 23:59:59']);
+            $query->whereBetween('farm_parcels.created_at', [$start . ' 00:00:00', $end . ' 23:59:59']);
         }
 
         $avgParcelSize = (clone $query)->select(
