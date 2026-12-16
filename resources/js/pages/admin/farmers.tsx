@@ -1,9 +1,10 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Commodity, type Farmer, type Organization, type Program, type Variety } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
-import { ArrowUpDown, MoreHorizontal, Pencil, Search, Trash2, User, List, LayoutGrid, QrCode, Users, UserCheck, UserX, Clock, BarChart3, PieChart as PieChartIcon } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, Pencil, Search, Trash2, User, List, LayoutGrid, QrCode, Users, UserCheck, UserX, Clock, BarChart3, PieChart as PieChartIcon, FileText, History } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { FarmersReportModal } from '@/components/farmers-report-modal';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -512,6 +513,8 @@ export default function Farmers() {
 
     // Analytics date filter
     const [analyticsDateRange, setAnalyticsDateRange] = useState<DateRange | null>(null);
+    const [isFormalReportOpen, setIsFormalReportOpen] = useState(false);
+    const [formalReportTab, setFormalReportTab] = useState<'config' | 'history'>('config');
 
     // Analytics computed from farmer data (filtered by date range)
     const farmerAnalytics = useMemo(() => {
@@ -618,13 +621,40 @@ export default function Farmers() {
                         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Farmers</h1>
                         <p className="text-sm text-muted-foreground">Manage farmer registry and information</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <ExportButtons onExportCsv={handleExportCsv} onExportPdf={exportToPdf} />
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setFormalReportTab('history');
+                                setIsFormalReportOpen(true);
+                            }}
+                            className="gap-1.5"
+                        >
+                            <History className="h-4 w-4" />
+                            Audit History
+                        </Button>
+                        <Button
+                            onClick={() => {
+                                setFormalReportTab('config');
+                                setIsFormalReportOpen(true);
+                            }}
+                            className="gap-1.5 bg-[#003725] text-white hover:bg-[#004d34]"
+                        >
+                            <FileText className="h-4 w-4" />
+                            Formal Report
+                        </Button>
                         <Button onClick={() => setIsCreateModalOpen(true)}>
                             Add Farmer
                         </Button>
                     </div>
                 </div>
+
+                <FarmersReportModal
+                    open={isFormalReportOpen}
+                    onOpenChange={setIsFormalReportOpen}
+                    defaultTab={formalReportTab}
+                />
 
                 {/* KPI Cards */}
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -678,7 +708,7 @@ export default function Farmers() {
 
                         {/* Card View */}
                         {viewMode === 'card' && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-4">
                                 {paginatedFarmers.map((farmer) => (
                                     <div key={farmer.lfid} className="glass-surface group relative cursor-pointer overflow-hidden rounded-xl transition-all hover:shadow-lg hover:border-primary/50">
                                         <div className="absolute inset-0 bg-primary/[0.02] dark:bg-primary/[0.05]" />

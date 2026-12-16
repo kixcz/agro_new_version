@@ -51,6 +51,9 @@ Route::middleware(['auth'])->group(function () {
 
         // Farmer Routes
         Route::get('/farmers', [App\Http\Controllers\Admin\FarmerController::class, 'index'])->name('admin.farmers');
+        Route::get('/farmers/audit-logs', [App\Http\Controllers\Admin\FarmerController::class, 'auditLogs'])->name('admin.farmers.audit-logs');
+        Route::get('/farmers/report/preview', [App\Http\Controllers\Admin\FarmerController::class, 'reportPreview'])->name('admin.farmers.report.preview');
+        Route::get('/farmers/report/print', [App\Http\Controllers\Admin\FarmerController::class, 'printReport'])->name('admin.farmers.report.print');
         Route::get('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'show'])->name('admin.farmers.show');
         Route::post('/farmers', [App\Http\Controllers\Admin\FarmerController::class, 'store'])->name('admin.farmers.store');
         Route::put('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'update'])->name('admin.farmers.update');

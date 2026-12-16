@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Events\FarmerCreated;
 use App\Events\FarmerUpdated;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\Commodity;
 use App\Models\Farmer;
@@ -14,8 +15,10 @@ use App\Models\Program;
 use App\Models\Variety;
 use App\Services\LfidGenerator;
 use App\Services\QrCodeGenerator;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -303,7 +306,35 @@ class FarmerController extends Controller
         }
         unset($validated['profile_picture']);
 
+        $oldValues = [];
+        $newValues = [];
+        foreach ($validated as $key => $val) {
+            if (is_array($val)) {
+                continue;
+            }
+            $prev = $farmer->{$key};
+            if ((string) ($prev ?? '') !== (string) ($val ?? '')) {
+                $oldValues[$key] = $prev ?? '';
+                $newValues[$key] = $val ?? '';
+            }
+        }
+
         $farmer->update($validated);
+
+        if (!empty($newValues)) {
+            $fields = implode(', ', array_slice(array_keys($newValues), 0, 5));
+            if (count($newValues) > 5) {
+                $fields .= ' +' . (count($newValues) - 5) . ' more';
+            }
+            $this->logFarmerAudit(
+                $request,
+                $farmer->id,
+                'updated',
+                $oldValues,
+                $newValues,
+                "updated farmer {$farmer->first_name} {$farmer->last_name} ({$fields})"
+            );
+        }
 
         // Broadcast real-time event
         event(new FarmerUpdated($farmer));
@@ -314,11 +345,184 @@ class FarmerController extends Controller
     /**
      * Delete a farmer.
      */
-    public function destroy(Farmer $farmer): RedirectResponse
+    public function destroy(Request $request, Farmer $farmer): RedirectResponse
     {
+        $snapshot = [
+            'lfid' => $farmer->lfid,
+            'name' => trim("{$farmer->first_name} {$farmer->last_name}"),
+            'rsbsa_number' => $farmer->rsbsa_number,
+        ];
+        $farmerId = $farmer->id;
         $farmer->delete();
 
+        $this->logFarmerAudit(
+            $request,
+            $farmerId,
+            'deleted',
+            $snapshot,
+            [],
+            "deleted farmer {$snapshot['name']} ({$snapshot['lfid']})"
+        );
+
         return back()->with('success', 'Farmer deleted successfully.');
+    }
+
+    /**
+     * Return farmer module audit & download history.
+     */
+    public function auditLogs(): JsonResponse
+    {
+        return response()->json([
+            'audit_logs' => AuditLog::with('user')
+                ->whereIn('module', ['farmers', 'rsbsa-form'])
+                ->latest()
+                ->limit(60)
+                ->get()
+                ->map(function (AuditLog $log) {
+                    $userName = $log->user
+                        ? trim(($log->user->first_name ?? '') . ' ' . ($log->user->last_name ?? '')) ?: $log->user->email
+                        : 'System';
+
+                    return [
+                        'id' => $log->id,
+                        'event' => $log->event,
+                        'user_name' => $userName,
+                        'user_role' => $log->user_type ?? 'admin',
+                        'description' => $log->description,
+                        'old_values' => $log->old_values ?? [],
+                        'new_values' => $log->new_values ?? [],
+                        'created_at' => $log->created_at?->format('M d, Y h:i A'),
+                    ];
+                })
+                ->values()
+                ->toArray(),
+        ]);
+    }
+
+    /**
+     * Return formatted farmer rows for the live Report Configurator preview.
+     */
+    public function reportPreview(): JsonResponse
+    {
+        $rows = $this->buildFarmerReportRows();
+
+        return response()->json([
+            'rows' => $rows,
+            'summary' => [
+                'total_farmers' => count($rows),
+                'verified_count' => collect($rows)->where('registration_status', 'Verified')->count(),
+                'rsbsa_count' => collect($rows)->filter(fn ($r) => $r['rsbsa_number'] !== '—')->count(),
+                'total_farms' => collect($rows)->sum('farms_count'),
+            ],
+        ]);
+    }
+
+    /**
+     * Render the formal printable/PDF Farmers Masterlist Report with configurable heading,
+     * columns, layout orientation, and signatories, and log the download in AuditLog.
+     */
+    public function printReport(Request $request): View
+    {
+        $rows = $this->buildFarmerReportRows();
+
+        $defaultColumns = ['lfid', 'full_name', 'rsbsa_number', 'sex', 'barangay', 'contact_number', 'farms_count', 'registration_status'];
+        $columnsParam = $request->get('columns');
+        $selectedColumns = is_string($columnsParam) && trim($columnsParam) !== ''
+            ? array_values(array_filter(explode(',', $columnsParam)))
+            : $defaultColumns;
+
+        $config = [
+            'agency' => $request->get('agency', 'Office of the City Agriculturist'),
+            'title' => $request->get('title', 'Official Master Registry of Farmers Report'),
+            'subtitle' => $request->get('subtitle', 'Registry System for Basic Sectors in Agriculture (AgroProfiler)'),
+            'orientation' => $request->get('orientation', 'landscape') === 'portrait' ? 'portrait' : 'landscape',
+            'prepared_by' => $request->get('prepared_by', trim(($request->user()?->first_name ?? '') . ' ' . ($request->user()?->last_name ?? '')) ?: 'System Administrator'),
+            'prepared_by_title' => $request->get('prepared_by_title', 'RSBSA Registry Officer'),
+            'reviewed_by' => $request->get('reviewed_by', 'Agricultural Program Coordinator'),
+            'reviewed_by_title' => $request->get('reviewed_by_title', 'Reviewed / Verified By'),
+            'approved_by' => $request->get('approved_by', 'City / Municipal Agriculturist'),
+            'approved_by_title' => $request->get('approved_by_title', 'Approved / Noted By'),
+            'columns' => $selectedColumns,
+            'generated_at' => now()->format('F d, Y h:i A'),
+        ];
+
+        $this->logFarmerAudit(
+            $request,
+            0,
+            'downloaded',
+            [],
+            [
+                'report_title' => $config['title'],
+                'orientation' => $config['orientation'],
+                'columns' => implode(', ', $selectedColumns),
+                'total_farmers' => count($rows),
+            ],
+            "downloaded formal farmers report \"{$config['title']}\" ({$config['orientation']}, " . count($rows) . " farmers)"
+        );
+
+        return view('pdf.farmers-report', [
+            'rows' => $rows,
+            'config' => $config,
+            'summary' => [
+                'total_farmers' => count($rows),
+                'verified_count' => collect($rows)->where('registration_status', 'Verified')->count(),
+                'rsbsa_count' => collect($rows)->filter(fn ($r) => $r['rsbsa_number'] !== '—')->count(),
+                'total_farms' => collect($rows)->sum('farms_count'),
+            ],
+        ]);
+    }
+
+    protected function buildFarmerReportRows(): array
+    {
+        return Farmer::withCount('farms')
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get()
+            ->map(function (Farmer $farmer) {
+                $fullName = trim(implode(' ', array_filter([
+                    $farmer->last_name ? $farmer->last_name . ',' : '',
+                    $farmer->first_name,
+                    $farmer->middle_name,
+                    $farmer->extension_name,
+                ])));
+
+                return [
+                    'id' => $farmer->id,
+                    'lfid' => $farmer->lfid ?: '—',
+                    'full_name' => $fullName ?: '—',
+                    'rsbsa_number' => $farmer->rsbsa_number ?: '—',
+                    'sex' => $farmer->sex ?: '—',
+                    'civil_status' => $farmer->civil_status ? ucfirst($farmer->civil_status) : '—',
+                    'barangay' => $farmer->barangay ?: '—',
+                    'municipality_city' => $farmer->municipality_city ?: '—',
+                    'contact_number' => $farmer->contact_number ?: '—',
+                    'farms_count' => $farmer->farms_count ?? 0,
+                    'registration_status' => ucfirst(str_replace('_', ' ', $farmer->registration_status ?: 'registered')),
+                    'created_at' => $farmer->created_at?->format('M d, Y') ?? '—',
+                ];
+            })
+            ->values()
+            ->toArray();
+    }
+
+    protected function logFarmerAudit(Request $request, int $farmerId, string $event, array $oldValues, array $newValues, string $actionText): void
+    {
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+
+        AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => $event,
+            'module' => 'farmers',
+            'model_type' => Farmer::class,
+            'model_id' => $farmerId,
+            'old_values' => !empty($oldValues) ? $oldValues : null,
+            'new_values' => !empty($newValues) ? $newValues : null,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} {$actionText}",
+        ]);
     }
 
     /**
