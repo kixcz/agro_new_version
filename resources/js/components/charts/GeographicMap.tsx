@@ -91,7 +91,7 @@ export default function GeographicMap({
   };
 
   const style = (feature: any) => {
-    const barangayName = feature.properties.name || feature.properties.BRGY_NAME || '';
+    const barangayName = feature.properties.NAME_2 || feature.properties.BRGY_NAME || feature.properties.name || '';
     const barangayData = data.by_barangay.find(
       (b) => b.barangay?.toLowerCase() === barangayName?.toLowerCase()
     );
@@ -110,7 +110,7 @@ export default function GeographicMap({
   };
 
   const onEachFeature = (feature: any, layer: any) => {
-    const barangayName = feature.properties.name || feature.properties.BRGY_NAME || '';
+    const barangayName = feature.properties.NAME_2 || feature.properties.BRGY_NAME || feature.properties.name || '';
     const barangayData = data.by_barangay.find(
       (b) => b.barangay?.toLowerCase() === barangayName?.toLowerCase()
     );
@@ -145,10 +145,10 @@ export default function GeographicMap({
           zoom={11}
           style={{ height: `${height}px`, width: '100%', background: '#eaf4f8' }}
         >
-          <TileLayer
+          {/* <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png"
-          />
+          /> */}
           <GeoJSON key={metric} data={geoJsonData} style={style} onEachFeature={onEachFeature} />
         </MapContainer>
       </MapWrapper>

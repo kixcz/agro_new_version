@@ -24,6 +24,7 @@ import { KpiCard } from '@/components/agro-profiler/kpi-card';
 import { ExportButtons } from '@/components/agro-profiler/export-buttons';
 import { Pagination } from '@/components/agro-profiler/pagination';
 import { exportToCsv, exportToPdf } from '@/lib/export';
+import { AuditLogsReportModal } from '@/components/audit-logs-report-modal';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -96,6 +97,7 @@ export default function AuditLogs() {
     const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
     const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
     const [showFilters, setShowFilters] = useState(false);
+    const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
     const handleSearch = () => {
         applyFilters();
@@ -205,10 +207,30 @@ export default function AuditLogs() {
                         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Audit Logs</h1>
                         <p className="text-sm text-muted-foreground">Monitor all user activities and system transactions</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <ExportButtons onExportCsv={handleExportCsv} onExportPdf={exportToPdf} />
+                        <Button
+                            onClick={() => setIsReportModalOpen(true)}
+                            className="gap-1.5 bg-[#003725] text-white hover:bg-[#004d34]"
+                        >
+                            <FileText className="h-4 w-4" />
+                            Export Formal Report (PDF / DOCX / CSV)
+                        </Button>
                     </div>
                 </div>
+
+                <AuditLogsReportModal
+                    open={isReportModalOpen}
+                    onOpenChange={setIsReportModalOpen}
+                    filters={{
+                        event: eventFilter,
+                        module: moduleFilter,
+                        user_id: userFilter,
+                        start_date: startDate,
+                        end_date: endDate,
+                        search: searchTerm,
+                    }}
+                />
 
                 {/* KPI Cards */}
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

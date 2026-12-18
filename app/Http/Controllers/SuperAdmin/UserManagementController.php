@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\UserProfileUpdatedByAdmin;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -237,7 +240,8 @@ class UserManagementController extends Controller
     }
 
     /**
-     * Update the specified user.
+     * Update the specified user (including avatar), track changes in AuditLog,
+     * and notify the affected user about which details were modified.
      */
     public function update(Request $request, User $user): RedirectResponse
     {
@@ -247,10 +251,12 @@ class UserManagementController extends Controller
             'last_name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
             'password' => 'nullable|string|min:8|confirmed',
-            'role_id' => 'required|exists:roles,id',
+            'role_id' => 'nullable|exists:roles,id',
+            'registration_status' => 'nullable|in:pending,verified,rejected',
             'assigned_barangays' => 'nullable|array',
             'assigned_barangays.*' => 'string',
-            'is_active' => 'required|boolean',
+            'is_active' => 'nullable|boolean',
+            'avatar' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
         $updateData = [
@@ -258,17 +264,82 @@ class UserManagementController extends Controller
             'middle_name' => $validated['middle_name'] ?? null,
             'last_name' => $validated['last_name'],
             'email' => $validated['email'],
-            'role_id' => $validated['role_id'],
-            'assigned_barangays' => $validated['assigned_barangays'] ?? [],
-            'is_active' => $validated['is_active'],
         ];
 
+        if (isset($validated['role_id'])) {
+            $updateData['role_id'] = $validated['role_id'];
+        }
+        if (isset($validated['registration_status'])) {
+            $updateData['registration_status'] = $validated['registration_status'];
+        }
+        if (array_key_exists('assigned_barangays', $validated)) {
+            $updateData['assigned_barangays'] = $validated['assigned_barangays'] ?? [];
+        }
+        if (isset($validated['is_active'])) {
+            $updateData['is_active'] = $validated['is_active'];
+        }
         if (!empty($validated['password'])) {
             $updateData['password'] = Hash::make($validated['password']);
         }
 
+        // Handle avatar upload
+        if ($request->hasFile('avatar')) {
+            if ($user->avatar && str_starts_with($user->avatar, '/storage/')) {
+                Storage::disk('public')->delete(str_replace('/storage/', '', $user->avatar));
+            }
+            $path = $request->file('avatar')->store('avatars', 'public');
+            $updateData['avatar'] = '/storage/' . $path;
+        }
+
+        // Compute exact field-level diff for AuditLog & user notification
+        $oldValues = [];
+        $newValues = [];
+        foreach ($updateData as $key => $val) {
+            if ($key === 'password') {
+                $oldValues['password'] = '••••••••';
+                $newValues['password'] = 'Updated';
+                continue;
+            }
+            if (is_array($val)) {
+                continue;
+            }
+            $prev = $user->{$key};
+            if ((string) ($prev ?? '') !== (string) ($val ?? '')) {
+                $oldValues[$key] = $prev ?? '';
+                $newValues[$key] = $val ?? '';
+            }
+        }
+
         $user->update($updateData);
 
-        return redirect()->route('super-admin.users')->with('success', 'User updated successfully.');
+        if (!empty($newValues)) {
+            $actor = $request->user();
+            $actorName = $actor?->full_name ?? trim(($actor?->first_name ?? '') . ' ' . ($actor?->last_name ?? '')) ?: 'Super Admin';
+            $changedFields = array_keys($newValues);
+            $fieldsText = implode(', ', $changedFields);
+
+            AuditLog::create([
+                'user_id' => $actor?->id,
+                'user_type' => $actor?->role?->name ?? 'super admin',
+                'event' => 'updated',
+                'module' => 'user-monitoring',
+                'model_type' => User::class,
+                'model_id' => $user->id,
+                'old_values' => $oldValues,
+                'new_values' => $newValues,
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'description' => "{$actorName} updated user profile for {$user->first_name} {$user->last_name} ({$fieldsText})",
+            ]);
+
+            // Notify the affected user that their profile details were changed
+            try {
+                $user->notify(new UserProfileUpdatedByAdmin($actorName, $changedFields));
+            } catch (\Throwable $e) {
+                // Do not block profile update if notifications table is unavailable
+            }
+        }
+
+        return back()->with('success', 'User profile updated, logged, and user notified.');
     }
 }

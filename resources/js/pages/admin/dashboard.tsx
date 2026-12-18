@@ -10,6 +10,9 @@ import BarChart from '@/components/charts/BarChart';
 import PieChart from '@/components/charts/PieChart';
 import LineChart from '@/components/charts/LineChart';
 import GeographicMap from '@/components/charts/GeographicMap';
+import { CommodityMatrixSection } from '@/components/commodity-matrix-section';
+import { CommodityGeoMap } from '@/components/commodity-geo-map';
+import { FarmersAnalyticsSection } from '@/components/farmers-analytics-section';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useMemo, useState } from 'react';
@@ -791,35 +794,7 @@ export default function AdminDashboard({ analytics }: AdminDashboardProps) {
 
                 {/* ─── TAB 2: FARMERS ─── */}
                 {activeTab === 'farmers' && (
-                    <div className="flex flex-col gap-5">
-                        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-card">
-                            <div className="mb-4 flex items-center justify-between">
-                                <div>
-                                    <h3 className="text-lg font-bold">Farmer Demographics & Registration</h3>
-                                    <p className="text-xs text-muted-foreground">
-                                        Breakdown of registered farmers by livelihood, gender, civil status, and registration standing.
-                                    </p>
-                                </div>
-                                <Link
-                                    href="/admin/farmers"
-                                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-                                >
-                                    <span>Manage Farmers</span>
-                                    <ArrowRight className="h-3.5 w-3.5" />
-                                </Link>
-                            </div>
-                            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                <PieChart data={analytics.demographics.is_4ps} title="4Ps Beneficiaries" />
-                                <PieChart data={analytics.demographics.gender} title="Gender Distribution" />
-                                <PieChart data={analytics.demographics.civil_status} title="Civil Status" />
-                                <PieChart data={analytics.demographics.is_ip} title="IP vs Non-IP" />
-                            </div>
-                            <div className="mt-5 grid gap-4 md:grid-cols-2">
-                                <BarChart data={analytics.demographics.livelihood} title="By Main Livelihood" />
-                                <LineChart data={analytics.registration_trends} title="Farmers Registered Over Time" />
-                            </div>
-                        </div>
-                    </div>
+                    <FarmersAnalyticsSection demographics={analytics.demographics as any} />
                 )}
 
                 {/* ─── TAB 3: FARMS & PARCELS ─── */}
@@ -859,76 +834,15 @@ export default function AdminDashboard({ analytics }: AdminDashboardProps) {
                 {/* ─── TAB 4: COMMODITIES ─── */}
                 {activeTab === 'commodities' && (
                     <div className="flex flex-col gap-5">
-                        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-card">
-                            <h3 className="mb-1 text-lg font-bold">Crop / Commodity Distribution</h3>
-                            <p className="mb-4 text-xs text-muted-foreground">
-                                What commodities are being planted and where — searchable by barangay or commodity.
-                            </p>
-                            <div className="grid gap-4 md:grid-cols-2">
-                                <PieChart data={analytics.crop_distribution.by_commodity} title="By Commodity" />
+                        <CommodityGeoMap />
 
-                                <div className="flex flex-col rounded-xl border border-border/60 bg-muted/30 p-4">
-                                    <div className="mb-3 flex items-center justify-between gap-2">
-                                        <h4 className="font-semibold">Commodity per Barangay</h4>
-                                        <Badge variant="secondary">
-                                            {filteredCommodityRows.length.toLocaleString()} of{' '}
-                                            {analytics.crop_distribution.per_barangay.length.toLocaleString()}
-                                        </Badge>
-                                    </div>
-
-                                    <div className="relative mb-3">
-                                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                        <Input
-                                            value={tableQuery}
-                                            onChange={(e) => {
-                                                setTableQuery(e.target.value);
-                                                setVisibleRows(10);
-                                            }}
-                                            placeholder="Search barangay or commodity…"
-                                            className="bg-background pl-9"
-                                        />
-                                    </div>
-
-                                    <div className="max-h-72 overflow-auto rounded-lg border border-border/60 bg-background">
-                                        <table className="w-full text-sm">
-                                            <thead className="sticky top-0 bg-muted/90 backdrop-blur">
-                                                <tr className="border-b">
-                                                    <th className="px-3 py-2 text-left font-medium">Barangay</th>
-                                                    <th className="px-3 py-2 text-left font-medium">Commodity</th>
-                                                    <th className="px-3 py-2 text-right font-medium">Count</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {filteredCommodityRows.slice(0, visibleRows).map((item, idx) => (
-                                                    <tr key={`${item.barangay}-${item.commodity}-${idx}`} className="border-b last:border-0">
-                                                        <td className="px-3 py-2">{item.barangay}</td>
-                                                        <td className="px-3 py-2">{item.commodity}</td>
-                                                        <td className="px-3 py-2 text-right">{item.count}</td>
-                                                    </tr>
-                                                ))}
-                                                {filteredCommodityRows.length === 0 && (
-                                                    <tr>
-                                                        <td colSpan={3} className="px-3 py-6 text-center text-muted-foreground">
-                                                            No matching records.
-                                                        </td>
-                                                    </tr>
-                                                )}
-                                            </tbody>
-                                        </table>
-                                    </div>
-
-                                    {visibleRows < filteredCommodityRows.length && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setVisibleRows((v) => v + 20)}
-                                            className="mt-3 self-center text-sm font-medium text-primary hover:underline"
-                                        >
-                                            Show more ({filteredCommodityRows.length - visibleRows} remaining)
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
+                        <CommodityMatrixSection
+                            perBarangay={analytics.crop_distribution?.per_barangay || []}
+                            byCommodity={analytics.crop_distribution?.by_commodity || []}
+                            registeredCommodities={(analytics.crop_distribution as any)?.registered_commodities || []}
+                            dateStart={analytics.date_range?.start}
+                            dateEnd={analytics.date_range?.end}
+                        />
                     </div>
                 )}
 

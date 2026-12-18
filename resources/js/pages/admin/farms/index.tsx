@@ -1,9 +1,10 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Farmer, type Farm } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowUpDown, MoreHorizontal, Pencil, Plus, Search, Filter, Trash2, Eye, QrCode, MapPin, LandPlot, Users, CalendarDays, BarChart3, PieChartIcon, Ruler, Leaf, Shield, FileText, History } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, Pencil, Plus, Search, Filter, Trash2, Eye, QrCode, MapPin, LandPlot, Users, CalendarDays, BarChart3, PieChartIcon, Ruler, Leaf, Shield, FileText, History, Info } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { FarmReportModal } from '@/components/farm-report-modal';
+import { RecordPropertiesModal } from '@/components/record-properties-modal';
 import { QRCodeSVG } from 'qrcode.react';
 
 import { Badge } from '@/components/ui/badge';
@@ -78,6 +79,7 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
     const [isQrModalOpen, setIsQrModalOpen] = useState(false);
     const [isReportModalOpen, setIsReportModalOpen] = useState(false);
     const [reportModalTab, setReportModalTab] = useState<'config' | 'history'>('config');
+    const [propertiesFarmId, setPropertiesFarmId] = useState<number | null>(null);
     const [selectedFarm, setSelectedFarm] = useState<any>(null);
     const [currentPage, setCurrentPage] = useState(farms.current_page || 1);
 
@@ -258,6 +260,15 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                     defaultTab={reportModalTab}
                 />
 
+                <RecordPropertiesModal
+                    type="farm"
+                    recordId={propertiesFarmId}
+                    open={propertiesFarmId !== null}
+                    onOpenChange={(open) => {
+                        if (!open) setPropertiesFarmId(null);
+                    }}
+                />
+
                 {/* Tabs */}
                 <Tabs defaultValue="farms" className="flex flex-col gap-4">
                     <TabsList className="glass-surface w-fit">
@@ -392,6 +403,10 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                                         <DropdownMenuItem onClick={() => router.visit(`/admin/farms/${farm.id}`)}>
                                                             <Eye className="mr-2 h-4 w-4" />
                                                             <span>View</span>
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={() => setPropertiesFarmId(farm.id)}>
+                                                            <Info className="mr-2 h-4 w-4" />
+                                                            <span>Properties</span>
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem onClick={() => router.visit(`/admin/farms/${farm.id}/edit`)}>
                                                             <Pencil className="mr-2 h-4 w-4" />

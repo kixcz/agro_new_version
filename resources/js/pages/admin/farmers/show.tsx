@@ -1478,30 +1478,102 @@ export default function FarmerProfile() {
                     </div>
                 )}
 
-                {/* ─── TAB 7: ACTIVITY LOG ─── */}
+                {/* ─── TAB 7: ACTIVITY LOG & AUDIT TRAIL ─── */}
                 {activeTab === 'activity_log' && (
-                    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-card">
-                        <CardHeading icon={Clock} title="Recent Farmer Activity Log" />
-                        <div className="space-y-3">
-                            {recentActivitiesFeed.map((act) => (
-                                <div
-                                    key={act.id}
-                                    className="flex items-center justify-between rounded-xl border border-slate-200 p-4 dark:border-slate-800"
-                                >
-                                    <div className="flex items-center gap-3">
-                                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                            <Activity className="h-4 w-4" />
-                                        </div>
-                                        <div>
-                                            <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                                {act.title}
-                                            </p>
-                                            <p className="text-xs text-slate-500">{act.subtitle}</p>
-                                        </div>
-                                    </div>
-                                    <span className="text-xs font-medium text-slate-400">{act.date}</span>
+                    <div className="space-y-5">
+                        {/* Per-Farmer Audit Trail (Who added, changed, downloaded) */}
+                        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-card">
+                            <CardHeading icon={History} title="Farmer Audit Trail (Changes, Additions & Downloads)" />
+                            {!Array.isArray((farmer as any).audit_logs) || (farmer as any).audit_logs.length === 0 ? (
+                                <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800">
+                                    No audit entries recorded for this farmer yet. Edits, RSBSA updates, and form downloads will be tracked here automatically.
                                 </div>
-                            ))}
+                            ) : (
+                                <div className="space-y-3">
+                                    {(farmer as any).audit_logs.map((log: any) => (
+                                        <div
+                                            key={log.id}
+                                            className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-900/40"
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2">
+                                                    <span
+                                                        className={cn(
+                                                            'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
+                                                            log.event === 'updated'
+                                                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                                                : log.event === 'deleted'
+                                                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                                                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+                                                        )}
+                                                    >
+                                                        {log.event}
+                                                    </span>
+                                                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                                                        {log.user_name}
+                                                    </span>
+                                                    <span className="text-[11px] capitalize text-slate-500">
+                                                        ({log.user_role})
+                                                    </span>
+                                                </div>
+                                                <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                                                    <Clock className="h-3 w-3" />
+                                                    {log.created_at}
+                                                </span>
+                                            </div>
+
+                                            <p className="mt-1.5 text-xs text-slate-700 dark:text-slate-300">
+                                                {log.description}
+                                            </p>
+
+                                            {log.event === 'updated' && log.new_values && Object.keys(log.new_values).length > 0 && (
+                                                <div className="mt-2.5 space-y-1 rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+                                                    {Object.entries(log.new_values).map(([field, newVal]) => (
+                                                        <div key={field} className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                                            <span className="font-semibold capitalize text-slate-700 dark:text-slate-200">
+                                                                {field.replace(/_/g, ' ')}:
+                                                            </span>
+                                                            <span className="rounded bg-rose-50 px-1.5 py-0.5 text-rose-700 line-through dark:bg-rose-950/50 dark:text-rose-300">
+                                                                {String(log.old_values?.[field] ?? '—') || '—'}
+                                                            </span>
+                                                            <ArrowRight className="h-3 w-3 text-slate-400" />
+                                                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                                                                {String(newVal ?? '—') || '—'}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Operational Activities Summary */}
+                        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-card">
+                            <CardHeading icon={Clock} title="Recent Farmer Operational Activities" />
+                            <div className="space-y-3">
+                                {recentActivitiesFeed.map((act) => (
+                                    <div
+                                        key={act.id}
+                                        className="flex items-center justify-between rounded-xl border border-slate-200 p-4 dark:border-slate-800"
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                                                <Activity className="h-4 w-4" />
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                                                    {act.title}
+                                                </p>
+                                                <p className="text-xs text-slate-500">{act.subtitle}</p>
+                                            </div>
+                                        </div>
+                                        <span className="text-xs font-medium text-slate-400">{act.date}</span>
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                     </div>
                 )}

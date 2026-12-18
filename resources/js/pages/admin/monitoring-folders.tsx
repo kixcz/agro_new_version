@@ -22,7 +22,8 @@ import {
     Plus, 
     FolderOpen, 
     LayoutGrid, 
-    List, 
+    List,
+    Info,
     Search, 
     Calendar, 
     Users, 
@@ -38,6 +39,7 @@ import {
 } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { KpiCard } from '@/components/agro-profiler/kpi-card';
+import { RecordPropertiesModal } from '@/components/record-properties-modal';
 import { Pagination } from '@/components/agro-profiler/pagination';
 import { ExportButtons } from '@/components/agro-profiler/export-buttons';
 import { exportToCsv, exportToPdf } from '@/lib/export';
@@ -69,6 +71,7 @@ interface Props {
 export default function MonitoringFolders({ folders, categories, commodities, filters }: Props) {
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [isEditOpen, setIsEditOpen] = useState(false);
+    const [propertiesFolderId, setPropertiesFolderId] = useState<number | null>(null);
     const [selectedFolder, setSelectedFolder] = useState<CropMonitoringFolder | null>(null);
     const [viewMode, setViewMode] = useState<'card' | 'list'>('card');
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
@@ -385,6 +388,13 @@ export default function MonitoringFolders({ folders, categories, commodities, fi
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem onClick={(e) => {
                                                     e.stopPropagation();
+                                                    setPropertiesFolderId(folder.crop_monitoring_folder_id);
+                                                }}>
+                                                    <Info className="mr-2 h-4 w-4" />
+                                                    Properties
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem onClick={(e) => {
+                                                    e.stopPropagation();
                                                     handleEdit(folder);
                                                 }}>
                                                     <Pencil className="mr-2 h-4 w-4" />
@@ -508,6 +518,10 @@ export default function MonitoringFolders({ folders, categories, commodities, fi
                                                             <Eye className="mr-2 h-4 w-4" />
                                                             View Folder
                                                         </DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPropertiesFolderId(folder.crop_monitoring_folder_id); }}>
+                                                            <Info className="mr-2 h-4 w-4" />
+                                                            Properties
+                                                        </DropdownMenuItem>
                                                         <DropdownMenuItem onClick={() => handleEdit(folder)}>
                                                             <Pencil className="mr-2 h-4 w-4" />
                                                             Edit
@@ -628,6 +642,15 @@ export default function MonitoringFolders({ folders, categories, commodities, fi
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <RecordPropertiesModal
+                type="monitoring-folder"
+                recordId={propertiesFolderId}
+                open={propertiesFolderId !== null}
+                onOpenChange={(open) => {
+                    if (!open) setPropertiesFolderId(null);
+                }}
+            />
         </AppLayout>
     );
 }

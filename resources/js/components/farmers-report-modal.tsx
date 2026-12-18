@@ -48,6 +48,7 @@ interface FarmersReportModalProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     defaultTab?: 'config' | 'history';
+    selectedIds?: number[];
 }
 
 const ALL_COLUMNS: Array<{ key: keyof FarmerReportRow; label: string }> = [
@@ -68,6 +69,7 @@ export function FarmersReportModal({
     open,
     onOpenChange,
     defaultTab = 'config',
+    selectedIds = [],
 }: FarmersReportModalProps) {
     const [activeTab, setActiveTab] = useState<'config' | 'history'>(defaultTab);
     const [loading, setLoading] = useState(false);
@@ -108,8 +110,9 @@ export function FarmersReportModal({
     const loadData = async () => {
         setLoading(true);
         try {
+            const idsQuery = selectedIds.length > 0 ? `?ids=${selectedIds.join(',')}` : '';
             const [previewRes, logsRes] = await Promise.all([
-                fetch('/admin/farmers/report/preview', {
+                fetch(`/admin/farmers/report/preview${idsQuery}`, {
                     headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 }),
                 fetch('/admin/farmers/audit-logs', {
@@ -139,7 +142,7 @@ export function FarmersReportModal({
         if (open) {
             loadData();
         }
-    }, [open]);
+    }, [open, selectedIds.join(',')]);
 
     const toggleColumn = (key: keyof FarmerReportRow) => {
         setSelectedColumns((prev) =>
@@ -165,6 +168,9 @@ export function FarmersReportModal({
             approved_by_title: approvedByTitle,
             columns: selectedColumns.join(','),
         });
+        if (selectedIds.length > 0) {
+            params.set('ids', selectedIds.join(','));
+        }
 
         window.open(`/admin/farmers/report/print?${params.toString()}`, '_blank', 'noopener,noreferrer');
         setTimeout(() => {

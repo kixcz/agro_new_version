@@ -173,7 +173,7 @@ class RsbsaFormController extends Controller
      * Render the official printable/PDF RSBSA Enrollment Form (Revised Version: 01-2024)
      * and record the download event in AuditLog.
      */
-    public function printForm(Request $request, Farmer $farmer): View
+    public function printForm(Request $request, Farmer $farmer)
     {
         $formData = $this->buildFormData($farmer);
         $user = $request->user();
@@ -197,10 +197,14 @@ class RsbsaFormController extends Controller
             'description' => "{$userName} downloaded/printed RSBSA Enrollment Form (01-2024) for {$farmerName}",
         ]);
 
-        return view('pdf.rsbsa-enrollment-form', [
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.rsbsa-enrollment-form', [
             'farmer' => $farmer,
             'form' => $formData,
-        ]);
+            'isPdf' => true,
+        ])->setPaper([0, 0, 612, 936], 'portrait')->setOption('isRemoteEnabled', true);
+
+        $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '-', $farmerName);
+        return $pdf->download("RSBSA-Form-01-2024-{$safeName}.pdf");
     }
 
     /**

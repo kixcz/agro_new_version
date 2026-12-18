@@ -171,7 +171,7 @@ class CropDamageRecordItemController extends Controller
      * Render the formal printable/PDF Crop Damage Report with configurable heading,
      * columns, layout orientation, and signatories, and record the download in AuditLog.
      */
-    public function printReport(Request $request, CropDamageRecord $cropDamageRecord): View
+    public function printReport(Request $request, CropDamageRecord $cropDamageRecord)
     {
         $rows = $this->buildReportRows($cropDamageRecord);
 
@@ -210,17 +210,20 @@ class CropDamageRecordItemController extends Controller
             "downloaded formal crop damage report \"{$config['title']}\" ({$config['orientation']})"
         );
 
-        return view('pdf.crop-damage-report', [
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.crop-damage-report', [
             'folder' => $cropDamageRecord,
             'rows' => $rows,
             'config' => $config,
+            'isPdf' => true,
             'summary' => [
                 'total_cases' => count($rows),
                 'high_severity' => collect($rows)->where('damage_severity', 'High')->count(),
                 'verified_count' => collect($rows)->where('status', 'Verified')->count(),
                 'pending_count' => collect($rows)->where('status', 'Pending')->count(),
             ],
-        ]);
+        ])->setPaper('letter', $config['orientation'])->setOption('isRemoteEnabled', true);
+
+        return $pdf->download('crop-damage-report-' . $cropDamageRecord->crop_damage_record_id . '-' . now()->format('Ymd-His') . '.pdf');
     }
 
     protected function buildReportRows(CropDamageRecord $cropDamageRecord): array

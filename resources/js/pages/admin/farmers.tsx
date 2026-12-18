@@ -1,13 +1,15 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Commodity, type Farmer, type Organization, type Program, type Variety } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
-import { ArrowUpDown, MoreHorizontal, Pencil, Search, Trash2, User, List, LayoutGrid, QrCode, Users, UserCheck, UserX, Clock, BarChart3, PieChart as PieChartIcon, FileText, History } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, Pencil, Search, Trash2, User, List, LayoutGrid, QrCode, Users, UserCheck, UserX, Clock, BarChart3, PieChart as PieChartIcon, FileText, History, Calendar, Info } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { FarmersReportModal } from '@/components/farmers-report-modal';
+import { RecordPropertiesModal } from '@/components/record-properties-modal';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -209,6 +211,23 @@ export default function Farmers() {
         emergency_contact_number: '',
     });
 
+    // Multi-select, time/date filter, and sorting state
+    const [selectedFarmerIds, setSelectedFarmerIds] = useState<number[]>([]);
+    const [periodFilter, setPeriodFilter] = useState<'all' | 'today' | '7d' | '30d' | 'this_month' | 'this_year' | 'custom'>('all');
+    const [customDateFrom, setCustomDateFrom] = useState('');
+    const [customDateTo, setCustomDateTo] = useState('');
+    const [isDateFilterModalOpen, setIsDateFilterModalOpen] = useState(false);
+    const [draftDateFrom, setDraftDateFrom] = useState('');
+    const [draftDateTo, setDraftDateTo] = useState('');
+    const [sortPreset, setSortPreset] = useState<string>('last_name_asc');
+    const [bulkDeleting, setBulkDeleting] = useState(false);
+
+    const toggleSelectFarmer = (id: number) => {
+        setSelectedFarmerIds((prev) =>
+            prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+        );
+    };
+
     // Filter and sort farmers
     const filteredFarmers = useMemo(() => {
         let result = [...farmers];
@@ -221,19 +240,48 @@ export default function Farmers() {
                     farmer.first_name.toLowerCase().includes(term) ||
                     farmer.last_name.toLowerCase().includes(term) ||
                     farmer.middle_name?.toLowerCase().includes(term) ||
+                    farmer.lfid?.toLowerCase().includes(term) ||
                     farmer.rsbsa_number?.toLowerCase().includes(term) ||
                     farmer.contact_number?.includes(term),
             );
         }
 
+        // Date Range Filter (From Date -> To Date)
+        if (customDateFrom || customDateTo) {
+            const startDate = customDateFrom ? new Date(`${customDateFrom}T00:00:00`) : null;
+            const endDate = customDateTo ? new Date(`${customDateTo}T23:59:59`) : null;
+
+            result = result.filter((farmer) => {
+                if (!farmer.created_at) return false;
+                const d = new Date(farmer.created_at);
+                if (isNaN(d.getTime())) return false;
+                if (startDate && d < startDate) return false;
+                if (endDate && d > endDate) return false;
+                return true;
+            });
+        }
+
         // Sorting
         result.sort((a, b) => {
+            if (sortPreset === 'created_desc') {
+                return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+            }
+            if (sortPreset === 'created_asc') {
+                return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+            }
+            if (sortPreset === 'lfid_asc') {
+                return (a.lfid || '').localeCompare(b.lfid || '');
+            }
+            if (sortPreset === 'rsbsa_asc') {
+                return (a.rsbsa_number || '').localeCompare(b.rsbsa_number || '');
+            }
+
             let aValue: any = a[sortField];
             let bValue: any = b[sortField];
 
             if (sortField === 'last_name' || sortField === 'first_name') {
-                aValue = aValue.toLowerCase();
-                bValue = bValue.toLowerCase();
+                aValue = (aValue || '').toLowerCase();
+                bValue = (bValue || '').toLowerCase();
             } else if (sortField === 'rsbsa_number') {
                 aValue = aValue || '';
                 bValue = bValue || '';
@@ -245,7 +293,60 @@ export default function Farmers() {
         });
 
         return result;
-    }, [farmers, searchTerm, sortField, sortOrder]);
+    }, [farmers, searchTerm, periodFilter, customDateFrom, customDateTo, sortPreset, sortField, sortOrder]);
+
+    const allFilteredSelected =
+        filteredFarmers.length > 0 && filteredFarmers.every((f) => selectedFarmerIds.includes(f.id));
+
+    const toggleSelectAllFiltered = () => {
+        if (allFilteredSelected) {
+            const filteredIdSet = new Set(filteredFarmers.map((f) => f.id));
+            setSelectedFarmerIds((prev) => prev.filter((id) => !filteredIdSet.has(id)));
+        } else {
+            const merged = new Set([...selectedFarmerIds, ...filteredFarmers.map((f) => f.id)]);
+            setSelectedFarmerIds(Array.from(merged));
+        }
+    };
+
+    const handleBulkExportCsv = () => {
+        const target =
+            selectedFarmerIds.length > 0
+                ? farmers.filter((f) => selectedFarmerIds.includes(f.id))
+                : filteredFarmers;
+        const headers = ['LFID', 'Last Name', 'First Name', 'Middle Name', 'Sex', 'RSBSA', 'Contact', 'Status'];
+        const rows = target.map((f) => [
+            f.lfid || '',
+            f.last_name,
+            f.first_name,
+            f.middle_name || '',
+            f.sex,
+            f.rsbsa_number || '',
+            f.contact_number || '',
+            f.registration_status || 'not registered',
+        ]);
+        exportToCsv(selectedFarmerIds.length > 0 ? 'selected-farmers' : 'farmers', headers, rows);
+    };
+
+    const handleBulkDelete = () => {
+        if (selectedFarmerIds.length === 0) return;
+        if (
+            !confirm(
+                `Are you sure you want to permanently delete ${selectedFarmerIds.length} selected farmer(s)? This action cannot be undone.`,
+            )
+        ) {
+            return;
+        }
+        setBulkDeleting(true);
+        router.post(
+            '/admin/farmers/bulk-delete',
+            { ids: selectedFarmerIds },
+            {
+                preserveScroll: true,
+                onSuccess: () => setSelectedFarmerIds([]),
+                onFinish: () => setBulkDeleting(false),
+            },
+        );
+    };
 
     // Pagination
     const totalPages = Math.ceil(filteredFarmers.length / itemsPerPage);
@@ -515,6 +616,7 @@ export default function Farmers() {
     const [analyticsDateRange, setAnalyticsDateRange] = useState<DateRange | null>(null);
     const [isFormalReportOpen, setIsFormalReportOpen] = useState(false);
     const [formalReportTab, setFormalReportTab] = useState<'config' | 'history'>('config');
+    const [propertiesFarmerId, setPropertiesFarmerId] = useState<number | null>(null);
 
     // Analytics computed from farmer data (filtered by date range)
     const farmerAnalytics = useMemo(() => {
@@ -654,6 +756,16 @@ export default function Farmers() {
                     open={isFormalReportOpen}
                     onOpenChange={setIsFormalReportOpen}
                     defaultTab={formalReportTab}
+                    selectedIds={selectedFarmerIds}
+                />
+
+                <RecordPropertiesModal
+                    type="farmer"
+                    recordId={propertiesFarmerId}
+                    open={propertiesFarmerId !== null}
+                    onOpenChange={(open) => {
+                        if (!open) setPropertiesFarmerId(null);
+                    }}
                 />
 
                 {/* KPI Cards */}
@@ -675,15 +787,158 @@ export default function Farmers() {
                     <TabsContent value="farmers" className="flex flex-col gap-5">
                 <div className="glass-card rounded-2xl">
                     <div className="space-y-3 border-b p-4">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <div className="relative max-w-sm flex-1">
-                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                <Input
-                                    placeholder="Search farmers..."
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="h-9 pl-9"
-                                />
+                        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="flex flex-wrap items-center gap-2 flex-1">
+                                <div className="relative min-w-[220px] max-w-xs flex-1">
+                                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                    <Input
+                                        placeholder="Search name, LFID, RSBSA..."
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        className="h-9 pl-9"
+                                    />
+                                </div>
+
+                                {/* Date Range Filter Button -> Opens Small Modal Form */}
+                                <Button
+                                    type="button"
+                                    variant={customDateFrom || customDateTo ? 'default' : 'outline'}
+                                    size="sm"
+                                    onClick={() => {
+                                        setDraftDateFrom(customDateFrom);
+                                        setDraftDateTo(customDateTo);
+                                        setIsDateFilterModalOpen(true);
+                                    }}
+                                    className={`h-9 gap-1.5 text-xs ${
+                                        customDateFrom || customDateTo
+                                            ? 'bg-[#003725] text-white hover:bg-[#004d34]'
+                                            : ''
+                                    }`}
+                                >
+                                    <Calendar className="h-3.5 w-3.5" />
+                                    <span>
+                                        {customDateFrom || customDateTo
+                                            ? `${customDateFrom || '...'} → ${customDateTo || '...'}`
+                                            : 'Filter Date'}
+                                    </span>
+                                </Button>
+
+                                {/* Small Date Range Modal Form */}
+                                <Dialog open={isDateFilterModalOpen} onOpenChange={setIsDateFilterModalOpen}>
+                                    <DialogContent className="sm:max-w-sm">
+                                        <DialogHeader>
+                                            <DialogTitle className="flex items-center gap-2 text-base">
+                                                <Calendar className="h-4 w-4 text-[#003725]" />
+                                                Filter by Date Range
+                                            </DialogTitle>
+                                            <DialogDescription className="text-xs">
+                                                Show farmers registered from the start date to the end date.
+                                            </DialogDescription>
+                                        </DialogHeader>
+                                        <div className="grid gap-3 py-2">
+                                            <div className="grid gap-1.5">
+                                                <Label htmlFor="filter-date-from" className="text-xs font-semibold">
+                                                    From Date
+                                                </Label>
+                                                <Input
+                                                    id="filter-date-from"
+                                                    type="date"
+                                                    value={draftDateFrom}
+                                                    onChange={(e) => setDraftDateFrom(e.target.value)}
+                                                    className="h-9 text-xs"
+                                                />
+                                            </div>
+                                            <div className="grid gap-1.5">
+                                                <Label htmlFor="filter-date-to" className="text-xs font-semibold">
+                                                    To Date
+                                                </Label>
+                                                <Input
+                                                    id="filter-date-to"
+                                                    type="date"
+                                                    value={draftDateTo}
+                                                    onChange={(e) => setDraftDateTo(e.target.value)}
+                                                    className="h-9 text-xs"
+                                                />
+                                            </div>
+                                        </div>
+                                        <DialogFooter className="flex items-center justify-between gap-2 sm:justify-between">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                className="text-xs text-muted-foreground"
+                                                onClick={() => {
+                                                    setDraftDateFrom('');
+                                                    setDraftDateTo('');
+                                                    setCustomDateFrom('');
+                                                    setCustomDateTo('');
+                                                    setIsDateFilterModalOpen(false);
+                                                }}
+                                            >
+                                                Clear
+                                            </Button>
+                                            <div className="flex gap-2">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="text-xs"
+                                                    onClick={() => setIsDateFilterModalOpen(false)}
+                                                >
+                                                    Cancel
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    className="bg-[#003725] text-xs text-white hover:bg-[#004d34]"
+                                                    onClick={() => {
+                                                        setCustomDateFrom(draftDateFrom);
+                                                        setCustomDateTo(draftDateTo);
+                                                        setIsDateFilterModalOpen(false);
+                                                    }}
+                                                >
+                                                    Apply Range
+                                                </Button>
+                                            </div>
+                                        </DialogFooter>
+                                    </DialogContent>
+                                </Dialog>
+
+                                {/* Sorting Selector */}
+                                <Select
+                                    value={sortPreset}
+                                    onValueChange={(v) => {
+                                        setSortPreset(v);
+                                        if (v === 'last_name_asc') {
+                                            setSortField('last_name');
+                                            setSortOrder('asc');
+                                        } else if (v === 'last_name_desc') {
+                                            setSortField('last_name');
+                                            setSortOrder('desc');
+                                        }
+                                    }}
+                                >
+                                    <SelectTrigger className="h-9 w-[160px] text-xs">
+                                        <SelectValue placeholder="Sort by" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="last_name_asc">Name (A–Z)</SelectItem>
+                                        <SelectItem value="last_name_desc">Name (Z–A)</SelectItem>
+                                        <SelectItem value="created_desc">Newest First</SelectItem>
+                                        <SelectItem value="created_asc">Oldest First</SelectItem>
+                                        <SelectItem value="lfid_asc">LFID (A–Z)</SelectItem>
+                                        <SelectItem value="rsbsa_asc">RSBSA #</SelectItem>
+                                    </SelectContent>
+                                </Select>
+
+                                {/* Select All (Filtered) Checkbox */}
+                                <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-xs font-medium hover:bg-muted/50">
+                                    <Checkbox
+                                        checked={allFilteredSelected}
+                                        onCheckedChange={toggleSelectAllFiltered}
+                                    />
+                                    <span>Select All ({filteredFarmers.length})</span>
+                                </label>
                             </div>
                             <div className="flex items-center gap-2">
                                 <Button
@@ -704,19 +959,73 @@ export default function Farmers() {
                                 </Button>
                             </div>
                         </div>
+                        {/* Bulk Actions Bar when 1+ farmers are selected */}
+                        {selectedFarmerIds.length > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs dark:border-emerald-900 dark:bg-emerald-950/40">
+                                <span className="font-bold text-emerald-900 dark:text-emerald-200">
+                                    {selectedFarmerIds.length} farmer(s) selected
+                                </span>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        size="sm"
+                                        onClick={() => {
+                                            setFormalReportTab('config');
+                                            setIsFormalReportOpen(true);
+                                        }}
+                                        className="h-8 gap-1.5 bg-[#003725] text-xs text-white hover:bg-[#004d34]"
+                                    >
+                                        <FileText className="h-3.5 w-3.5" />
+                                        Download Report ({selectedFarmerIds.length})
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={handleBulkExportCsv}
+                                        className="h-8 text-xs"
+                                    >
+                                        Export CSV
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="destructive"
+                                        disabled={bulkDeleting}
+                                        onClick={handleBulkDelete}
+                                        className="h-8 gap-1.5 text-xs"
+                                    >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                        {bulkDeleting ? 'Deleting...' : `Delete (${selectedFarmerIds.length})`}
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() => setSelectedFarmerIds([])}
+                                        className="h-8 text-xs"
+                                    >
+                                        Clear
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                         {/* Card View */}
                         {viewMode === 'card' && (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-4">
                                 {paginatedFarmers.map((farmer) => (
-                                    <div key={farmer.lfid} className="glass-surface group relative cursor-pointer overflow-hidden rounded-xl transition-all hover:shadow-lg hover:border-primary/50">
+                                    <div key={farmer.lfid || farmer.id} className={`glass-surface group relative cursor-pointer overflow-hidden rounded-xl transition-all hover:shadow-lg hover:border-primary/50 ${selectedFarmerIds.includes(farmer.id) ? 'ring-2 ring-[#003725] border-[#003725]' : ''}`}>
                                         <div className="absolute inset-0 bg-primary/[0.02] dark:bg-primary/[0.05]" />
                                         <div className="relative p-4 space-y-4">
-                                            {/* Header with Photo and Actions */}
-                                            <div className="flex items-start justify-between">
+                                            {/* Header with Checkbox, Photo and Actions */}
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="pt-1" onClick={(e) => e.stopPropagation()}>
+                                                    <Checkbox
+                                                        checked={selectedFarmerIds.includes(farmer.id)}
+                                                        onCheckedChange={() => toggleSelectFarmer(farmer.id)}
+                                                        aria-label={`Select ${farmer.first_name} ${farmer.last_name}`}
+                                                    />
+                                                </div>
                                                 <div 
-                                                    className="flex items-center gap-3 flex-1 cursor-pointer"
+                                                    className="flex items-center gap-3 flex-1 cursor-pointer min-w-0"
                                                     onClick={() => router.get(`/admin/farmers/${farmer.id}`)}
                                                 >
                                                     <div className="relative h-16 w-16 rounded-xl overflow-hidden bg-muted border-2 border-muted group-hover:border-primary/30 transition-colors">
@@ -749,6 +1058,10 @@ export default function Farmers() {
                                                         <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.get(`/admin/farmers/${farmer.id}`); }}>
                                                             <User className="mr-2 h-4 w-4" />
                                                             View Profile
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPropertiesFarmerId(farmer.id); }}>
+                                                            <Info className="mr-2 h-4 w-4" />
+                                                            Properties
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem onClick={(e) => { e.stopPropagation(); openEditModal(farmer); }}>
                                                             <Pencil className="mr-2 h-4 w-4" />
@@ -857,7 +1170,13 @@ export default function Farmers() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                      
+                                        <TableHead className="w-10">
+                                            <Checkbox
+                                                checked={allFilteredSelected}
+                                                onCheckedChange={toggleSelectAllFiltered}
+                                                aria-label="Select all farmers"
+                                            />
+                                        </TableHead>
                                         <TableHead>LFID</TableHead>
                                           <TableHead>Picture</TableHead>
                                         <TableHead>RSBSA No.</TableHead>
@@ -882,7 +1201,7 @@ export default function Farmers() {
                                 <TableBody>
                                     {paginatedFarmers.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={9} className="h-24 text-center">
+                                            <TableCell colSpan={10} className="h-24 text-center">
                                                 No farmers found. Click "Add Farmer" to create one.
                                             </TableCell>
                                         </TableRow>
@@ -890,9 +1209,16 @@ export default function Farmers() {
                                         paginatedFarmers.map((farmer) => (
                                             <TableRow 
                                                 key={farmer.id}
-                                                className="cursor-pointer hover:bg-muted/50"
+                                                className={`cursor-pointer hover:bg-muted/50 ${selectedFarmerIds.includes(farmer.id) ? 'bg-emerald-50/60 dark:bg-emerald-950/30' : ''}`}
                                                 onClick={() => router.visit(`/admin/farmers/${farmer.id}`)}
                                             >
+                                                <TableCell onClick={(e) => e.stopPropagation()}>
+                                                    <Checkbox
+                                                        checked={selectedFarmerIds.includes(farmer.id)}
+                                                        onCheckedChange={() => toggleSelectFarmer(farmer.id)}
+                                                        aria-label={`Select ${farmer.first_name} ${farmer.last_name}`}
+                                                    />
+                                                </TableCell>
                                                 <TableCell className="font-[12px]">{farmer.lfid || 'Not generated'}</TableCell>
                                                 <TableCell>
                                                     <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-muted overflow-hidden border border-muted">

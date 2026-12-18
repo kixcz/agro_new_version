@@ -269,7 +269,7 @@ class FarmController extends Controller
      * Render the formal printable/PDF Farm Report with configurable heading & columns,
      * and record who downloaded what in AuditLog.
      */
-    public function printReport(Request $request): View
+    public function printReport(Request $request)
     {
         $farmId = $request->integer('farm_id') ?: null;
         $rows = $this->buildFarmReportRows($farmId);
@@ -314,15 +314,18 @@ class FarmController extends Controller
             'description' => "{$userName} downloaded {$scopeLabel}: \"{$config['title']}\"",
         ]);
 
-        return view('pdf.farm-report', [
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.farm-report', [
             'rows' => $rows,
             'config' => $config,
+            'isPdf' => true,
             'summary' => [
                 'total_farms' => count($rows),
                 'total_parcels' => collect($rows)->sum('parcel_count'),
                 'total_area' => round(collect($rows)->sum('total_area_raw'), 2),
             ],
-        ]);
+        ])->setPaper('letter', $config['orientation'])->setOption('isRemoteEnabled', true);
+
+        return $pdf->download('farms-report-' . now()->format('Ymd-His') . '.pdf');
     }
 
     protected function buildFarmReportRows(?int $farmId = null): array

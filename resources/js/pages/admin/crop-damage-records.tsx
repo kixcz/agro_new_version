@@ -17,9 +17,11 @@ import {
     ArrowUpDown,
     ClipboardList,
     AlertTriangle,
-    Layers
+    Layers,
+    Info,
 } from 'lucide-react';
 import { useState, useMemo } from 'react';
+import { RecordPropertiesModal } from '@/components/record-properties-modal';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -69,6 +71,7 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [propertiesRecordId, setPropertiesRecordId] = useState<number | null>(null);
     const [selectedRecord, setSelectedRecord] = useState<CropDamageRecord | null>(null);
     const [formData, setFormData] = useState({
         name: '',
@@ -305,6 +308,13 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem onClick={(e) => {
                                                         e.stopPropagation();
+                                                        setPropertiesRecordId(record.crop_damage_record_id);
+                                                    }}>
+                                                        <Info className="mr-2 h-4 w-4" />
+                                                        Properties
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem onClick={(e) => {
+                                                        e.stopPropagation();
                                                         openEditModal(record);
                                                     }}>
                                                         <Pencil className="mr-2 h-4 w-4" />
@@ -409,6 +419,10 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
                                                             <DropdownMenuItem onClick={() => router.visit(route('admin.crop-damage-records.show', record.crop_damage_record_id))}>
                                                                 <FolderOpen className="mr-2 h-4 w-4" />
                                                                 Open Folder
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPropertiesRecordId(record.crop_damage_record_id); }}>
+                                                                <Info className="mr-2 h-4 w-4" />
+                                                                Properties
                                                             </DropdownMenuItem>
                                                             <DropdownMenuItem onClick={() => openEditModal(record)}>
                                                                 <Pencil className="mr-2 h-4 w-4" />
@@ -565,6 +579,15 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <RecordPropertiesModal
+                type="crop-damage-record"
+                recordId={propertiesRecordId}
+                open={propertiesRecordId !== null}
+                onOpenChange={(open) => {
+                    if (!open) setPropertiesRecordId(null);
+                }}
+            />
         </AppLayout>
     );
 }

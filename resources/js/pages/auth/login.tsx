@@ -5,10 +5,7 @@ import {
     Lock,
     Eye,
     EyeOff,
-    User,
-    Sprout,
     ArrowRight,
-    ChevronRight,
 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
@@ -33,15 +30,10 @@ interface LoginProps {
 
 export default function Login({ status, canResetPassword }: LoginProps) {
     const [showPassword, setShowPassword] = useState(false);
-    const [showFarmerJoin, setShowFarmerJoin] = useState(false);
     const { data, setData, post, processing, errors, reset } = useForm<LoginForm>({
         email: '',
         password: '',
         remember: false,
-    });
-
-    const { data: farmerData, setData: setFarmerData, processing: farmerProcessing, errors: farmerErrors } = useForm({
-        lfid: '',
     });
 
     const submit: FormEventHandler = (e) => {
@@ -49,14 +41,6 @@ export default function Login({ status, canResetPassword }: LoginProps) {
         post(route('login'), {
             onFinish: () => reset('password'),
         });
-    };
-
-    const handleFarmerJoin: FormEventHandler = (e) => {
-        e.preventDefault();
-        if (farmerData.lfid.trim()) {
-            sessionStorage.setItem('pending_lfid', farmerData.lfid);
-            window.location.href = route('farmer.login');
-        }
     };
 
     return (
@@ -231,82 +215,6 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                 {!processing && <ArrowRight className="ml-1.5 h-4 w-4" />}
                             </Button>
                         </form>
-
-                        {/* Join as a Farmer Card Button / Expandable LFID Form */}
-                        <div className="mt-4">
-                            {!showFarmerJoin ? (
-                                <button
-                                    type="button"
-                                    onClick={() => setShowFarmerJoin(true)}
-                                    className="flex h-12 w-full items-center justify-between rounded-lg bg-[#b2da80]/30 px-4 text-sm font-semibold text-[#003725] transition-colors hover:bg-[#b2da80]/45"
-                                >
-                                    <span className="flex items-center gap-2.5">
-                                        <Sprout className="h-5 w-5 text-[#2e7d32]" />
-                                        <span>Join as a farmer</span>
-                                    </span>
-                                    <ChevronRight className="h-4 w-4 text-[#003725]/70" />
-                                </button>
-                            ) : (
-                                <div className="space-y-3 rounded-xl border border-[#82b03a]/35 bg-[#b2da80]/15 p-4">
-                                    <div className="text-center text-sm font-semibold text-[#003725]">
-                                        Enter your Local Farmer ID (LFID)
-                                    </div>
-                                    <form onSubmit={handleFarmerJoin} className="space-y-3">
-                                        <div className="relative">
-                                            <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                                            <Input
-                                                id="farmer-lfid"
-                                                type="text"
-                                                value={farmerData.lfid}
-                                                className="h-10 rounded-lg border-slate-300 bg-white pl-10 text-sm"
-                                                autoComplete="lfid"
-                                                placeholder="Enter your LFID"
-                                                autoFocus
-                                                onChange={(e) => setFarmerData('lfid', e.target.value)}
-                                            />
-                                        </div>
-                                        <InputError message={farmerErrors.lfid} />
-                                        <div className="flex gap-2">
-                                            <Button
-                                                type="submit"
-                                                className="h-9 flex-1 rounded-lg bg-[#003725] text-xs font-semibold text-white hover:bg-[#004d34]"
-                                                disabled={farmerProcessing}
-                                                size="sm"
-                                            >
-                                                {farmerProcessing && (
-                                                    <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin text-[#b2da80]" />
-                                                )}
-                                                Continue
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                className="h-9 flex-1 rounded-lg border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                                onClick={() => {
-                                                    setShowFarmerJoin(false);
-                                                    setFarmerData('lfid', '');
-                                                }}
-                                                size="sm"
-                                            >
-                                                Cancel
-                                            </Button>
-                                        </div>
-                                    </form>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Sign Up Link */}
-                        <div className="mt-6 text-center text-sm text-slate-600">
-                            Need an account?{' '}
-                            <TextLink
-                                href={route('register')}
-                                tabIndex={6}
-                                className="font-semibold text-[#003725] no-underline hover:text-[#82b03a] hover:underline"
-                            >
-                                Sign up
-                            </TextLink>
-                        </div>
 
                         {/* Republic of the Philippines Footer Divider */}
                         <div className="mt-8 flex items-center gap-3">

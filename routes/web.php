@@ -18,6 +18,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/offline', [App\Http\Controllers\PwaSyncController::class, 'offlineWorkspace'])->name('pwa.offline');
     Route::get('/pwa/bootstrap', [App\Http\Controllers\PwaSyncController::class, 'bootstrap'])->name('pwa.bootstrap');
     Route::post('/pwa/sync', [App\Http\Controllers\PwaSyncController::class, 'sync'])->name('pwa.sync');
+    Route::get('/dashboard/commodities-matrix/pdf', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'exportCommodityMatrixPdf'])->name('dashboard.commodities-matrix.pdf');
+    Route::get('/dashboard/commodities-map/data', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'commodityMapData'])->name('dashboard.commodities-map.data');
+    Route::get('/dashboard/commodities-map/pdf', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'exportCommodityMapPdf'])->name('dashboard.commodities-map.pdf');
     Route::get('dashboard', function (\Illuminate\Http\Request $request) {
         $user = auth()->user();
         
@@ -61,6 +64,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/farmers/report/print', [App\Http\Controllers\Admin\FarmerController::class, 'printReport'])->name('admin.farmers.report.print');
         Route::get('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'show'])->name('admin.farmers.show');
         Route::post('/farmers', [App\Http\Controllers\Admin\FarmerController::class, 'store'])->name('admin.farmers.store');
+        Route::post('/farmers/bulk-delete', [App\Http\Controllers\Admin\FarmerController::class, 'bulkDestroy'])->name('admin.farmers.bulk-delete');
         Route::put('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'update'])->name('admin.farmers.update');
         Route::delete('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'destroy'])->name('admin.farmers.destroy');
 
@@ -89,6 +93,7 @@ Route::middleware(['auth'])->group(function () {
         // Activity Log Routes
         Route::get('/activity-log', [App\Http\Controllers\Admin\ActivityLogController::class, 'index'])->name('admin.activity-log');
         Route::get('/activity-log/export', [App\Http\Controllers\Admin\ActivityLogController::class, 'exportCsv'])->name('admin.activity-log.export');
+        Route::get('/record-properties/{type}/{id}', [App\Http\Controllers\Admin\RecordPropertiesController::class, 'show'])->name('admin.record-properties.show');
 
         // Farm Routes
         Route::get('/farms', [App\Http\Controllers\Admin\FarmController::class, 'index'])->name('admin.farms');
@@ -395,6 +400,8 @@ Route::middleware(['auth'])->group(function () {
 
         // Audit Logs Routes
         Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])->name('super-admin.audit-logs');
+        Route::get('/audit-logs/report/preview', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'reportPreview'])->name('super-admin.audit-logs.report.preview');
+        Route::get('/audit-logs/report/export', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'exportReport'])->name('super-admin.audit-logs.report.export');
         Route::get('/audit-logs/{auditLog}', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'show'])->name('super-admin.audit-logs.show');
     });
 

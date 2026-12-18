@@ -180,7 +180,7 @@ class CropMonitoringItemController extends Controller
      * Render the formal printable/PDF Crop Monitoring Report with configurable heading,
      * columns, layout orientation, and signatories, and log the download in AuditLog.
      */
-    public function printReport(Request $request, CropMonitoringFolder $cropMonitoringFolder): View
+    public function printReport(Request $request, CropMonitoringFolder $cropMonitoringFolder)
     {
         $cropMonitoringFolder->loadMissing(['category', 'commodity', 'variety']);
         $rows = $this->buildReportRows($cropMonitoringFolder);
@@ -223,17 +223,20 @@ class CropMonitoringItemController extends Controller
         $avgTemp = collect($rows)->filter(fn ($r) => $r['temp_raw'] !== null)->avg('temp_raw');
         $avgHumidity = collect($rows)->filter(fn ($r) => $r['humidity_raw'] !== null)->avg('humidity_raw');
 
-        return view('pdf.crop-monitoring-report', [
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.crop-monitoring-report', [
             'folder' => $cropMonitoringFolder,
             'rows' => $rows,
             'config' => $config,
+            'isPdf' => true,
             'summary' => [
                 'total_entries' => count($rows),
                 'avg_temp' => $avgTemp !== null ? number_format((float) $avgTemp, 1) . ' °C' : '—',
                 'avg_humidity' => $avgHumidity !== null ? round((float) $avgHumidity) . '%' : '—',
                 'latest_date' => $rows[0]['observation_date'] ?? '—',
             ],
-        ]);
+        ])->setPaper('letter', $config['orientation'])->setOption('isRemoteEnabled', true);
+
+        return $pdf->download('crop-monitoring-report-' . $cropMonitoringFolder->crop_monitoring_folder_id . '-' . now()->format('Ymd-His') . '.pdf');
     }
 
     protected function buildReportRows(CropMonitoringFolder $folder): array

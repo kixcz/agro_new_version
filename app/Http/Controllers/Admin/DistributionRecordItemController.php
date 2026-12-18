@@ -189,7 +189,7 @@ class DistributionRecordItemController extends Controller
      * Render the formal printable/PDF Distribution Report with configurable heading,
      * columns, layout orientation, and signatories, and log the download in AuditLog.
      */
-    public function printReport(Request $request, DistributionRecord $distributionRecord): View
+    public function printReport(Request $request, DistributionRecord $distributionRecord)
     {
         $distributionRecord->loadMissing('allocationType');
         $rows = $this->buildReportRows($distributionRecord);
@@ -229,17 +229,20 @@ class DistributionRecordItemController extends Controller
             "downloaded formal distribution report \"{$config['title']}\" ({$config['orientation']})"
         );
 
-        return view('pdf.distribution-report', [
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.distribution-report', [
             'folder' => $distributionRecord,
             'rows' => $rows,
             'config' => $config,
+            'isPdf' => true,
             'summary' => [
                 'total_beneficiaries' => count($rows),
                 'received_count' => collect($rows)->where('status', 'Received')->count(),
                 'pending_count' => collect($rows)->where('status', 'Pending')->count(),
                 'total_quantity' => round(collect($rows)->sum('quantity_raw'), 2),
             ],
-        ]);
+        ])->setPaper('letter', $config['orientation'])->setOption('isRemoteEnabled', true);
+
+        return $pdf->download('distribution-report-' . $distributionRecord->id . '-' . now()->format('Ymd-His') . '.pdf');
     }
 
     protected function buildReportRows(DistributionRecord $distributionRecord): array

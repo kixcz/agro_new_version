@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type User } from '@/types';
 import { Head, router, usePage, Link, useForm } from '@inertiajs/react';
-import { ArrowUpDown, Check, Clock, Eye, MoreHorizontal, Pencil, Search, Trash2, X, Key, Shield, Plus, Users, UserCheck, UserX, Activity } from 'lucide-react';
+import { ArrowUpDown, Check, Clock, Eye, MoreHorizontal, MoreVertical, Pencil, Search, Trash2, X, Key, Shield, Plus, Users, UserCheck, UserX, Activity, LayoutGrid, List, Upload, Info } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -74,6 +74,63 @@ export default function UserMonitoring() {
     const [sessionFilter, setSessionFilter] = useState<string>('all');
     const [selectedUser, setSelectedUser] = useState<UserWithFullDetails | null>(null);
     const [showPrivilegesDialog, setShowPrivilegesDialog] = useState(false);
+    const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+    const [isEditUserOpen, setIsEditUserOpen] = useState(false);
+    const [detailsUser, setDetailsUser] = useState<UserWithFullDetails | null>(null);
+    const [editUserForm, setEditUserForm] = useState<{
+        id: number | null;
+        first_name: string;
+        middle_name: string;
+        last_name: string;
+        email: string;
+        avatar: File | null;
+        avatar_preview: string | null;
+    }>({
+        id: null,
+        first_name: '',
+        middle_name: '',
+        last_name: '',
+        email: '',
+        avatar: null,
+        avatar_preview: null,
+    });
+    const [savingUser, setSavingUser] = useState(false);
+
+    const openEditUserModal = (user: UserWithFullDetails) => {
+        setEditUserForm({
+            id: user.id,
+            first_name: user.first_name || '',
+            middle_name: user.middle_name || '',
+            last_name: user.last_name || '',
+            email: user.email || '',
+            avatar: null,
+            avatar_preview: user.avatar || null,
+        });
+        setIsEditUserOpen(true);
+    };
+
+    const handleSaveUserProfile = () => {
+        if (!editUserForm.id) return;
+        setSavingUser(true);
+        const payload: Record<string, any> = {
+            _method: 'put',
+            first_name: editUserForm.first_name,
+            middle_name: editUserForm.middle_name,
+            last_name: editUserForm.last_name,
+            email: editUserForm.email,
+        };
+        if (editUserForm.avatar) {
+            payload.avatar = editUserForm.avatar;
+        }
+        router.post(`/super-admin/users/${editUserForm.id}`, payload, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                setIsEditUserOpen(false);
+            },
+            onFinish: () => setSavingUser(false),
+        });
+    };
     const [newPrivilege, setNewPrivilege] = useState({ permission_id: '', granted: true, remarks: '' });
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage] = useState(10);
@@ -293,14 +350,196 @@ export default function UserMonitoring() {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <span className="text-xs text-muted-foreground">
-                            {filteredUsers.length === users.length
-                                ? `${users.length} users`
-                                : `${filteredUsers.length} of ${users.length} users`}
-                        </span>
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs text-muted-foreground">
+                                {filteredUsers.length === users.length
+                                    ? `${users.length} users`
+                                    : `${filteredUsers.length} of ${users.length} users`}
+                            </span>
+                            <div className="flex items-center gap-1 rounded-lg border p-0.5">
+                                <Button
+                                    type="button"
+                                    variant={viewMode === 'grid' ? 'default' : 'ghost'}
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    onClick={() => setViewMode('grid')}
+                                    title="Grid View"
+                                >
+                                    <LayoutGrid className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant={viewMode === 'list' ? 'default' : 'ghost'}
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    onClick={() => setViewMode('list')}
+                                    title="List View"
+                                >
+                                    <List className="h-3.5 w-3.5" />
+                                </Button>
+                            </div>
+                        </div>
                     </div>
-            
-                    {/* Table */}
+
+                    {/* Grid View */}
+                    {viewMode === 'grid' && (
+                        <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+                            {paginatedUsers.map((user) => (
+                                <div
+                                    key={user.id}
+                                    className="rounded-xl border bg-card p-4 shadow-2xs transition-all hover:border-emerald-400/60 hover:shadow-md"
+                                >
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <Avatar
+                                                className={`h-12 w-12 shrink-0 ${
+                                                    user.is_active_session
+                                                        ? 'ring-2 ring-emerald-500 ring-offset-2 border-2 border-emerald-500'
+                                                        : 'border border-border'
+                                                }`}
+                                            >
+                                                <AvatarImage src={user.avatar || undefined} alt={user.full_name} />
+                                                <AvatarFallback className="bg-emerald-100 text-emerald-800 font-bold">
+                                                    {user.first_name?.[0]}{user.last_name?.[0]}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <div className="min-w-0">
+                                                <p className="truncate text-sm font-bold">{user.full_name}</p>
+                                                <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                                                <div className="mt-1.5 flex items-center gap-1.5">
+                                                    <Badge variant="outline" className="capitalize text-[10px]">
+                                                        {user.role?.name || 'No Role'}
+                                                    </Badge>
+                                                    <Badge variant="secondary" className="capitalize text-[10px]">
+                                                        {user.registration_status || 'pending'}
+                                                    </Badge>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Vertical Three-Dot Actions Menu */}
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+                                                    aria-label="User actions"
+                                                >
+                                                    <MoreVertical className="h-4 w-4" />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end" className="w-48">
+                                                <DropdownMenuLabel>Account Actions</DropdownMenuLabel>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem onClick={() => router.visit(`/super-admin/users/${user.id}`)}>
+                                                    <Eye className="mr-2 h-4 w-4" />
+                                                    View Profile
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => openEditUserModal(user)}>
+                                                    <Pencil className="mr-2 h-4 w-4" />
+                                                    Edit Profile &amp; Avatar
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => setDetailsUser(user)}>
+                                                    <Info className="mr-2 h-4 w-4" />
+                                                    Account Details
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem
+                                                    onClick={() => {
+                                                        setSelectedUser(user);
+                                                        setShowPrivilegesDialog(true);
+                                                    }}
+                                                >
+                                                    <Key className="mr-2 h-4 w-4" />
+                                                    Manage Privileges
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem
+                                                    onClick={() => {
+                                                        if (confirm(`Reject / deactivate account for ${user.full_name}?`)) {
+                                                            router.post(`/super-admin/users/${user.id}/status`, {
+                                                                registration_status: 'rejected',
+                                                            });
+                                                        }
+                                                    }}
+                                                    className="text-destructive focus:text-destructive"
+                                                >
+                                                    <Trash2 className="mr-2 h-4 w-4" />
+                                                    Deactivate / Reject
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* Account Details / Properties Modal */}
+                    <Dialog open={detailsUser !== null} onOpenChange={(open) => { if (!open) setDetailsUser(null); }}>
+                        <DialogContent className="sm:max-w-md">
+                            <DialogHeader>
+                                <DialogTitle className="flex items-center gap-2 text-base">
+                                    <Info className="h-4 w-4 text-[#003725]" />
+                                    Account Details
+                                </DialogTitle>
+                                <DialogDescription className="text-xs">
+                                    Metadata and activity timestamps for {detailsUser?.full_name}.
+                                </DialogDescription>
+                            </DialogHeader>
+                            {detailsUser && (
+                                <div className="space-y-3 py-2 text-xs">
+                                    <div className="flex items-center gap-3 rounded-xl border bg-muted/30 p-3">
+                                        <Avatar
+                                            className={`h-11 w-11 ${
+                                                detailsUser.is_active_session
+                                                    ? 'ring-2 ring-emerald-500 ring-offset-2 border-2 border-emerald-500'
+                                                    : 'border'
+                                            }`}
+                                        >
+                                            <AvatarImage src={detailsUser.avatar || undefined} />
+                                            <AvatarFallback className="bg-emerald-100 text-emerald-800 font-bold">
+                                                {detailsUser.first_name?.[0]}{detailsUser.last_name?.[0]}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        <div>
+                                            <p className="text-sm font-bold">{detailsUser.full_name}</p>
+                                            <p className="text-muted-foreground">{detailsUser.email}</p>
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-2.5">
+                                        <div className="rounded-lg border p-2.5">
+                                            <p className="text-[10px] font-semibold uppercase text-muted-foreground">Account Created</p>
+                                            <p className="mt-0.5 font-semibold">
+                                                {detailsUser.created_at ? new Date(detailsUser.created_at).toLocaleString() : '—'}
+                                            </p>
+                                        </div>
+                                        <div className="rounded-lg border p-2.5">
+                                            <p className="text-[10px] font-semibold uppercase text-muted-foreground">Last Activity</p>
+                                            <p className="mt-0.5 font-semibold">
+                                                {detailsUser.last_activity_at ? new Date(detailsUser.last_activity_at).toLocaleString() : 'No recent activity'}
+                                            </p>
+                                        </div>
+                                        <div className="rounded-lg border p-2.5">
+                                            <p className="text-[10px] font-semibold uppercase text-muted-foreground">Role</p>
+                                            <p className="mt-0.5 font-semibold capitalize">{detailsUser.role?.name || 'Unassigned'}</p>
+                                        </div>
+                                        <div className="rounded-lg border p-2.5">
+                                            <p className="text-[10px] font-semibold uppercase text-muted-foreground">Session Status</p>
+                                            <p className="mt-0.5 font-semibold">
+                                                {detailsUser.is_active_session ? 'Active Now' : 'Offline'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </DialogContent>
+                    </Dialog>
+
+                    {/* List / Table View */}
+                    {viewMode === 'list' && (
                     <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
@@ -429,6 +668,106 @@ export default function UserMonitoring() {
                             </TableBody>
                         </Table>
                     </div>
+                    )}
+
+                    {/* Edit User Profile & Avatar Modal */}
+                    <Dialog open={isEditUserOpen} onOpenChange={setIsEditUserOpen}>
+                        <DialogContent className="sm:max-w-lg">
+                            <DialogHeader>
+                                <DialogTitle className="flex items-center gap-2">
+                                    <Pencil className="h-4 w-4 text-[#003725]" />
+                                    Edit User Profile &amp; Avatar
+                                </DialogTitle>
+                                <DialogDescription className="text-xs">
+                                    Changes are automatically tracked in Audit Logs and the user will be notified of what was updated.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-4 py-2">
+                                <div className="flex items-center gap-4 rounded-xl border border-dashed p-3">
+                                    <Avatar className="h-16 w-16 border-2">
+                                        <AvatarImage src={editUserForm.avatar_preview || undefined} />
+                                        <AvatarFallback className="bg-emerald-100 text-emerald-800 font-bold">
+                                            {editUserForm.first_name?.[0]}{editUserForm.last_name?.[0]}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <div className="flex-1 space-y-1">
+                                        <Label htmlFor="edit-user-avatar" className="text-xs font-semibold">
+                                            Profile Avatar
+                                        </Label>
+                                        <Input
+                                            id="edit-user-avatar"
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            className="h-8 text-xs cursor-pointer"
+                                            onChange={(e) => {
+                                                const file = e.target.files?.[0];
+                                                if (!file) return;
+                                                const reader = new FileReader();
+                                                reader.onloadend = () => {
+                                                    setEditUserForm((prev) => ({
+                                                        ...prev,
+                                                        avatar: file,
+                                                        avatar_preview: reader.result as string,
+                                                    }));
+                                                };
+                                                reader.readAsDataURL(file);
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                    <div>
+                                        <Label className="text-xs">First Name</Label>
+                                        <Input
+                                            value={editUserForm.first_name}
+                                            onChange={(e) => setEditUserForm({ ...editUserForm, first_name: e.target.value })}
+                                            className="mt-1 h-9 text-xs"
+                                        />
+                                    </div>
+                                    <div>
+                                        <Label className="text-xs">Middle Name</Label>
+                                        <Input
+                                            value={editUserForm.middle_name}
+                                            onChange={(e) => setEditUserForm({ ...editUserForm, middle_name: e.target.value })}
+                                            className="mt-1 h-9 text-xs"
+                                        />
+                                    </div>
+                                    <div>
+                                        <Label className="text-xs">Last Name</Label>
+                                        <Input
+                                            value={editUserForm.last_name}
+                                            onChange={(e) => setEditUserForm({ ...editUserForm, last_name: e.target.value })}
+                                            className="mt-1 h-9 text-xs"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <Label className="text-xs">Email Address</Label>
+                                    <Input
+                                        type="email"
+                                        value={editUserForm.email}
+                                        onChange={(e) => setEditUserForm({ ...editUserForm, email: e.target.value })}
+                                        className="mt-1 h-9 text-xs"
+                                    />
+                                </div>
+                            </div>
+                            <DialogFooter>
+                                <Button variant="outline" size="sm" onClick={() => setIsEditUserOpen(false)}>
+                                    Cancel
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    disabled={savingUser}
+                                    onClick={handleSaveUserProfile}
+                                    className="bg-[#003725] text-white hover:bg-[#004d34]"
+                                >
+                                    {savingUser ? 'Saving...' : 'Save & Notify User'}
+                                </Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
             
                     {/* Pagination */}
                     {totalPages > 1 && (

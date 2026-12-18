@@ -232,6 +232,33 @@ class FarmerController extends Controller
                 ];
             });
 
+        // Get per-farmer audit trail (who added, updated, deleted, or downloaded RSBSA form)
+        $auditLogs = AuditLog::with('user')
+            ->whereIn('module', ['farmers', 'rsbsa-form'])
+            ->where('model_type', Farmer::class)
+            ->where('model_id', $farmer->id)
+            ->latest()
+            ->limit(60)
+            ->get()
+            ->map(function (AuditLog $log) {
+                $userName = $log->user
+                    ? trim(($log->user->first_name ?? '') . ' ' . ($log->user->last_name ?? '')) ?: $log->user->email
+                    : 'System';
+
+                return [
+                    'id' => $log->id,
+                    'event' => $log->event,
+                    'module' => $log->module,
+                    'user_name' => $userName,
+                    'user_role' => $log->user_type ?? 'admin',
+                    'description' => $log->description,
+                    'old_values' => $log->old_values ?? [],
+                    'new_values' => $log->new_values ?? [],
+                    'created_at' => $log->created_at?->format('M d, Y h:i A'),
+                ];
+            })
+            ->values();
+
         return Inertia::render('admin/farmers/show', [
             'farmer' => array_merge($farmer->toArray(), [
                 'household_members_count' => $householdMembersCount,
@@ -241,6 +268,7 @@ class FarmerController extends Controller
                 'points_summary' => $pointsSummary,
                 'points_history' => $pointsHistory,
                 'reward_history' => $rewardHistory,
+                'audit_logs' => $auditLogs,
             ]),
         ]);
     }
@@ -274,6 +302,19 @@ class FarmerController extends Controller
                 $qrCodePath = $qrCodeGenerator->generate($farmer);
                 $farmer->update(['qr_code' => $qrCodePath]);
             }
+
+            $this->logFarmerAudit(
+                $request,
+                $farmer->id,
+                'created',
+                [],
+                [
+                    'lfid' => $farmer->lfid,
+                    'name' => trim("{$farmer->first_name} {$farmer->last_name}"),
+                    'rsbsa_number' => $farmer->rsbsa_number,
+                ],
+                "added farmer {$farmer->first_name} {$farmer->last_name} ({$farmer->lfid})"
+            );
         }
 
         // Broadcast real-time event
@@ -368,6 +409,34 @@ class FarmerController extends Controller
     }
 
     /**
+     * Bulk delete multiple selected farmers and record in AuditLog.
+     */
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|exists:farmers,id',
+        ]);
+
+        $ids = $validated['ids'];
+        $farmers = Farmer::whereIn('id', $ids)->get();
+        $deletedNames = $farmers->map(fn (Farmer $f) => trim("{$f->first_name} {$f->last_name}"))->values()->toArray();
+
+        Farmer::whereIn('id', $ids)->delete();
+
+        $this->logFarmerAudit(
+            $request,
+            0,
+            'deleted',
+            ['deleted_ids' => $ids, 'deleted_names' => implode(', ', array_slice($deletedNames, 0, 10))],
+            [],
+            'bulk deleted ' . count($ids) . ' farmer record(s)'
+        );
+
+        return back()->with('success', count($ids) . ' farmer(s) deleted successfully.');
+    }
+
+    /**
      * Return farmer module audit & download history.
      */
     public function auditLogs(): JsonResponse
@@ -402,9 +471,10 @@ class FarmerController extends Controller
     /**
      * Return formatted farmer rows for the live Report Configurator preview.
      */
-    public function reportPreview(): JsonResponse
+    public function reportPreview(Request $request): JsonResponse
     {
-        $rows = $this->buildFarmerReportRows();
+        $ids = $this->parseIdsParam($request->get('ids'));
+        $rows = $this->buildFarmerReportRows($ids);
 
         return response()->json([
             'rows' => $rows,
@@ -421,9 +491,10 @@ class FarmerController extends Controller
      * Render the formal printable/PDF Farmers Masterlist Report with configurable heading,
      * columns, layout orientation, and signatories, and log the download in AuditLog.
      */
-    public function printReport(Request $request): View
+    public function printReport(Request $request)
     {
-        $rows = $this->buildFarmerReportRows();
+        $ids = $this->parseIdsParam($request->get('ids'));
+        $rows = $this->buildFarmerReportRows($ids);
 
         $defaultColumns = ['lfid', 'full_name', 'rsbsa_number', 'sex', 'barangay', 'contact_number', 'farms_count', 'registration_status'];
         $columnsParam = $request->get('columns');
@@ -457,27 +528,44 @@ class FarmerController extends Controller
                 'columns' => implode(', ', $selectedColumns),
                 'total_farmers' => count($rows),
             ],
-            "downloaded formal farmers report \"{$config['title']}\" ({$config['orientation']}, " . count($rows) . " farmers)"
+            "downloaded formal farmers PDF report \"{$config['title']}\" ({$config['orientation']}, " . count($rows) . " farmers)"
         );
 
-        return view('pdf.farmers-report', [
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.farmers-report', [
             'rows' => $rows,
             'config' => $config,
+            'isPdf' => true,
             'summary' => [
                 'total_farmers' => count($rows),
                 'verified_count' => collect($rows)->where('registration_status', 'Verified')->count(),
                 'rsbsa_count' => collect($rows)->filter(fn ($r) => $r['rsbsa_number'] !== '—')->count(),
                 'total_farms' => collect($rows)->sum('farms_count'),
             ],
-        ]);
+        ])->setPaper('letter', $config['orientation'])->setOption('isRemoteEnabled', true);
+
+        return $pdf->download('farmers-masterlist-report-' . now()->format('Ymd-His') . '.pdf');
     }
 
-    protected function buildFarmerReportRows(): array
+    protected function parseIdsParam(mixed $raw): ?array
     {
-        return Farmer::withCount('farms')
+        if (!is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+        $ids = array_values(array_filter(array_map('intval', explode(',', $raw))));
+        return !empty($ids) ? $ids : null;
+    }
+
+    protected function buildFarmerReportRows(?array $ids = null): array
+    {
+        $query = Farmer::withCount('farms')
             ->orderBy('last_name')
-            ->orderBy('first_name')
-            ->get()
+            ->orderBy('first_name');
+
+        if (!empty($ids)) {
+            $query->whereIn('id', $ids);
+        }
+
+        return $query->get()
             ->map(function (Farmer $farmer) {
                 $fullName = trim(implode(' ', array_filter([
                     $farmer->last_name ? $farmer->last_name . ',' : '',

@@ -1,8 +1,9 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type DistributionRecord, type AllocationType, type AllocationPolicy } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
-import { FileText, Plus, Search, MoreHorizontal, Pencil, Trash2, Calendar, Package, Truck, List, LayoutGrid, ArrowUpDown, Boxes, TrendingUp, Clock } from 'lucide-react';
+import { FileText, Plus, Search, MoreHorizontal, Pencil, Trash2, Calendar, Package, Truck, List, LayoutGrid, ArrowUpDown, Boxes, TrendingUp, Clock, Info } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { RecordPropertiesModal } from '@/components/record-properties-modal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -37,6 +38,7 @@ export default function DistributionRecordsIndex() {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [propertiesRecordId, setPropertiesRecordId] = useState<number | null>(null);
     const [selectedRecord, setSelectedRecord] = useState<DistributionRecord | null>(null);
     const [formData, setFormData] = useState({
         distribution_name: '',
@@ -231,16 +233,17 @@ export default function DistributionRecordsIndex() {
                                                 </div>
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground/60 hover:text-foreground hover:bg-muted">
+                                                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground/60 hover:text-foreground hover:bg-muted" onClick={(e) => e.stopPropagation()}>
                                                             <MoreHorizontal className="h-4 w-4" />
                                                         </Button>
                                                     </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
+                                                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                                                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                                                         <DropdownMenuSeparator />
-                                                        <DropdownMenuItem onClick={() => router.get(`/admin/distribution-records/${record.id}/items`)}><Package className="mr-2 h-4 w-4" />View Items</DropdownMenuItem>
-                                                        <DropdownMenuItem onClick={() => openEditModal(record)}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>
-                                                        <DropdownMenuItem onClick={() => { setSelectedRecord(record); setIsDeleteModalOpen(true); }} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.get(`/admin/distribution-records/${record.id}/items`); }}><Package className="mr-2 h-4 w-4" />View Items</DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPropertiesRecordId(record.id); }}><Info className="mr-2 h-4 w-4" />Properties</DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); openEditModal(record); }}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setSelectedRecord(record); setIsDeleteModalOpen(true); }} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
                                             </div>
@@ -311,14 +314,15 @@ export default function DistributionRecordsIndex() {
                                                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                                     <DropdownMenu>
                                                         <DropdownMenuTrigger asChild>
-                                                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground/60 hover:text-foreground hover:bg-muted"><MoreHorizontal className="h-4 w-4" /></Button>
+                                                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground/60 hover:text-foreground hover:bg-muted" onClick={(e) => e.stopPropagation()}><MoreHorizontal className="h-4 w-4" /></Button>
                                                         </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end">
+                                                        <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                                                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                                                             <DropdownMenuSeparator />
-                                                            <DropdownMenuItem onClick={() => router.get(`/admin/distribution-records/${record.id}/items`)}><Package className="mr-2 h-4 w-4" />View Items</DropdownMenuItem>
-                                                            <DropdownMenuItem onClick={() => openEditModal(record)}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>
-                                                            <DropdownMenuItem onClick={() => { setSelectedRecord(record); setIsDeleteModalOpen(true); }} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.get(`/admin/distribution-records/${record.id}/items`); }}><Package className="mr-2 h-4 w-4" />View Items</DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPropertiesRecordId(record.id); }}><Info className="mr-2 h-4 w-4" />Properties</DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); openEditModal(record); }}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setSelectedRecord(record); setIsDeleteModalOpen(true); }} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
                                                         </DropdownMenuContent>
                                                     </DropdownMenu>
                                                 </TableCell>
@@ -396,6 +400,15 @@ export default function DistributionRecordsIndex() {
                     <DialogFooter><Button variant="outline" onClick={() => setIsDeleteModalOpen(false)}>Cancel</Button><Button variant="destructive" onClick={handleDelete}>Delete</Button></DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <RecordPropertiesModal
+                type="distribution-record"
+                recordId={propertiesRecordId}
+                open={propertiesRecordId !== null}
+                onOpenChange={(open) => {
+                    if (!open) setPropertiesRecordId(null);
+                }}
+            />
         </AppLayout>
     );
 }

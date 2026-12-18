@@ -171,6 +171,7 @@
         $cols = $config['columns'] ?? array_keys($columnLabels);
     @endphp
 
+    @if (empty($isPdf))
     <div class="toolbar">
         <div>
             <h1>{{ $config['title'] }}</h1>
@@ -181,11 +182,12 @@
             <button type="button" class="btn btn-secondary" onclick="window.close()">Close</button>
         </div>
     </div>
+    @endif
 
     <div class="sheet">
         <div class="letterhead">
             <div class="letterhead-left">
-                <img src="{{ asset('agroprofiler_logo.png') }}" alt="Logo" class="letterhead-logo">
+                <img src="{{ !empty($isPdf) ? public_path('agroprofiler_logo.png') : asset('agroprofiler_logo.png') }}" alt="Logo" class="letterhead-logo">
                 <div>
                     <div class="republic">Republic of the Philippines • Department of Agriculture</div>
                     <div class="agency">{{ $config['agency'] }}</div>

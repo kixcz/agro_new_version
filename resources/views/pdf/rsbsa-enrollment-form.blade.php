@@ -311,7 +311,8 @@
         $liv = strtolower((string) ($form['main_livelihood'] ?? 'farmer'));
     @endphp
 
-    <!-- Print / Download Toolbar (Hidden when printing/saving to PDF) -->
+    <!-- Print / Download Toolbar (Hidden in direct PDF download) -->
+    @if (empty($isPdf))
     <div class="toolbar">
         <div>
             <h1>RSBSA Enrollment Form (Revised Version: 01-2024)</h1>
@@ -322,6 +323,7 @@
             <button type="button" class="btn btn-secondary" onclick="window.close()">Close</button>
         </div>
     </div>
+    @endif
 
     <!-- ==================== PAGE 1 ==================== -->
     <div class="page">
@@ -331,7 +333,7 @@
         <div class="header-grid">
             <div class="header-left">
                 <div class="header-title-row">
-                    <img src="{{ asset('agroprofiler_logo.png') }}" alt="DA Logo" class="da-logo">
+                    <img src="{{ !empty($isPdf) ? public_path('agroprofiler_logo.png') : asset('agroprofiler_logo.png') }}" alt="DA Logo" class="da-logo">
                     <div>
                         <div class="header-subtitle">REGISTRY SYSTEM FOR BASIC SECTORS IN AGRICULTURE</div>
                         <div class="header-main-title">RSBSA Enrollment Form</div>
@@ -358,7 +360,7 @@
             </div>
             <div class="photo-box" style="{{ !empty($farmer->picture_id) ? 'padding:2px;' : '' }}">
                 @if (!empty($farmer->picture_id))
-                    <img src="{{ $farmer->picture_id }}" alt="2x2 Photo" style="width:100%; height:100%; max-height:1.45in; object-fit:cover; display:block;">
+                    <img src="{{ !empty($isPdf) ? public_path(ltrim($farmer->picture_id, '/')) : $farmer->picture_id }}" alt="2x2 Photo" style="width:100%; height:100%; max-height:1.45in; object-fit:cover; display:block;">
                 @else
                     <div>2x2<br>PICTURE</div>
                     <span>PHOTO TAKEN<br>WITHIN 6 MONTHS</span>
@@ -738,7 +740,7 @@
     <!-- ==================== PAGE 2 ==================== -->
     <div class="page page-break">
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px;">
-            <img src="{{ asset('agroprofiler_logo.png') }}" alt="DA Logo" style="width:28px; height:28px; object-fit:contain;">
+            <img src="{{ !empty($isPdf) ? public_path('agroprofiler_logo.png') : asset('agroprofiler_logo.png') }}" alt="DA Logo" style="width:28px; height:28px; object-fit:contain;">
             <div>
                 <div style="font-size:7.5pt; font-weight:700;">REGISTRY SYSTEM FOR BASIC SECTORS IN AGRICULTURE</div>
                 <div style="font-size:11pt; font-weight:800;">RSBSA Enrollment Form</div>
