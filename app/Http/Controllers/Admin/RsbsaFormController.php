@@ -46,9 +46,45 @@ class RsbsaFormController extends Controller
         [$oldDiff, $newDiff] = $this->computeDiff($previous, $incoming);
 
         DB::transaction(function () use ($farmer, $incoming) {
-            // 1. Update core Farmer record
-            if (array_key_exists('rsbsa_number', $incoming)) {
-                $farmer->rsbsa_number = $incoming['rsbsa_number'] ?: null;
+            // 1. Update core Farmer record directly (primary storage for farmer fields)
+            $farmerDirect = [];
+            if (array_key_exists('rsbsa_number', $incoming)) $farmerDirect['rsbsa_number'] = $incoming['rsbsa_number'] ?: null;
+            if (!empty($incoming['surname'])) $farmerDirect['last_name'] = $incoming['surname'];
+            if (!empty($incoming['first_name'])) $farmerDirect['first_name'] = $incoming['first_name'];
+            if (array_key_exists('middle_name', $incoming)) $farmerDirect['middle_name'] = !empty($incoming['no_middle_name']) ? null : ($incoming['middle_name'] ?: null);
+            if (array_key_exists('extension_name', $incoming)) $farmerDirect['extension_name'] = !empty($incoming['no_extension_name']) ? null : ($incoming['extension_name'] ?: null);
+            if (!empty($incoming['sex'])) $farmerDirect['sex'] = $incoming['sex'];
+            if (!empty($incoming['date_of_birth'])) $farmerDirect['birthdate'] = $incoming['date_of_birth'];
+            if (array_key_exists('place_of_birth_city', $incoming)) $farmerDirect['place_of_birth_municipality'] = $incoming['place_of_birth_city'] ?: null;
+            if (array_key_exists('place_of_birth_province', $incoming)) $farmerDirect['place_of_birth_province'] = $incoming['place_of_birth_province'] ?: null;
+            if (!empty($incoming['civil_status'])) $farmerDirect['civil_status'] = strtolower($incoming['civil_status']);
+            if (!empty($incoming['religion'])) {
+                $farmerDirect['religion'] = $incoming['religion'] === 'Others'
+                    ? ($incoming['religion_other'] ?: 'Others')
+                    : $incoming['religion'];
+            }
+            if (array_key_exists('house_lot_purok', $incoming)) $farmerDirect['house_lot_bldg_no_purok'] = $incoming['house_lot_purok'] ?: null;
+            if (array_key_exists('street_sitio_subdivision', $incoming)) $farmerDirect['street_sitio_subdv'] = $incoming['street_sitio_subdivision'] ?: null;
+            if (array_key_exists('barangay', $incoming)) $farmerDirect['barangay'] = $incoming['barangay'] ?: null;
+            if (array_key_exists('municipality_city', $incoming)) $farmerDirect['municipality_city'] = $incoming['municipality_city'] ?: null;
+            if (array_key_exists('province', $incoming)) $farmerDirect['province'] = $incoming['province'] ?: null;
+            if (array_key_exists('region', $incoming)) $farmerDirect['region'] = $incoming['region'] ?: null;
+            if (array_key_exists('mobile_number', $incoming)) $farmerDirect['contact_number'] = $incoming['mobile_number'] ?: null;
+            if (array_key_exists('spouse_first', $incoming)) $farmerDirect['spouse_first_name'] = $incoming['spouse_first'] ?: null;
+            if (array_key_exists('spouse_middle', $incoming)) $farmerDirect['spouse_middle_name'] = $incoming['spouse_middle'] ?: null;
+            if (array_key_exists('spouse_surname', $incoming)) $farmerDirect['spouse_surname'] = $incoming['spouse_surname'] ?: null;
+            if (array_key_exists('spouse_ext', $incoming)) $farmerDirect['spouse_extension_name'] = $incoming['spouse_ext'] ?: null;
+            if (!empty($incoming['highest_formal_education'])) $farmerDirect['highest_formal_education'] = $incoming['highest_formal_education'];
+            if (array_key_exists('valid_id_type', $incoming)) $farmerDirect['government_id_type'] = $incoming['valid_id_type'] ?: null;
+            if (array_key_exists('valid_id_number', $incoming)) $farmerDirect['government_id_number'] = $incoming['valid_id_number'] ?: null;
+            if (isset($incoming['is_pwd'])) $farmerDirect['is_pwd'] = ($incoming['is_pwd'] === 'Yes' || $incoming['is_pwd'] === true) ? 1 : 0;
+            if (isset($incoming['is_4ps'])) $farmerDirect['is_4ps_beneficiary'] = ($incoming['is_4ps'] === 'Yes' || $incoming['is_4ps'] === true) ? 1 : 0;
+            if (isset($incoming['is_ip'])) $farmerDirect['is_ip'] = ($incoming['is_ip'] === 'Yes' || $incoming['is_ip'] === true) ? 1 : 0;
+            if (array_key_exists('ip_group', $incoming)) $farmerDirect['ip_specify'] = $incoming['ip_group'] ?: null;
+            if (!empty($incoming['main_livelihood'])) $farmerDirect['main_livelihood_type'] = $incoming['main_livelihood'];
+
+            if (!empty($farmerDirect)) {
+                $farmer->fill($farmerDirect);
                 $farmer->save();
             }
 
@@ -223,7 +259,7 @@ class RsbsaFormController extends Controller
             'mainLivelihood',
             'memberships',
             'documents',
-            'farms.farmParcels',
+            'farms.farmParcels.commodity',
         ]);
 
         $profile = $farmer->profile;
@@ -243,28 +279,35 @@ class RsbsaFormController extends Controller
         $parcels = [];
         $allParcels = $farmer->farms?->flatMap(fn ($farm) => $farm->farmParcels ?? collect()) ?? collect();
         foreach ($allParcels->take(3) as $parcel) {
+            $landownerFull = trim(implode(' ', array_filter([
+                $parcel->landowner_first_name ?? '',
+                $parcel->landowner_middle_name ?? '',
+                $parcel->landowner_surname ?? '',
+                $parcel->landowner_extension_name ?? '',
+            ])));
+
             $parcels[] = [
-                'barangay' => $parcel->barangay ?? $address?->barangay ?? '',
+                'barangay' => $parcel->barangay ?? $address?->barangay ?? $farmer->barangay ?? '',
                 'municipality_province' => trim(implode(', ', array_filter([
-                    $parcel->municipality ?? $address?->municipality_city ?? '',
-                    $parcel->province ?? $address?->province ?? '',
+                    $parcel->city_municipality ?? $parcel->municipality ?? $address?->municipality_city ?? $farmer->municipality_city ?? '',
+                    $parcel->province ?? $address?->province ?? $farmer->province ?? '',
                 ]))),
-                'total_area_ha' => (string) ($parcel->total_farm_area ?? $parcel->area_ha ?? ''),
+                'total_area_ha' => (string) ($parcel->total_farm_area ?? $parcel->parcel_size ?? $parcel->area_ha ?? ''),
                 'within_ancestral_domain' => !empty($parcel->within_ancestral_domain) ? 'Yes' : 'No',
-                'is_arb' => !empty($parcel->is_arb) ? 'Yes' : 'No',
-                'ownership_doc_code' => $parcel->ownership_document_no ?? '',
+                'is_arb' => (!empty($parcel->is_agrarian_reform_beneficiary) || !empty($parcel->is_arb)) ? 'Yes' : 'No',
+                'ownership_doc_code' => $parcel->ownership_document_type ?? $parcel->ownership_document_no ?? '',
                 'ownership_type' => $parcel->ownership_type ?? 'Registered Owner',
-                'land_owner_name' => $parcel->land_owner_name ?? '',
+                'land_owner_name' => $landownerFull ?: ($parcel->land_owner_name ?? ''),
                 'owner_rsbsa_number' => $farmer->rsbsa_number ?? '',
                 'rotational_tiller_name' => '',
                 'rotational_tiller_rsbsa' => '',
                 'remarks' => $parcel->remarks ?? '',
                 'cropping_schedule' => '',
-                'commodity' => $parcel->commodity_name ?? '',
-                'size_ha' => (string) ($parcel->total_farm_area ?? $parcel->area_ha ?? ''),
-                'no_of_heads_trees' => '',
+                'commodity' => $parcel->commodity?->name ?? $parcel->commodity_name ?? '',
+                'size_ha' => (string) ($parcel->parcel_size ?? $parcel->total_farm_area ?? $parcel->area_ha ?? ''),
+                'no_of_heads_trees' => (string) ($parcel->livestock_heads ?? ''),
                 'farm_type' => $parcel->farm_type ?? '1',
-                'organic_agri' => !empty($parcel->is_organic) ? 'Y' : 'N',
+                'organic_agri' => (!empty($parcel->is_organic_practitioner) || !empty($parcel->is_organic)) ? 'Y' : 'N',
             ];
         }
 
@@ -291,6 +334,12 @@ class RsbsaFormController extends Controller
             ];
         }
 
+        $rawDob = $profile?->date_of_birth ?? $farmer->birthdate ?? null;
+        $rawSex = $profile?->sex ?? $farmer->sex ?? '';
+        $rawCivil = $profile?->civil_status ?? $farmer->civil_status ?? '';
+        $rawMiddle = $profile?->middle_name ?? $farmer->middle_name ?? '';
+        $rawExt = $profile?->extension_name ?? $farmer->extension_name ?? '';
+
         $defaults = [
             // Header
             'transaction_code_type' => 'pcn',
@@ -298,21 +347,21 @@ class RsbsaFormController extends Controller
             'rsbsa_number' => $farmer->rsbsa_number ?? '',
 
             // Part 1: Personal Information
-            'surname' => $profile?->last_name ?? '',
-            'first_name' => $profile?->first_name ?? '',
-            'middle_name' => $profile?->middle_name ?? '',
-            'no_middle_name' => empty($profile?->middle_name),
-            'extension_name' => $profile?->extension_name ?? '',
-            'no_extension_name' => empty($profile?->extension_name),
-            'sex' => $profile?->sex ? ucfirst(strtolower($profile->sex)) : '',
+            'surname' => $profile?->last_name ?? $farmer->last_name ?? '',
+            'first_name' => $profile?->first_name ?? $farmer->first_name ?? '',
+            'middle_name' => $rawMiddle,
+            'no_middle_name' => empty($rawMiddle),
+            'extension_name' => $rawExt,
+            'no_extension_name' => empty($rawExt),
+            'sex' => $rawSex ? ucfirst(strtolower($rawSex)) : '',
 
             // Permanent Address
-            'house_lot_purok' => $address?->house_lot_bldg_no ?? '',
-            'street_sitio_subdivision' => $address?->street_sitio_subdv ?? '',
-            'barangay' => $address?->barangay ?? '',
-            'municipality_city' => $address?->municipality_city ?? '',
-            'province' => $address?->province ?? '',
-            'region' => $address?->region ?? '',
+            'house_lot_purok' => $address?->house_lot_bldg_no ?? $farmer->house_lot_bldg_no_purok ?? '',
+            'street_sitio_subdivision' => $address?->street_sitio_subdv ?? $farmer->street_sitio_subdv ?? '',
+            'barangay' => $address?->barangay ?? $farmer->barangay ?? '',
+            'municipality_city' => $address?->municipality_city ?? $farmer->municipality_city ?? '',
+            'province' => $address?->province ?? $farmer->province ?? '',
+            'region' => $address?->region ?? $farmer->region ?? '',
 
             // Provincial Address (if NCR)
             'prov_house_lot_purok' => '',
@@ -323,10 +372,10 @@ class RsbsaFormController extends Controller
             'prov_region' => '',
 
             // Birth & Contact
-            'date_of_birth' => $profile?->date_of_birth ? date('Y-m-d', strtotime($profile->date_of_birth)) : '',
-            'place_of_birth_city' => $pobParts[0] ?? '',
-            'place_of_birth_province' => $pobParts[1] ?? '',
-            'mobile_number' => $contact?->mobile_number ?? '',
+            'date_of_birth' => $rawDob ? date('Y-m-d', strtotime((string) $rawDob)) : '',
+            'place_of_birth_city' => ($pobParts[0] ?? '') ?: ($farmer->place_of_birth_municipality ?? ''),
+            'place_of_birth_province' => ($pobParts[1] ?? '') ?: ($farmer->place_of_birth_province ?? ''),
+            'mobile_number' => $contact?->mobile_number ?? $farmer->contact_number ?? '',
             'owns_mobile' => 'Yes',
             'mobile_owner_name' => '',
             'mobile_owner_relationship' => '',
@@ -338,24 +387,24 @@ class RsbsaFormController extends Controller
             'mothers_maiden_ext' => '',
 
             // Civil Status & Spouse
-            'civil_status' => $profile?->civil_status ? ucfirst(strtolower($profile->civil_status)) : '',
-            'spouse_first' => $spouseParts[0] ?? '',
-            'spouse_middle' => count($spouseParts) > 2 ? $spouseParts[1] : '',
-            'spouse_surname' => count($spouseParts) > 1 ? $spouseParts[count($spouseParts) - 1] : '',
-            'spouse_ext' => '',
+            'civil_status' => $rawCivil ? ucfirst(strtolower($rawCivil)) : '',
+            'spouse_first' => ($spouseParts[0] ?? '') ?: ($farmer->spouse_first_name ?? ''),
+            'spouse_middle' => (count($spouseParts) > 2 ? $spouseParts[1] : '') ?: ($farmer->spouse_middle_name ?? ''),
+            'spouse_surname' => (count($spouseParts) > 1 ? $spouseParts[count($spouseParts) - 1] : '') ?: ($farmer->spouse_surname ?? ''),
+            'spouse_ext' => $farmer->spouse_extension_name ?? '',
 
             // Education, ID, Religion
-            'highest_formal_education' => $education?->highest_education ?? '',
-            'valid_id_type' => $firstDoc?->document_type ?? '',
-            'valid_id_number' => $firstDoc?->document_number ?? '',
-            'religion' => $profile?->religion ?? '',
+            'highest_formal_education' => $education?->highest_education ?? $farmer->highest_formal_education ?? '',
+            'valid_id_type' => $firstDoc?->document_type ?? $farmer->government_id_type ?? '',
+            'valid_id_number' => $firstDoc?->document_number ?? $farmer->government_id_number ?? '',
+            'religion' => $profile?->religion ?? $farmer->religion ?? '',
             'religion_other' => '',
 
             // Special Classifications
-            'is_ip' => !empty($profile?->is_ip) ? 'Yes' : 'No',
-            'ip_group' => $profile?->ip_group ?? '',
-            'is_pwd' => !empty($profile?->is_pwd) ? 'Yes' : 'No',
-            'is_4ps' => !empty($profile?->is_4ps_beneficiary) ? 'Yes' : 'No',
+            'is_ip' => (!empty($profile?->is_ip) || !empty($farmer->is_ip)) ? 'Yes' : 'No',
+            'ip_group' => $profile?->ip_group ?? $farmer->ip_specify ?? '',
+            'is_pwd' => (!empty($profile?->is_pwd) || !empty($farmer->is_pwd)) ? 'Yes' : 'No',
+            'is_4ps' => (!empty($profile?->is_4ps_beneficiary) || !empty($farmer->is_4ps_beneficiary)) ? 'Yes' : 'No',
 
             // Organizations (1-3)
             'org_1' => $memberships[0] ?? '',
@@ -363,7 +412,7 @@ class RsbsaFormController extends Controller
             'org_3' => $memberships[2] ?? '',
 
             // Part 2: Livelihood Profile
-            'main_livelihood' => $livelihood?->livelihood_type ?? 'farmer',
+            'main_livelihood' => $livelihood?->main_livelihood ?? $livelihood?->livelihood_type ?? $farmer->main_livelihood_type ?? 'farmer',
 
             // Part 3: Farm Parcels (1-3)
             'parcels' => $parcels,
@@ -376,12 +425,26 @@ class RsbsaFormController extends Controller
             'enumerator' => '',
         ];
 
-        // Merge saved RSBSA-specific overrides if present
+        // Merge saved RSBSA-specific overrides if present (do not overwrite populated defaults with empty strings)
         $path = $this->configStoragePath($farmer->id);
         if (Storage::disk('local')->exists($path)) {
             $saved = json_decode(Storage::disk('local')->get($path), true);
             if (is_array($saved)) {
-                return array_replace_recursive($defaults, $saved);
+                foreach ($saved as $k => $v) {
+                    if ($k === 'parcels' && is_array($v)) {
+                        foreach ($v as $idx => $pSaved) {
+                            if (is_array($pSaved) && isset($defaults['parcels'][$idx])) {
+                                foreach ($pSaved as $pk => $pv) {
+                                    if ($pv !== '' && $pv !== null) {
+                                        $defaults['parcels'][$idx][$pk] = $pv;
+                                    }
+                                }
+                            }
+                        }
+                    } elseif ($v !== '' && $v !== null) {
+                        $defaults[$k] = $v;
+                    }
+                }
             }
         }
 

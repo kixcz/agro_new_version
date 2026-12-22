@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Download, Eye, ExternalLink, FileText, Maximize2, Table as TableIcon, X } from 'lucide-react';
+import { Calendar, Download, Eye, ExternalLink, FileText, Maximize2, RotateCcw, Table as TableIcon, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface PerBarangayItem {
@@ -23,12 +23,62 @@ interface CommodityMatrixSectionProps {
 }
 
 export function CommodityMatrixSection({
-    perBarangay,
-    byCommodity = [],
-    registeredCommodities = [],
+    perBarangay: initialPerBarangay,
+    byCommodity: initialByCommodity = [],
+    registeredCommodities: initialRegisteredCommodities = [],
     dateStart,
     dateEnd,
 }: CommodityMatrixSectionProps) {
+    const [perBarangay, setPerBarangay] = useState<PerBarangayItem[]>(initialPerBarangay);
+    const [byCommodity, setByCommodity] = useState<Array<{ name: string; count: number }>>(initialByCommodity);
+    const [registeredCommodities, setRegisteredCommodities] = useState<string[]>(initialRegisteredCommodities);
+
+    const [localDateStart, setLocalDateStart] = useState<string>(dateStart || '');
+    const [localDateEnd, setLocalDateEnd] = useState<string>(dateEnd || '');
+    const [isDateModalOpen, setIsDateModalOpen] = useState(false);
+    const [draftDateStart, setDraftDateStart] = useState<string>('');
+    const [draftDateEnd, setDraftDateEnd] = useState<string>('');
+    const [isLoadingMatrix, setIsLoadingMatrix] = useState(false);
+
+    useEffect(() => {
+        setPerBarangay(initialPerBarangay);
+        setByCommodity(initialByCommodity);
+        setRegisteredCommodities(initialRegisteredCommodities);
+    }, [initialPerBarangay, initialByCommodity, initialRegisteredCommodities]);
+
+    useEffect(() => {
+        if (!localDateStart && !localDateEnd) {
+            setPerBarangay(initialPerBarangay);
+            setByCommodity(initialByCommodity);
+            setRegisteredCommodities(initialRegisteredCommodities);
+            return;
+        }
+        if (!localDateStart || !localDateEnd) return;
+
+        const controller = new AbortController();
+        setIsLoadingMatrix(true);
+        const params = new URLSearchParams({
+            date_start: localDateStart,
+            date_end: localDateEnd,
+        });
+        fetch(`/dashboard/commodities-matrix/data?${params.toString()}`, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+        })
+            .then((r) => r.json())
+            .then((json) => {
+                if (Array.isArray(json.per_barangay)) setPerBarangay(json.per_barangay);
+                if (Array.isArray(json.by_commodity)) setByCommodity(json.by_commodity);
+                if (Array.isArray(json.registered_commodities)) setRegisteredCommodities(json.registered_commodities);
+            })
+            .catch((err) => {
+                if (err.name !== 'AbortError') console.error('Matrix filter error:', err);
+            })
+            .finally(() => setIsLoadingMatrix(false));
+
+        return () => controller.abort();
+    }, [localDateStart, localDateEnd]);
+
     const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
     const [isFullPreviewOpen, setIsFullPreviewOpen] = useState(false);
     const [debouncedPreviewUrl, setDebouncedPreviewUrl] = useState('');
@@ -115,8 +165,10 @@ export function CommodityMatrixSection({
             approved_by_title: approvedByTitle,
             columns: selectedCommodities.join(','),
         });
-        if (dateStart) params.set('date_start', dateStart);
-        if (dateEnd) params.set('date_end', dateEnd);
+        const effStart = localDateStart || dateStart;
+        const effEnd = localDateEnd || dateEnd;
+        if (effStart) params.set('date_start', effStart);
+        if (effEnd) params.set('date_end', effEnd);
         if (preview) params.set('preview', '1');
 
         return `/dashboard/commodities-matrix/pdf?${params.toString()}`;
@@ -144,6 +196,8 @@ export function CommodityMatrixSection({
             approvedBy,
             approvedByTitle,
             selectedCommodities.join(','),
+            localDateStart,
+            localDateEnd,
             dateStart,
             dateEnd,
         ],
@@ -170,19 +224,54 @@ export function CommodityMatrixSection({
                         </h3>
                         <p className="text-xs text-slate-500">
                             Cross-tabulated count of registered commodities per barangay ({barangays.length} barangays • {allCommodities.length} commodities)
+                            {isLoadingMatrix ? ' · Updating…' : ''}
                         </p>
                     </div>
                 </div>
 
-                <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setIsPdfModalOpen(true)}
-                    className="h-8 gap-1.5 bg-[#003725] text-xs font-semibold text-white hover:bg-[#004d34]"
-                >
-                    <Download className="h-3.5 w-3.5" />
-                    Download Matrix PDF
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            setDraftDateStart(localDateStart);
+                            setDraftDateEnd(localDateEnd);
+                            setIsDateModalOpen(true);
+                        }}
+                        className={cn(
+                            'h-8 gap-1.5 text-xs',
+                            localDateStart && localDateEnd ? 'border-[#003725] bg-emerald-50/70 text-[#003725]' : '',
+                        )}
+                    >
+                        <Calendar className="h-3.5 w-3.5" />
+                        {localDateStart && localDateEnd ? `${localDateStart} → ${localDateEnd}` : 'Date Range'}
+                    </Button>
+                    {localDateStart && localDateEnd && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                                setLocalDateStart('');
+                                setLocalDateEnd('');
+                            }}
+                            className="h-8 gap-1 px-2 text-xs text-rose-600 hover:bg-rose-50"
+                        >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Reset
+                        </Button>
+                    )}
+                    <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setIsPdfModalOpen(true)}
+                        className="h-8 gap-1.5 bg-[#003725] text-xs font-semibold text-white hover:bg-[#004d34]"
+                    >
+                        <Download className="h-3.5 w-3.5" />
+                        Download Matrix PDF
+                    </Button>
+                </div>
             </div>
 
             {barangays.length === 0 ? (
@@ -258,6 +347,71 @@ export function CommodityMatrixSection({
                     </table>
                 </div>
             )}
+
+            {/* Date Range Modal for Matrix */}
+            <Dialog open={isDateModalOpen} onOpenChange={setIsDateModalOpen}>
+                <DialogPortal>
+                    <DialogOverlay className="bg-black/50 backdrop-blur-[1px]" />
+                    <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+                        <div className="flex items-center justify-between bg-[#003725] px-4 py-3 text-white">
+                            <div className="flex items-center gap-2">
+                                <Calendar className="h-4 w-4 text-[#b2da80]" />
+                                <DialogPrimitive.Title className="text-sm font-bold">
+                                    Filter Matrix by Date Range
+                                </DialogPrimitive.Title>
+                            </div>
+                            <DialogPrimitive.Close className="rounded-full p-1 text-white/80 hover:bg-white/15">
+                                <X className="h-4 w-4" />
+                            </DialogPrimitive.Close>
+                        </div>
+                        <div className="space-y-3 p-4">
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <Label className="text-xs">From Date</Label>
+                                    <Input type="date" value={draftDateStart} onChange={(e) => setDraftDateStart(e.target.value)} className="mt-1 h-8 text-xs" />
+                                </div>
+                                <div>
+                                    <Label className="text-xs">To Date</Label>
+                                    <Input type="date" value={draftDateEnd} onChange={(e) => setDraftDateEnd(e.target.value)} className="mt-1 h-8 text-xs" />
+                                </div>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                                {[
+                                    { label: 'Year 2026', s: '2026-01-01', e: '2026-12-31' },
+                                    { label: 'Year 2025', s: '2025-01-01', e: '2025-12-31' },
+                                    { label: 'All Dates', s: '', e: '' },
+                                ].map((p) => (
+                                    <button
+                                        key={p.label}
+                                        type="button"
+                                        onClick={() => {
+                                            setDraftDateStart(p.s);
+                                            setDraftDateEnd(p.e);
+                                        }}
+                                        className="rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium hover:bg-slate-100 dark:border-slate-700"
+                                    >
+                                        {p.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="flex justify-end gap-2 border-t bg-slate-50 px-4 py-2.5 dark:bg-slate-950/60">
+                            <Button variant="outline" size="sm" onClick={() => setIsDateModalOpen(false)}>Cancel</Button>
+                            <Button
+                                size="sm"
+                                onClick={() => {
+                                    setLocalDateStart(draftDateStart);
+                                    setLocalDateEnd(draftDateEnd);
+                                    setIsDateModalOpen(false);
+                                }}
+                                className="bg-[#003725] text-white hover:bg-[#004d34]"
+                            >
+                                Apply Range
+                            </Button>
+                        </div>
+                    </DialogPrimitive.Content>
+                </DialogPortal>
+            </Dialog>
 
             {/* PDF Configurator Modal */}
             <Dialog open={isPdfModalOpen} onOpenChange={setIsPdfModalOpen}>

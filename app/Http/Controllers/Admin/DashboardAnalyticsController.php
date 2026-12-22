@@ -74,12 +74,27 @@ class DashboardAnalyticsController extends Controller
     /**
      * Get farmer demographics data.
      */
-    private function getDemographicsData(?string $start, ?string $end): array
+    private function getDemographicsData(?string $start, ?string $end, array $barangays = []): array
     {
         // Build farmer ID filter subquery
         $farmerIds = Farmer::query();
         if ($start && $end) {
             $farmerIds->whereBetween('created_at', [$start . ' 00:00:00', $end . ' 23:59:59']);
+        }
+        if (!empty($barangays)) {
+            $parcelFarmerIds = DB::table('farms')
+                ->join('farm_parcels', 'farms.id', '=', 'farm_parcels.farm_id')
+                ->whereIn('farm_parcels.barangay', $barangays)
+                ->pluck('farms.farmer_id')
+                ->unique()
+                ->all();
+
+            $farmerIds->where(function ($q) use ($barangays, $parcelFarmerIds) {
+                $q->whereIn('barangay', $barangays);
+                if (!empty($parcelFarmerIds)) {
+                    $q->orWhereIn('id', $parcelFarmerIds);
+                }
+            });
         }
         $ids = $farmerIds->pluck('id');
 
@@ -124,10 +139,27 @@ class DashboardAnalyticsController extends Controller
             ->get()
             ->toArray();
 
-        // Detailed Farmer Analytics (Age/Gender Pyramid, Gender, Education, Civil Status, RSBSA, Monthly Trend)
+        // Detailed Farmer Analytics (Age/Gender Pyramid, Gender, Education, Civil Status, RSBSA, Monthly Trend, Religion, IP, PWD, Livelihood)
         $farmersList = Farmer::whereIn('id', $ids)
-            ->select('id', 'sex', 'birthdate', 'civil_status', 'highest_formal_education', 'rsbsa_number', 'registration_status', 'created_at')
+            ->select(
+                'id',
+                'sex',
+                'birthdate',
+                'religion',
+                'civil_status',
+                'highest_formal_education',
+                'is_ip',
+                'ip_specify',
+                'is_pwd',
+                'main_livelihood_type',
+                'rsbsa_number',
+                'registration_status',
+                'created_at'
+            )
             ->get();
+
+        $livelihoodByFarmer = FarmerMainLivelihood::whereIn('farmer_id', $ids)
+            ->pluck('main_livelihood', 'farmer_id');
 
         $totalFarmersCount = $farmersList->count();
 
@@ -168,6 +200,30 @@ class DashboardAnalyticsController extends Controller
         $rsbsaRegistered = 0;
         $rsbsaNotRegistered = 0;
         $monthlyTrendMap = [];
+
+        $religionBuckets = [
+            'Christian' => 0,
+            'Islam' => 0,
+            'Others' => 0,
+            'None' => 0,
+        ];
+        $civilDonutBuckets = [
+            'Single' => 0,
+            'Married' => 0,
+            'Widow' => 0,
+            'Legally Separated' => 0,
+        ];
+        $ipBreakdown = [];
+        $pwdBuckets = [
+            'Yes' => 0,
+            'No' => 0,
+        ];
+        $livelihoodPieBuckets = [
+            'Farmer' => 0,
+            'Farm Worker' => 0,
+            'Fisher' => 0,
+            'Agri-Youth' => 0,
+        ];
 
         foreach ($farmersList as $f) {
             // Gender
@@ -229,6 +285,55 @@ class DashboardAnalyticsController extends Controller
                 default => 'Other / Not specified',
             };
             $civilBuckets[$civilKey]++;
+
+            // Civil status donut (Single, Married, Widow, Legally Separated)
+            if ($civilRaw === 'single') {
+                $civilDonutBuckets['Single']++;
+            } elseif ($civilRaw === 'married') {
+                $civilDonutBuckets['Married']++;
+            } elseif (str_contains($civilRaw, 'widow')) {
+                $civilDonutBuckets['Widow']++;
+            } elseif (str_contains($civilRaw, 'separat')) {
+                $civilDonutBuckets['Legally Separated']++;
+            }
+
+            // Religion (Christian, Islam, Others, None)
+            $relRaw = strtolower(trim((string) ($f->religion ?? '')));
+            $relKey = match (true) {
+                $relRaw === '' || $relRaw === 'none' || $relRaw === 'n/a' => 'None',
+                str_contains($relRaw, 'christ') || str_contains($relRaw, 'catholic') || str_contains($relRaw, 'protestant') || str_contains($relRaw, 'iglesia') || str_contains($relRaw, 'born again') => 'Christian',
+                str_contains($relRaw, 'islam') || str_contains($relRaw, 'muslim') => 'Islam',
+                default => 'Others',
+            };
+            $religionBuckets[$relKey]++;
+
+            // IP breakdown (Non-IP vs specific IP group)
+            if ((int) ($f->is_ip ?? 0) === 1) {
+                $ipName = trim((string) ($f->ip_specify ?? ''));
+                $ipLabel = $ipName !== '' ? 'IP - ' . ucwords(strtolower($ipName)) : 'IP (Unspecified)';
+                $ipBreakdown[$ipLabel] = ($ipBreakdown[$ipLabel] ?? 0) + 1;
+            } else {
+                $ipBreakdown['Non-IP'] = ($ipBreakdown['Non-IP'] ?? 0) + 1;
+            }
+
+            // PWD (Yes / No)
+            if ((int) ($f->is_pwd ?? 0) === 1) {
+                $pwdBuckets['Yes']++;
+            } else {
+                $pwdBuckets['No']++;
+            }
+
+            // Main Livelihood (Farmer, Farm Worker, Fisher, Agri-Youth)
+            $livRaw = strtolower(trim((string) ($f->main_livelihood_type ?? $livelihoodByFarmer->get($f->id) ?? '')));
+            if (str_contains($livRaw, 'worker') || str_contains($livRaw, 'labor')) {
+                $livelihoodPieBuckets['Farm Worker']++;
+            } elseif (str_contains($livRaw, 'fish')) {
+                $livelihoodPieBuckets['Fisher']++;
+            } elseif (str_contains($livRaw, 'youth')) {
+                $livelihoodPieBuckets['Agri-Youth']++;
+            } else {
+                $livelihoodPieBuckets['Farmer']++;
+            }
 
             // RSBSA registration status
             if (!empty(trim((string) ($f->rsbsa_number ?? '')))) {
@@ -304,6 +409,31 @@ class DashboardAnalyticsController extends Controller
                 ['name' => 'RSBSA Registered', 'count' => $rsbsaRegistered, 'pct' => $formatPct($rsbsaRegistered)],
                 ['name' => 'Not Registered', 'count' => $rsbsaNotRegistered, 'pct' => $formatPct($rsbsaNotRegistered)],
             ],
+            'religion_donut' => collect($religionBuckets)->map(fn ($cnt, $name) => [
+                'name' => $name,
+                'count' => $cnt,
+                'pct' => $formatPct($cnt),
+            ])->values()->all(),
+            'civil_status_donut' => collect($civilDonutBuckets)->map(fn ($cnt, $name) => [
+                'name' => $name,
+                'count' => $cnt,
+                'pct' => $formatPct($cnt),
+            ])->values()->all(),
+            'ip_detailed' => collect($ipBreakdown)->sortDesc()->map(fn ($cnt, $name) => [
+                'name' => $name,
+                'count' => $cnt,
+                'pct' => $formatPct($cnt),
+            ])->values()->all(),
+            'pwd_status' => collect($pwdBuckets)->map(fn ($cnt, $name) => [
+                'name' => $name,
+                'count' => $cnt,
+                'pct' => $formatPct($cnt),
+            ])->values()->all(),
+            'livelihood_pie' => collect($livelihoodPieBuckets)->map(fn ($cnt, $name) => [
+                'name' => $name,
+                'count' => $cnt,
+                'pct' => $formatPct($cnt),
+            ])->values()->all(),
             'registration_trend_detailed' => $registrationTrendDetailed,
         ];
     }
@@ -398,20 +528,24 @@ class DashboardAnalyticsController extends Controller
 
         // 1b. Try farm_parcels.commodity_id if farmer_crops is empty
         if (empty($byCommodity)) {
-            $byCommodity = DB::table('farm_parcels')
+            $parcelBase = DB::table('farm_parcels')
                 ->join('farms', 'farm_parcels.farm_id', '=', 'farms.id')
-                ->join('commodities', 'farm_parcels.commodity_id', '=', 'commodities.id')
-                ->whereIn('farms.farmer_id', $ids)
+                ->join('commodities', 'farm_parcels.commodity_id', '=', 'commodities.id');
+
+            if ($start && $end) {
+                $parcelBase->whereBetween('farm_parcels.created_at', [$start . ' 00:00:00', $end . ' 23:59:59']);
+            } else {
+                $parcelBase->whereIn('farms.farmer_id', $ids);
+            }
+
+            $byCommodity = (clone $parcelBase)
                 ->select('commodities.name as name', DB::raw('count(*) as count'))
                 ->groupBy('commodities.id', 'commodities.name')
                 ->orderByDesc('count')
                 ->get()
                 ->toArray();
 
-            $perBarangay = DB::table('farm_parcels')
-                ->join('farms', 'farm_parcels.farm_id', '=', 'farms.id')
-                ->join('commodities', 'farm_parcels.commodity_id', '=', 'commodities.id')
-                ->whereIn('farms.farmer_id', $ids)
+            $perBarangay = (clone $parcelBase)
                 ->select(
                     'farm_parcels.barangay',
                     'commodities.name as commodity',
@@ -493,6 +627,17 @@ class DashboardAnalyticsController extends Controller
             'per_barangay' => $perBarangay,
             'registered_commodities' => $registeredCommodities,
         ];
+    }
+
+    /**
+     * Return filtered Barangay x Commodity matrix data by date range.
+     */
+    public function commodityMatrixData(Request $request)
+    {
+        $start = $request->get('date_start') ?: null;
+        $end = $request->get('date_end') ?: null;
+
+        return response()->json($this->getCropDistribution($start, $end));
     }
 
     /**
@@ -654,10 +799,48 @@ class DashboardAnalyticsController extends Controller
                 ->get()
                 ->groupBy('barangay');
 
-            $byBarangay = $rows->map(function ($r) use ($breakdown) {
+            $catBreakdown = (clone $base)
+                ->leftJoin('categories', 'farm_parcels.commodity_category_id', '=', 'categories.id')
+                ->whereNotNull('categories.name')
+                ->select(
+                    'farm_parcels.barangay',
+                    'categories.name as category_name',
+                    DB::raw('COUNT(farm_parcels.id) as count')
+                )
+                ->groupBy('farm_parcels.barangay', 'categories.name')
+                ->orderByDesc('count')
+                ->get()
+                ->groupBy('barangay');
+
+            $varBreakdown = (clone $base)
+                ->leftJoin('varieties', 'farm_parcels.variety_id', '=', 'varieties.id')
+                ->whereNotNull('varieties.name')
+                ->select(
+                    'farm_parcels.barangay',
+                    'varieties.name as variety_name',
+                    DB::raw('COUNT(farm_parcels.id) as count')
+                )
+                ->groupBy('farm_parcels.barangay', 'varieties.name')
+                ->orderByDesc('count')
+                ->get()
+                ->groupBy('barangay');
+
+            $byBarangay = $rows->map(function ($r) use ($breakdown, $catBreakdown, $varBreakdown) {
                 $top = ($breakdown->get($r->barangay) ?? collect())
                     ->take(5)
                     ->map(fn ($b) => ['name' => $b->commodity_name, 'count' => (int) $b->count])
+                    ->values()
+                    ->all();
+
+                $topCats = ($catBreakdown->get($r->barangay) ?? collect())
+                    ->take(5)
+                    ->map(fn ($b) => ['name' => $b->category_name, 'count' => (int) $b->count])
+                    ->values()
+                    ->all();
+
+                $topVars = ($varBreakdown->get($r->barangay) ?? collect())
+                    ->take(5)
+                    ->map(fn ($b) => ['name' => $b->variety_name, 'count' => (int) $b->count])
                     ->values()
                     ->all();
 
@@ -666,6 +849,8 @@ class DashboardAnalyticsController extends Controller
                     'count' => (int) $r->count,
                     'total_area' => round((float) $r->total_area, 2),
                     'top_commodities' => $top,
+                    'top_categories' => $topCats,
+                    'top_varieties' => $topVars,
                 ];
             })->values()->all();
 
@@ -703,10 +888,31 @@ class DashboardAnalyticsController extends Controller
                 ->toArray(),
         ];
 
+        $periodsParam = $request->get('periods');
+        $periodsList = [];
+        if (is_string($periodsParam) && trim($periodsParam) !== '') {
+            $decoded = json_decode($periodsParam, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $p) {
+                    if (!empty($p['start']) && !empty($p['end'])) {
+                        $periodsList[] = [
+                            'label' => (string) ($p['label'] ?? ($p['start'] . ' to ' . $p['end'])),
+                            'start' => (string) $p['start'],
+                            'end' => (string) $p['end'],
+                            'data' => $queryPeriod((string) $p['start'], (string) $p['end']),
+                        ];
+                    }
+                }
+            }
+        }
+
         $response = [
             'filters' => $filters,
-            'primary' => $queryPeriod($dateStart, $dateEnd),
-            'comparison' => ($compareStart && $compareEnd) ? $queryPeriod($compareStart, $compareEnd) : null,
+            'primary' => !empty($periodsList) ? $periodsList[0]['data'] : $queryPeriod($dateStart, $dateEnd),
+            'comparison' => count($periodsList) >= 2
+                ? $periodsList[1]['data']
+                : (($compareStart && $compareEnd) ? $queryPeriod($compareStart, $compareEnd) : null),
+            'periods' => $periodsList,
         ];
 
         return response()->json($response);
@@ -791,8 +997,43 @@ class DashboardAnalyticsController extends Controller
                 : $config['period_a_label'],
         ];
 
-        $primaryMapSvg = $this->renderDigosMapSvg($primary['by_barangay'] ?? [], $selBarangays);
-        $comparisonMapSvg = $comparison !== null
+        $periodsData = $json['periods'] ?? [];
+        $periodMaps = [];
+        $multiPeriodRows = [];
+
+        if (count($periodsData) >= 2) {
+            $allBrgysSet = collect();
+            foreach ($periodsData as $p) {
+                $pData = $p['data'] ?? ['by_barangay' => [], 'total_count' => 0, 'total_area' => 0];
+                $periodMaps[] = [
+                    'label' => $p['label'] ?? '',
+                    'start' => $p['start'] ?? '',
+                    'end' => $p['end'] ?? '',
+                    'total_count' => (int) ($pData['total_count'] ?? 0),
+                    'total_area' => (float) ($pData['total_area'] ?? 0),
+                    'svg' => $this->renderDigosMapSvg($pData['by_barangay'] ?? [], $selBarangays, 480, 270),
+                ];
+                $allBrgysSet = $allBrgysSet->merge(collect($pData['by_barangay'] ?? [])->pluck('barangay'));
+            }
+
+            $allBrgysSorted = $allBrgysSet->filter()->unique()->sort()->values();
+            foreach ($allBrgysSorted as $b) {
+                $counts = [];
+                foreach ($periodsData as $p) {
+                    $found = collect($p['data']['by_barangay'] ?? [])->firstWhere('barangay', $b);
+                    $counts[] = (int) ($found['count'] ?? 0);
+                }
+                $multiPeriodRows[] = [
+                    'barangay' => $b,
+                    'counts' => $counts,
+                    'delta' => $counts[count($counts) - 1] - $counts[0],
+                ];
+            }
+            $appliedFilters['Period'] = collect($periodMaps)->pluck('label')->implode(' vs ');
+        }
+
+        $primaryMapSvg = empty($periodMaps) ? $this->renderDigosMapSvg($primary['by_barangay'] ?? [], $selBarangays) : null;
+        $comparisonMapSvg = empty($periodMaps) && $comparison !== null
             ? $this->renderDigosMapSvg($comparison['by_barangay'] ?? [], $selBarangays)
             : null;
 
@@ -800,6 +1041,8 @@ class DashboardAnalyticsController extends Controller
             'primary' => $primary,
             'comparison' => $comparison,
             'comparisonRows' => $comparisonRows,
+            'periodMaps' => $periodMaps,
+            'multiPeriodRows' => $multiPeriodRows,
             'appliedFilters' => $appliedFilters,
             'primaryMapSvg' => $primaryMapSvg,
             'comparisonMapSvg' => $comparisonMapSvg,
@@ -959,6 +1202,796 @@ class DashboardAnalyticsController extends Controller
             . '</svg>';
 
         return 'data:image/svg+xml;base64,' . base64_encode($svg);
+    }
+
+    /**
+     * Return filtered barangay farmer counts for the Digos City Farmer Thematic Map,
+     * supporting 10 demographic dropdown-checkbox filters, date range, and Period A vs B comparison.
+     */
+    public function farmerMapData(Request $request)
+    {
+        $parseCsv = static function (?string $val): array {
+            if (!is_string($val) || trim($val) === '') {
+                return [];
+            }
+            return array_values(array_filter(array_map('trim', explode(',', $val)), fn ($v) => $v !== ''));
+        };
+
+        $selRsbsa = $parseCsv($request->get('rsbsa'));
+        $selGender = $parseCsv($request->get('gender'));
+        $selAge = $parseCsv($request->get('age_group'));
+        $selEdu = $parseCsv($request->get('education'));
+        $selCivil = $parseCsv($request->get('civil_status'));
+        $selReligion = $parseCsv($request->get('religion'));
+        $selIp = $parseCsv($request->get('ip'));
+        $selPwd = $parseCsv($request->get('pwd'));
+        $sel4ps = $parseCsv($request->get('is_4ps'));
+        $selLivelihood = $parseCsv($request->get('livelihood'));
+
+        $dateStart = $request->get('date_start');
+        $dateEnd = $request->get('date_end');
+        $compareStart = $request->get('compare_start');
+        $compareEnd = $request->get('compare_end');
+
+        // Map each farmer_id to their primary barangay (from farm_parcels or farmers.barangay)
+        $parcelBarangays = DB::table('farms')
+            ->join('farm_parcels', 'farms.id', '=', 'farm_parcels.farm_id')
+            ->whereNotNull('farm_parcels.barangay')
+            ->where('farm_parcels.barangay', '!=', '')
+            ->select('farms.farmer_id', 'farm_parcels.barangay')
+            ->get()
+            ->groupBy('farmer_id');
+
+        $livelihoodByFarmer = FarmerMainLivelihood::pluck('main_livelihood', 'farmer_id');
+
+        $allFarmers = Farmer::select(
+            'id', 'barangay', 'sex', 'birthdate', 'religion', 'civil_status',
+            'highest_formal_education', 'is_ip', 'ip_specify', 'is_pwd',
+            'is_4ps_beneficiary', 'main_livelihood_type', 'rsbsa_number', 'created_at'
+        )->get();
+
+        // Collect distinct IP groups for the filter dropdown
+        $ipGroups = $allFarmers
+            ->filter(fn ($f) => (int) ($f->is_ip ?? 0) === 1 && trim((string) ($f->ip_specify ?? '')) !== '')
+            ->map(fn ($f) => 'IP - ' . ucwords(strtolower(trim((string) $f->ip_specify))))
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        $classifyFarmer = static function ($f) use ($livelihoodByFarmer): array {
+            $rsbsa = !empty(trim((string) ($f->rsbsa_number ?? ''))) ? 'RSBSA Registered' : 'Not Registered';
+
+            $sexRaw = strtolower(trim((string) ($f->sex ?? '')));
+            $gender = in_array($sexRaw, ['male', 'm', 'man'], true)
+                ? 'Male'
+                : (in_array($sexRaw, ['female', 'f', 'woman'], true) ? 'Female' : 'Other / Not specified');
+
+            $ageGroup = 'Unknown';
+            if (!empty($f->birthdate)) {
+                try {
+                    $age = \Carbon\Carbon::parse($f->birthdate)->age;
+                    $ageGroup = match (true) {
+                        $age <= 30 => '18–30',
+                        $age <= 40 => '31–40',
+                        $age <= 50 => '41–50',
+                        $age <= 60 => '51–60',
+                        $age <= 70 => '61–70',
+                        default => 'Above 70',
+                    };
+                } catch (\Throwable $e) {
+                }
+            }
+
+            $eduRaw = strtolower(trim((string) ($f->highest_formal_education ?? '')));
+            $education = match (true) {
+                $eduRaw === '' || str_contains($eduRaw, 'none') || str_contains($eduRaw, 'no formal') => 'No formal education',
+                str_contains($eduRaw, 'elem') => 'Elementary',
+                str_contains($eduRaw, 'junior') || $eduRaw === 'high_school' || $eduRaw === 'high school' => 'Junior high school',
+                str_contains($eduRaw, 'senior') => 'Senior high school',
+                str_contains($eduRaw, 'voc') || str_contains($eduRaw, 'tech') || str_contains($eduRaw, 'tesda') => 'Vocational / Technical',
+                str_contains($eduRaw, 'post') || str_contains($eduRaw, 'master') || str_contains($eduRaw, 'doctor') || str_contains($eduRaw, 'grad') => 'Postgraduate',
+                str_contains($eduRaw, 'college') || str_contains($eduRaw, 'bachelor') => 'College',
+                default => 'No formal education',
+            };
+
+            $civilRaw = strtolower(trim((string) ($f->civil_status ?? '')));
+            $civilStatus = match (true) {
+                $civilRaw === 'single' => 'Single',
+                $civilRaw === 'married' => 'Married',
+                str_contains($civilRaw, 'widow') => 'Widowed',
+                str_contains($civilRaw, 'separat') => 'Separated',
+                default => 'Other / Not specified',
+            };
+
+            $relRaw = strtolower(trim((string) ($f->religion ?? '')));
+            $religion = match (true) {
+                $relRaw === '' || $relRaw === 'none' || $relRaw === 'n/a' => 'None',
+                str_contains($relRaw, 'christ') || str_contains($relRaw, 'catholic') || str_contains($relRaw, 'protestant') || str_contains($relRaw, 'iglesia') || str_contains($relRaw, 'born again') => 'Christian',
+                str_contains($relRaw, 'islam') || str_contains($relRaw, 'muslim') => 'Islam',
+                default => 'Others',
+            };
+
+            $isIp = (int) ($f->is_ip ?? 0) === 1;
+            $ipName = trim((string) ($f->ip_specify ?? ''));
+            $ipLabel = $isIp ? ($ipName !== '' ? 'IP - ' . ucwords(strtolower($ipName)) : 'IP (Unspecified)') : 'Non-IP';
+
+            $pwd = (int) ($f->is_pwd ?? 0) === 1 ? 'Yes' : 'No';
+            $is4ps = (int) ($f->is_4ps_beneficiary ?? 0) === 1 ? 'Yes' : 'No';
+
+            $livRaw = strtolower(trim((string) ($f->main_livelihood_type ?? $livelihoodByFarmer->get($f->id) ?? '')));
+            $livelihood = str_contains($livRaw, 'worker') || str_contains($livRaw, 'labor')
+                ? 'Farm Worker'
+                : (str_contains($livRaw, 'fish') ? 'Fisher' : (str_contains($livRaw, 'youth') ? 'Agri-Youth' : 'Farmer'));
+
+            return compact('rsbsa', 'gender', 'ageGroup', 'education', 'civilStatus', 'religion', 'isIp', 'ipLabel', 'pwd', 'is4ps', 'livelihood');
+        };
+
+        $queryPeriod = function (?string $start, ?string $end) use (
+            $allFarmers, $parcelBarangays, $classifyFarmer,
+            $selRsbsa, $selGender, $selAge, $selEdu, $selCivil, $selReligion, $selIp, $selPwd, $sel4ps, $selLivelihood
+        ): array {
+            $byBrgy = [];
+            $matchedFarmers = 0;
+
+            foreach ($allFarmers as $f) {
+                if ($start && $end && $f->created_at) {
+                    $dt = \Carbon\Carbon::parse($f->created_at)->format('Y-m-d');
+                    if ($dt < $start || $dt > $end) {
+                        continue;
+                    }
+                }
+
+                $c = $classifyFarmer($f);
+
+                if (!empty($selRsbsa) && !in_array($c['rsbsa'], $selRsbsa, true)) continue;
+                if (!empty($selGender) && !in_array($c['gender'], $selGender, true)) continue;
+                if (!empty($selAge) && !in_array($c['ageGroup'], $selAge, true)) continue;
+                if (!empty($selEdu) && !in_array($c['education'], $selEdu, true)) continue;
+                if (!empty($selCivil) && !in_array($c['civilStatus'], $selCivil, true)) continue;
+                if (!empty($selReligion) && !in_array($c['religion'], $selReligion, true)) continue;
+                if (!empty($selIp)) {
+                    $ipMatch = in_array($c['ipLabel'], $selIp, true)
+                        || ($c['isIp'] && in_array('IP (Yes)', $selIp, true));
+                    if (!$ipMatch) continue;
+                }
+                if (!empty($selPwd) && !in_array($c['pwd'], $selPwd, true)) continue;
+                if (!empty($sel4ps) && !in_array($c['is4ps'], $sel4ps, true)) continue;
+                if (!empty($selLivelihood) && !in_array($c['livelihood'], $selLivelihood, true)) continue;
+
+                $matchedFarmers++;
+
+                // Credit farmer to their parcel barangay(s), or fallback to farmer.barangay
+                $brgys = ($parcelBarangays->get($f->id) ?? collect())
+                    ->pluck('barangay')
+                    ->unique()
+                    ->values()
+                    ->all();
+                if (empty($brgys) && !empty($f->barangay)) {
+                    $brgys = [$f->barangay];
+                }
+
+                foreach ($brgys as $b) {
+                    if (!isset($byBrgy[$b])) {
+                        $byBrgy[$b] = [
+                            'barangay' => $b,
+                            'count' => 0,
+                            'rsbsa_count' => 0,
+                            'male_count' => 0,
+                            'female_count' => 0,
+                            'age_groups' => [],
+                            'rsbsa' => [],
+                            'gender' => [],
+                            'education' => [],
+                            'civil_status' => [],
+                            'religion' => [],
+                            'pwd' => [],
+                            'is_4ps' => [],
+                            'livelihood' => [],
+                        ];
+                    }
+                    $byBrgy[$b]['count']++;
+                    if ($c['rsbsa'] === 'RSBSA Registered') $byBrgy[$b]['rsbsa_count']++;
+                    if ($c['gender'] === 'Male') $byBrgy[$b]['male_count']++;
+                    if ($c['gender'] === 'Female') $byBrgy[$b]['female_count']++;
+
+                    $byBrgy[$b]['age_groups'][$c['ageGroup']] = ($byBrgy[$b]['age_groups'][$c['ageGroup']] ?? 0) + 1;
+                    $byBrgy[$b]['rsbsa'][$c['rsbsa']] = ($byBrgy[$b]['rsbsa'][$c['rsbsa']] ?? 0) + 1;
+                    $byBrgy[$b]['gender'][$c['gender']] = ($byBrgy[$b]['gender'][$c['gender']] ?? 0) + 1;
+                    $byBrgy[$b]['education'][$c['education']] = ($byBrgy[$b]['education'][$c['education']] ?? 0) + 1;
+                    $byBrgy[$b]['civil_status'][$c['civilStatus']] = ($byBrgy[$b]['civil_status'][$c['civilStatus']] ?? 0) + 1;
+                    $byBrgy[$b]['religion'][$c['religion']] = ($byBrgy[$b]['religion'][$c['religion']] ?? 0) + 1;
+                    $byBrgy[$b]['pwd'][$c['pwd']] = ($byBrgy[$b]['pwd'][$c['pwd']] ?? 0) + 1;
+                    $byBrgy[$b]['is_4ps'][$c['is4ps']] = ($byBrgy[$b]['is_4ps'][$c['is4ps']] ?? 0) + 1;
+                    $byBrgy[$b]['livelihood'][$c['livelihood']] = ($byBrgy[$b]['livelihood'][$c['livelihood']] ?? 0) + 1;
+                }
+            }
+
+            $toSortedList = static function (array $map): array {
+                arsort($map);
+                $out = [];
+                foreach ($map as $k => $v) {
+                    $out[] = ['name' => (string) $k, 'count' => (int) $v];
+                }
+                return $out;
+            };
+
+            $rows = collect($byBrgy)
+                ->sortByDesc('count')
+                ->map(function ($row) use ($toSortedList) {
+                    $row['age_groups'] = $toSortedList($row['age_groups']);
+                    $row['rsbsa'] = $toSortedList($row['rsbsa']);
+                    $row['gender'] = $toSortedList($row['gender']);
+                    $row['education'] = $toSortedList($row['education']);
+                    $row['civil_status'] = $toSortedList($row['civil_status']);
+                    $row['religion'] = $toSortedList($row['religion']);
+                    $row['pwd'] = $toSortedList($row['pwd']);
+                    $row['is_4ps'] = $toSortedList($row['is_4ps']);
+                    $row['livelihood'] = $toSortedList($row['livelihood']);
+                    return $row;
+                })
+                ->values()
+                ->all();
+
+            return [
+                'by_barangay' => $rows,
+                'total_count' => $matchedFarmers,
+                'active_barangays' => count($rows),
+            ];
+        };
+
+        $periodsParam = $request->get('periods');
+        $periodsList = [];
+        if (is_string($periodsParam) && trim($periodsParam) !== '') {
+            $decoded = json_decode($periodsParam, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $p) {
+                    if (!empty($p['start']) && !empty($p['end'])) {
+                        $periodsList[] = [
+                            'label' => (string) ($p['label'] ?? ($p['start'] . ' to ' . $p['end'])),
+                            'start' => (string) $p['start'],
+                            'end' => (string) $p['end'],
+                            'data' => $queryPeriod((string) $p['start'], (string) $p['end']),
+                        ];
+                    }
+                }
+            }
+        }
+
+        return response()->json([
+            'ip_options' => array_values(array_unique(array_merge(['Non-IP', 'IP (Yes)'], $ipGroups))),
+            'primary' => !empty($periodsList) ? $periodsList[0]['data'] : $queryPeriod($dateStart, $dateEnd),
+            'comparison' => count($periodsList) >= 2
+                ? $periodsList[1]['data']
+                : (($compareStart && $compareEnd) ? $queryPeriod($compareStart, $compareEnd) : null),
+            'periods' => $periodsList,
+        ]);
+    }
+
+    /**
+     * Export the Digos City Farmer Thematic Map report as a formal 2-page PDF
+     * (Page 1: Heading + Side Filters + Map(s); Page 2: Barangay Matrix + Signatories).
+     */
+    public function exportFarmerMapPdf(Request $request)
+    {
+        $json = $this->farmerMapData($request)->getData(true);
+        $primary = $json['primary'] ?? ['by_barangay' => [], 'total_count' => 0, 'active_barangays' => 0];
+        $comparison = $json['comparison'] ?? null;
+
+        $fmtFilter = static function (?string $val, string $fallback): string {
+            if (!is_string($val) || trim($val) === '') return $fallback;
+            $parts = array_values(array_filter(array_map('trim', explode(',', $val))));
+            return !empty($parts) ? implode(', ', $parts) : $fallback;
+        };
+
+        $config = [
+            'agency' => $request->get('agency', 'Office of the City Agriculturist'),
+            'title' => $request->get('title', 'Digos City Farmer Thematic Distribution Report'),
+            'subtitle' => $request->get('subtitle', 'Demographic & Geospatial Farmer Summary (AgroProfiler)'),
+            'orientation' => $request->get('orientation', 'portrait') === 'landscape' ? 'landscape' : 'portrait',
+            'prepared_by' => $request->get('prepared_by', trim(($request->user()?->first_name ?? '') . ' ' . ($request->user()?->last_name ?? '')) ?: 'System Administrator'),
+            'prepared_by_title' => $request->get('prepared_by_title', 'Agricultural Data Officer'),
+            'reviewed_by' => $request->get('reviewed_by', 'Agricultural Program Coordinator'),
+            'reviewed_by_title' => $request->get('reviewed_by_title', 'Reviewed / Verified By'),
+            'approved_by' => $request->get('approved_by', 'City / Municipal Agriculturist'),
+            'approved_by_title' => $request->get('approved_by_title', 'Approved / Noted By'),
+            'generated_at' => now()->format('F d, Y h:i A'),
+            'period_a_label' => $request->get('period_a_label', ($request->get('date_start') && $request->get('date_end')) ? $request->get('date_start') . ' to ' . $request->get('date_end') : 'All Recorded Dates'),
+            'period_b_label' => $request->get('period_b_label', ($request->get('compare_start') && $request->get('compare_end')) ? $request->get('compare_start') . ' to ' . $request->get('compare_end') : null),
+        ];
+
+        $appliedFilters = [
+            'RSBSA Status' => $fmtFilter($request->get('rsbsa'), 'All'),
+            'Gender' => $fmtFilter($request->get('gender'), 'All'),
+            'Age Group' => $fmtFilter($request->get('age_group'), 'All'),
+            'Education' => $fmtFilter($request->get('education'), 'All'),
+            'Civil Status' => $fmtFilter($request->get('civil_status'), 'All'),
+            'Religion' => $fmtFilter($request->get('religion'), 'All'),
+            'IP Status' => $fmtFilter($request->get('ip'), 'All'),
+            'PWD' => $fmtFilter($request->get('pwd'), 'All'),
+            '4Ps Beneficiary' => $fmtFilter($request->get('is_4ps'), 'All'),
+            'Livelihood' => $fmtFilter($request->get('livelihood'), 'All'),
+            'Period' => $comparison !== null
+                ? ($config['period_a_label'] . ' vs ' . $config['period_b_label'])
+                : $config['period_a_label'],
+        ];
+
+        $comparisonRows = [];
+        if ($comparison !== null) {
+            $mapA = collect($primary['by_barangay'] ?? [])->keyBy('barangay');
+            $mapB = collect($comparison['by_barangay'] ?? [])->keyBy('barangay');
+            $allBrgys = $mapA->keys()->merge($mapB->keys())->unique()->sort()->values();
+            foreach ($allBrgys as $b) {
+                $cntA = (int) ($mapA->get($b)['count'] ?? 0);
+                $cntB = (int) ($mapB->get($b)['count'] ?? 0);
+                $comparisonRows[] = [
+                    'barangay' => $b,
+                    'count_a' => $cntA,
+                    'count_b' => $cntB,
+                    'delta_count' => $cntB - $cntA,
+                ];
+            }
+        }
+
+        $periodsData = $json['periods'] ?? [];
+        $periodMaps = [];
+        $multiPeriodRows = [];
+
+        if (count($periodsData) >= 2) {
+            $allBrgysSet = collect();
+            foreach ($periodsData as $p) {
+                $pData = $p['data'] ?? ['by_barangay' => [], 'total_count' => 0];
+                $periodMaps[] = [
+                    'label' => $p['label'] ?? '',
+                    'start' => $p['start'] ?? '',
+                    'end' => $p['end'] ?? '',
+                    'total_count' => (int) ($pData['total_count'] ?? 0),
+                    'svg' => $this->renderDigosMapSvg($pData['by_barangay'] ?? [], [], 480, 270),
+                ];
+                $allBrgysSet = $allBrgysSet->merge(collect($pData['by_barangay'] ?? [])->pluck('barangay'));
+            }
+
+            $allBrgysSorted = $allBrgysSet->filter()->unique()->sort()->values();
+            foreach ($allBrgysSorted as $b) {
+                $counts = [];
+                foreach ($periodsData as $p) {
+                    $found = collect($p['data']['by_barangay'] ?? [])->firstWhere('barangay', $b);
+                    $counts[] = (int) ($found['count'] ?? 0);
+                }
+                $multiPeriodRows[] = [
+                    'barangay' => $b,
+                    'counts' => $counts,
+                    'delta' => $counts[count($counts) - 1] - $counts[0],
+                ];
+            }
+            $appliedFilters['Period'] = collect($periodMaps)->pluck('label')->implode(' vs ');
+        }
+
+        $primaryMapSvg = empty($periodMaps) ? $this->renderDigosMapSvg($primary['by_barangay'] ?? []) : null;
+        $comparisonMapSvg = empty($periodMaps) && $comparison !== null
+            ? $this->renderDigosMapSvg($comparison['by_barangay'] ?? [])
+            : null;
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.farmer-map-report', [
+            'primary' => $primary,
+            'comparison' => $comparison,
+            'comparisonRows' => $comparisonRows,
+            'periodMaps' => $periodMaps,
+            'multiPeriodRows' => $multiPeriodRows,
+            'appliedFilters' => $appliedFilters,
+            'primaryMapSvg' => $primaryMapSvg,
+            'comparisonMapSvg' => $comparisonMapSvg,
+            'config' => $config,
+        ])->setPaper('letter', $config['orientation'])->setOption('isRemoteEnabled', false);
+
+        $filename = 'digos-farmer-thematic-report-' . now()->format('Ymd-His') . '.pdf';
+
+        if ($request->boolean('preview')) {
+            return $pdf->stream($filename);
+        }
+
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Export a dedicated professional PDF report for a single clicked barangay
+     * boundary on the Farmer Thematic Map, including highlighted map, KPIs,
+     * 9-dimension demographic matrix, and 3-column signatories.
+     */
+    public function exportFarmerBarangayPdf(Request $request)
+    {
+        $barangayName = trim((string) $request->get('barangay', ''));
+        $json = $this->farmerMapData($request)->getData(true);
+        $primary = $json['primary'] ?? ['by_barangay' => [], 'total_count' => 0];
+
+        $brgyData = collect($primary['by_barangay'] ?? [])->first(
+            fn ($row) => strtolower((string) ($row['barangay'] ?? '')) === strtolower($barangayName)
+        ) ?? [
+            'barangay' => $barangayName ?: 'Unknown Barangay',
+            'count' => 0,
+            'rsbsa_count' => 0,
+            'male_count' => 0,
+            'female_count' => 0,
+            'age_groups' => [],
+            'rsbsa' => [],
+            'gender' => [],
+            'education' => [],
+            'civil_status' => [],
+            'religion' => [],
+            'pwd' => [],
+            'is_4ps' => [],
+            'livelihood' => [],
+        ];
+
+        $sections = [
+            'Age Group' => $brgyData['age_groups'] ?? [],
+            'RSBSA Registration Status' => $brgyData['rsbsa'] ?? [],
+            'Gender' => $brgyData['gender'] ?? [],
+            'Educational Attainment' => $brgyData['education'] ?? [],
+            'Civil Status' => $brgyData['civil_status'] ?? [],
+            'Religion' => $brgyData['religion'] ?? [],
+            'PWD Status' => $brgyData['pwd'] ?? [],
+            '4Ps Beneficiary' => $brgyData['is_4ps'] ?? [],
+            'Main Livelihood' => $brgyData['livelihood'] ?? [],
+        ];
+
+        $mapSvg = $this->renderDigosMapSvg(
+            [$brgyData],
+            $barangayName !== '' ? [$barangayName] : [],
+            520,
+            260
+        );
+
+        $config = [
+            'agency' => $request->get('agency', 'Office of the City Agriculturist'),
+            'title' => $request->get('title', 'Barangay ' . ($brgyData['barangay'] ?? $barangayName) . ' — Farmer Demographic Profile'),
+            'subtitle' => $request->get('subtitle', 'Geospatial & Demographic Breakdown Report (Digos City • AgroProfiler)'),
+            'orientation' => $request->get('orientation', 'portrait') === 'landscape' ? 'landscape' : 'portrait',
+            'prepared_by' => $request->get('prepared_by', trim(($request->user()?->first_name ?? '') . ' ' . ($request->user()?->last_name ?? '')) ?: 'System Administrator'),
+            'prepared_by_title' => $request->get('prepared_by_title', 'Agricultural Data Officer'),
+            'reviewed_by' => $request->get('reviewed_by', 'Agricultural Program Coordinator'),
+            'reviewed_by_title' => $request->get('reviewed_by_title', 'Reviewed / Verified By'),
+            'approved_by' => $request->get('approved_by', 'City / Municipal Agriculturist'),
+            'approved_by_title' => $request->get('approved_by_title', 'Approved / Noted By'),
+            'generated_at' => now()->format('F d, Y h:i A'),
+            'period_label' => ($request->get('date_start') && $request->get('date_end'))
+                ? $request->get('date_start') . ' to ' . $request->get('date_end')
+                : 'All Recorded Dates',
+        ];
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.farmer-barangay-report', [
+            'brgy' => $brgyData,
+            'sections' => $sections,
+            'mapSvg' => $mapSvg,
+            'config' => $config,
+        ])->setPaper('letter', $config['orientation'])->setOption('isRemoteEnabled', false);
+
+        $slug = \Illuminate\Support\Str::slug($brgyData['barangay'] ?? 'barangay');
+        $filename = "barangay-{$slug}-farmer-report-" . now()->format('Ymd-His') . '.pdf';
+
+        if ($request->boolean('preview')) {
+            return $pdf->stream($filename);
+        }
+
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Return comprehensive Farms & Parcels analytics filtered by barangays[] and date range:
+     * 1. Land area by barangay
+     * 2. Farm tenure distribution (Owner, Tenant, Lessee, Others)
+     * 3. Within Ancestral Domain (Yes/No) & ARB Classification (Yes/No)
+     * 4. Organic agriculture participation (Organic / Non-Organic)
+     * 5. Commodity Area Distribution (with category & search metadata)
+     * 6. Crop Schedule Analytics (Jan-Dec heatmap, monthly distribution, by barangay, intercropping)
+     * 7. Land Documentation Compliance + Stacked Landholding Area by Tenure per Barangay
+     */
+    public function farmsParcelsAnalyticsData(Request $request)
+    {
+        $rawBrgy = $request->get('barangays');
+        $barangays = is_string($rawBrgy) && trim($rawBrgy) !== ''
+            ? array_values(array_filter(array_map('trim', explode(',', $rawBrgy)), fn ($v) => $v !== ''))
+            : [];
+        $start = $request->get('date_start') ?: null;
+        $end = $request->get('date_end') ?: null;
+
+        $base = DB::table('farm_parcels')
+            ->leftJoin('commodities', 'farm_parcels.commodity_id', '=', 'commodities.id')
+            ->leftJoin('categories', 'farm_parcels.commodity_category_id', '=', 'categories.id')
+            ->select(
+                'farm_parcels.id',
+                'farm_parcels.farm_id',
+                'farm_parcels.barangay',
+                'farm_parcels.total_farm_area',
+                'farm_parcels.parcel_size',
+                'farm_parcels.ownership_type',
+                'farm_parcels.ownership_document_type',
+                'farm_parcels.ownership_document_file_path',
+                'farm_parcels.within_ancestral_domain',
+                'farm_parcels.is_agrarian_reform_beneficiary',
+                'farm_parcels.is_organic_practitioner',
+                'farm_parcels.created_at',
+                'commodities.name as commodity_name',
+                'categories.name as category_name'
+            );
+
+        if ($start && $end) {
+            $base->whereBetween('farm_parcels.created_at', [$start . ' 00:00:00', $end . ' 23:59:59']);
+        }
+        if (!empty($barangays)) {
+            $base->whereIn('farm_parcels.barangay', $barangays);
+        }
+
+        $parcels = $base->get();
+
+        // 1. Land area by barangay
+        $areaByBrgy = [];
+        // 2. Tenure distribution
+        $tenureCounts = ['Owner' => 0, 'Tenant' => 0, 'Lessee' => 0, 'Others' => 0];
+        // 3. Ancestral Domain & ARB
+        $ancestral = ['yes' => 0, 'no' => 0];
+        $arb = ['yes' => 0, 'no' => 0];
+        // 4. Organic participation
+        $organic = ['Organic' => 0, 'Non-Organic' => 0];
+        // 5. Commodity Area Distribution
+        $commAreaMap = [];
+        // 6. Cropping Schedule Heatmap (Jan-Dec) & Monthly & By Barangay & Intercropping
+        $heatmapMap = [];
+        $monthlyTotals = array_fill(1, 12, 0);
+        $brgyMonthMap = [];
+        $farmCommoditiesMap = [];
+        // 7. Documentation Compliance & Stacked Tenure Area per Barangay
+        $docCompliance = ['Submitted Proof' => 0, 'Missing Documentation' => 0];
+        $tenureByBrgy = [];
+
+        $normalizeTenure = static function (?string $raw): string {
+            $t = strtolower(trim((string) $raw));
+            if (str_contains($t, 'owner') || $t === 'owned' || str_contains($t, 'registered')) return 'Owner';
+            if (str_contains($t, 'tenant')) return 'Tenant';
+            if (str_contains($t, 'lessee') || str_contains($t, 'lease') || str_contains($t, 'rent')) return 'Lessee';
+            return 'Others';
+        };
+
+        foreach ($parcels as $p) {
+            $brgy = trim((string) ($p->barangay ?? '')) ?: 'Unknown';
+            $area = (float) ($p->parcel_size ?: $p->total_farm_area ?: 0);
+            $tenure = $normalizeTenure($p->ownership_type);
+
+            $areaByBrgy[$brgy] = ($areaByBrgy[$brgy] ?? 0) + $area;
+            $tenureCounts[$tenure]++;
+
+            if ((int) ($p->within_ancestral_domain ?? 0) === 1) {
+                $ancestral['yes']++;
+            } else {
+                $ancestral['no']++;
+            }
+
+            if ((int) ($p->is_agrarian_reform_beneficiary ?? 0) === 1) {
+                $arb['yes']++;
+            } else {
+                $arb['no']++;
+            }
+
+            if ((int) ($p->is_organic_practitioner ?? 0) === 1) {
+                $organic['Organic']++;
+            } else {
+                $organic['Non-Organic']++;
+            }
+
+            // Documentation compliance
+            $hasDoc = !empty(trim((string) ($p->ownership_document_file_path ?? '')))
+                || !empty(trim((string) ($p->ownership_document_type ?? '')));
+            if ($hasDoc) {
+                $docCompliance['Submitted Proof']++;
+            } else {
+                $docCompliance['Missing Documentation']++;
+            }
+
+            // Stacked tenure area by barangay
+            if (!isset($tenureByBrgy[$brgy])) {
+                $tenureByBrgy[$brgy] = ['barangay' => $brgy, 'Owner' => 0, 'Tenant' => 0, 'Lessee' => 0, 'Others' => 0, 'total' => 0];
+            }
+            $tenureByBrgy[$brgy][$tenure] += $area;
+            $tenureByBrgy[$brgy]['total'] += $area;
+
+            // Commodity area & cropping schedule
+            $commName = trim((string) ($p->commodity_name ?? '')) ?: 'Unspecified';
+            $catName = trim((string) ($p->category_name ?? '')) ?: 'Uncategorized';
+            if (!isset($commAreaMap[$commName])) {
+                $commAreaMap[$commName] = [
+                    'commodity' => $commName,
+                    'category' => $catName,
+                    'area' => 0,
+                    'parcels' => 0,
+                ];
+            }
+            $commAreaMap[$commName]['area'] += $area;
+            $commAreaMap[$commName]['parcels']++;
+
+            // Track farm -> distinct commodities for intercropping / simultaneous cropping
+            if ($p->farm_id && $commName !== 'Unspecified') {
+                $farmCommoditiesMap[$p->farm_id][$commName] = true;
+            }
+
+            // Cropping schedule month (from parcel created_at; spans 2-3 months typical cropping window)
+            $monthIdx = $p->created_at ? (int) \Carbon\Carbon::parse($p->created_at)->format('n') : 1;
+            if (!isset($heatmapMap[$commName])) {
+                $heatmapMap[$commName] = array_fill(1, 12, 0);
+            }
+            $heatmapMap[$commName][$monthIdx]++;
+            $monthlyTotals[$monthIdx]++;
+
+            if (!isset($brgyMonthMap[$brgy])) {
+                $brgyMonthMap[$brgy] = array_fill(1, 12, 0);
+            }
+            $brgyMonthMap[$brgy][$monthIdx]++;
+        }
+
+        // Format outputs
+        arsort($areaByBrgy);
+        $landAreaByBarangay = [];
+        foreach ($areaByBrgy as $b => $a) {
+            $landAreaByBarangay[] = ['barangay' => $b, 'area' => round($a, 2)];
+        }
+
+        $totalParcels = $parcels->count();
+        $pct = static fn (int $c) => $totalParcels > 0 ? round(($c / $totalParcels) * 100, 1) : 0;
+
+        $tenureDistribution = collect($tenureCounts)->map(fn ($c, $k) => ['name' => $k, 'count' => $c, 'pct' => $pct($c)])->values()->all();
+        $organicDistribution = collect($organic)->map(fn ($c, $k) => ['name' => $k, 'count' => $c, 'pct' => $pct($c)])->values()->all();
+        $docComplianceData = collect($docCompliance)->map(fn ($c, $k) => ['name' => $k, 'count' => $c, 'pct' => $pct($c)])->values()->all();
+
+        $commodityAreaDistribution = collect($commAreaMap)
+            ->map(fn ($r) => [
+                'commodity' => $r['commodity'],
+                'category' => $r['category'],
+                'area' => round($r['area'], 2),
+                'parcels' => $r['parcels'],
+            ])
+            ->sortByDesc('area')
+            ->values()
+            ->all();
+
+        $monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        $croppingHeatmap = collect($heatmapMap)
+            ->map(fn ($months, $comm) => [
+                'commodity' => $comm,
+                'months' => array_values($months),
+                'total' => array_sum($months),
+            ])
+            ->sortByDesc('total')
+            ->values()
+            ->all();
+
+        $monthlyCropping = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $monthlyCropping[] = ['month' => $monthLabels[$m - 1], 'count' => $monthlyTotals[$m]];
+        }
+
+        $intercroppedFarms = collect($farmCommoditiesMap)->filter(fn ($comms) => count($comms) > 1)->count();
+        $totalFarmsWithCrops = count($farmCommoditiesMap);
+
+        $tenureByBarangayRows = collect($tenureByBrgy)
+            ->sortByDesc('total')
+            ->take(15)
+            ->map(fn ($r) => [
+                'barangay' => $r['barangay'],
+                'Owner' => round($r['Owner'], 2),
+                'Tenant' => round($r['Tenant'], 2),
+                'Lessee' => round($r['Lessee'], 2),
+                'Others' => round($r['Others'], 2),
+            ])
+            ->values()
+            ->all();
+
+        $allBarangays = DB::table('farm_parcels')
+            ->whereNotNull('barangay')
+            ->where('barangay', '!=', '')
+            ->distinct()
+            ->orderBy('barangay')
+            ->pluck('barangay')
+            ->values()
+            ->all();
+
+        return response()->json([
+            'barangays' => $allBarangays,
+            'total_parcels' => $totalParcels,
+            'total_area' => round(array_sum($areaByBrgy), 2),
+            'land_area_by_barangay' => $landAreaByBarangay,
+            'tenure_distribution' => $tenureDistribution,
+            'classification_comparison' => [
+                ['name' => 'Ancestral Domain', 'Yes' => $ancestral['yes'], 'No' => $ancestral['no']],
+                ['name' => 'Agrarian Reform Beneficiary', 'Yes' => $arb['yes'], 'No' => $arb['no']],
+            ],
+            'organic_distribution' => $organicDistribution,
+            'commodity_area_distribution' => $commodityAreaDistribution,
+            'cropping_heatmap' => $croppingHeatmap,
+            'monthly_cropping' => $monthlyCropping,
+            'intercropping_summary' => [
+                'intercropped_farms' => $intercroppedFarms,
+                'monocrop_farms' => max($totalFarmsWithCrops - $intercroppedFarms, 0),
+                'total_farms' => $totalFarmsWithCrops,
+            ],
+            'documentation_compliance' => $docComplianceData,
+            'tenure_area_by_barangay' => $tenureByBarangayRows,
+        ]);
+    }
+
+    /**
+     * Export any of the 5 recommended Cropping Schedule PDF reports.
+     */
+    public function exportCroppingReportPdf(Request $request)
+    {
+        $reportType = (string) $request->get('report_type', 'calendar');
+        $data = $this->farmsParcelsAnalyticsData($request)->getData(true);
+
+        $titles = [
+            'calendar' => 'Commodity Cropping Calendar Report',
+            'monthly' => 'Monthly Cropping Schedule Distribution Report',
+            'barangay' => 'Cropping Schedule by Barangay Report',
+            'comparison' => 'Commodity Cropping Period Comparison Report',
+            'intercropping' => 'Simultaneous Cropping and Intercropping Report',
+        ];
+
+        $config = [
+            'agency' => $request->get('agency', 'Office of the City Agriculturist'),
+            'title' => $titles[$reportType] ?? $titles['calendar'],
+            'subtitle' => 'Digos City Cropping Schedule & Landholding Analytics (AgroProfiler)',
+            'report_type' => $reportType,
+            'prepared_by' => trim(($request->user()?->first_name ?? '') . ' ' . ($request->user()?->last_name ?? '')) ?: 'System Administrator',
+            'prepared_by_title' => 'Agricultural Data Officer',
+            'reviewed_by' => 'Agricultural Program Coordinator',
+            'reviewed_by_title' => 'Reviewed / Verified By',
+            'approved_by' => 'City / Municipal Agriculturist',
+            'approved_by_title' => 'Approved / Noted By',
+            'generated_at' => now()->format('F d, Y h:i A'),
+            'period_label' => ($request->get('date_start') && $request->get('date_end'))
+                ? $request->get('date_start') . ' to ' . $request->get('date_end')
+                : 'All Recorded Dates',
+            'barangays_label' => $request->get('barangays') ?: 'All Barangays',
+        ];
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.cropping-schedule-report', [
+            'data' => $data,
+            'config' => $config,
+        ])->setPaper('letter', 'landscape')->setOption('isRemoteEnabled', false);
+
+        $filename = "cropping-{$reportType}-report-" . now()->format('Ymd-His') . '.pdf';
+
+        if ($request->boolean('preview')) {
+            return $pdf->stream($filename);
+        }
+
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Return filtered farmer demographics analytics for all charts below the map
+     * in the Farmers tab, filtered by barangays[] and date_start/date_end.
+     */
+    public function farmersAnalyticsData(Request $request)
+    {
+        $rawBrgy = $request->get('barangays');
+        $barangays = is_string($rawBrgy) && trim($rawBrgy) !== ''
+            ? array_values(array_filter(array_map('trim', explode(',', $rawBrgy)), fn ($v) => $v !== ''))
+            : [];
+
+        $start = $request->get('date_start') ?: null;
+        $end = $request->get('date_end') ?: null;
+
+        $allBarangays = DB::table('farm_parcels')
+            ->whereNotNull('barangay')
+            ->where('barangay', '!=', '')
+            ->distinct()
+            ->orderBy('barangay')
+            ->pluck('barangay')
+            ->values()
+            ->all();
+
+        return response()->json([
+            'barangays' => $allBarangays,
+            'demographics' => $this->getDemographicsData($start, $end, $barangays),
+        ]);
     }
 
     /**

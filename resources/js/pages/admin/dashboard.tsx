@@ -13,6 +13,7 @@ import GeographicMap from '@/components/charts/GeographicMap';
 import { CommodityMatrixSection } from '@/components/commodity-matrix-section';
 import { CommodityGeoMap } from '@/components/commodity-geo-map';
 import { FarmersAnalyticsSection } from '@/components/farmers-analytics-section';
+import { FarmsParcelsAnalyticsSection } from '@/components/farms-parcels-analytics-section';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useMemo, useState } from 'react';
@@ -800,34 +801,7 @@ export default function AdminDashboard({ analytics }: AdminDashboardProps) {
                 {/* ─── TAB 3: FARMS & PARCELS ─── */}
                 {activeTab === 'farms_parcels' && (
                     <div className="flex flex-col gap-5">
-                        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-card">
-                            <div className="mb-4 flex items-center justify-between">
-                                <div>
-                                    <h3 className="text-lg font-bold">Farms & Parcel Analytics</h3>
-                                    <p className="text-xs text-muted-foreground">
-                                        Farm size categories and parcel holdings across Digos City. Average parcel size:{' '}
-                                        <strong>{analytics.parcel_insights.avg_size} ha</strong>.
-                                    </p>
-                                </div>
-                                <Link
-                                    href="/admin/farms"
-                                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-                                >
-                                    <span>View Farms</span>
-                                    <ArrowRight className="h-3.5 w-3.5" />
-                                </Link>
-                            </div>
-                            <div className="grid gap-4 md:grid-cols-2">
-                                <BarChart data={analytics.farm_size_distribution} title="Farm Size Distribution" />
-                                <BarChart
-                                    data={analytics.parcel_insights.count_distribution.map((d) => ({
-                                        name: `${d.parcels} parcel${d.parcels > 1 ? 's' : ''}`,
-                                        count: d.farmers,
-                                    }))}
-                                    title="Parcels per Farmer Distribution"
-                                />
-                            </div>
-                        </div>
+                        <FarmsParcelsAnalyticsSection />
                     </div>
                 )}
 

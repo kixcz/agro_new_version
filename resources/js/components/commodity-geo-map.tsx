@@ -20,8 +20,10 @@ import {
     GitCompareArrows,
     MapPin,
     Maximize2,
+    Plus,
     RotateCcw,
     Search,
+    Trash2,
     X,
 } from 'lucide-react';
 
@@ -30,6 +32,8 @@ interface BarangayMapDatum {
     count: number;
     total_area: number;
     top_commodities: Array<{ name: string; count: number }>;
+    top_categories?: Array<{ name: string; count: number }>;
+    top_varieties?: Array<{ name: string; count: number }>;
 }
 
 interface PeriodMapData {
@@ -181,6 +185,57 @@ function MultiSelectDropdown({
     );
 }
 
+const TOOLTIP_DONUT_COLORS = ['#003725', '#15803d', '#82b03a', '#d8a12c', '#0f766e', '#6366f1'];
+
+function buildTooltipDonutHtml(title: string, items: Array<{ name: string; count: number }>): string {
+    if (!items || items.length === 0) return '';
+    const total = items.reduce((s, i) => s + i.count, 0);
+    if (total <= 0) return '';
+
+    const r = 18;
+    const cx = 24;
+    const cy = 24;
+    const circumference = 2 * Math.PI * r;
+    let offset = 0;
+
+    const slices = items
+        .map((item, idx) => {
+            const pct = item.count / total;
+            const dash = pct * circumference;
+            const color = TOOLTIP_DONUT_COLORS[idx % TOOLTIP_DONUT_COLORS.length];
+            const circle = `<circle r="${r}" cx="${cx}" cy="${cy}" fill="transparent" stroke="${color}" stroke-width="8" stroke-dasharray="${dash.toFixed(2)} ${(circumference - dash).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" />`;
+            offset += dash;
+            return circle;
+        })
+        .join('');
+
+    const legend = items
+        .slice(0, 3)
+        .map((item, idx) => {
+            const pct = Math.round((item.count / total) * 100);
+            const color = TOOLTIP_DONUT_COLORS[idx % TOOLTIP_DONUT_COLORS.length];
+            return `<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:9px;line-height:1.25;">
+                <span style="display:inline-flex;align-items:center;gap:3px;max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    <span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:${color};flex-shrink:0;"></span>
+                    ${item.name}
+                </span>
+                <b style="color:#0f172a;">${item.count} (${pct}%)</b>
+            </div>`;
+        })
+        .join('');
+
+    return `<div style="border:1px solid #e2e8f0;border-radius:6px;padding:4px 5px;background:#f8fafc;min-width:130px;">
+        <div style="font-size:8.5px;font-weight:700;text-transform:uppercase;color:#003725;margin-bottom:2px;">${title}</div>
+        <div style="display:flex;align-items:center;gap:5px;">
+            <svg width="38" height="38" viewBox="0 0 48 48" style="flex-shrink:0;">
+                ${slices}
+                <text x="${cx}" y="${cy + 3}" text-anchor="middle" font-size="9" font-weight="700" fill="#003725">${total}</text>
+            </svg>
+            <div style="flex:1;min-width:85px;">${legend}</div>
+        </div>
+    </div>`;
+}
+
 function DigosChoroplethPane({
     geoJsonData,
     leafletMods,
@@ -248,22 +303,25 @@ function DigosChoroplethPane({
         );
         const count = match?.count || 0;
         const area = match?.total_area || 0;
-        const topList =
-            match && match.top_commodities.length > 0
-                ? `<div style="margin-top:4px;border-top:1px solid #e2e8f0;padding-top:3px;font-size:10px;color:#475569;">${match.top_commodities
-                      .map((c) => `<div>• ${c.name}: <b>${c.count}</b></div>`)
-                      .join('')}</div>`
-                : '';
+
+        const commodityDonut = match ? buildTooltipDonutHtml('By Commodity', match.top_commodities || []) : '';
+        const categoryDonut = match ? buildTooltipDonutHtml('By Category', match.top_categories || []) : '';
+        const varietyDonut = match ? buildTooltipDonutHtml('By Variety', match.top_varieties || []) : '';
 
         if (layer.bindTooltip) {
             layer.bindTooltip(
-                `<div style="font-family:Poppins,sans-serif;font-size:11px;min-width:130px;">
-                    <div style="font-weight:700;color:#003725;">${barangayName}</div>
-                    <div>Parcels / Records: <b>${count.toLocaleString()}</b></div>
-                    <div>Total Area: <b>${area.toLocaleString()} ha</b></div>
-                    ${topList}
+                `<div style="font-family:Poppins,sans-serif;font-size:11px;min-width:210px;">
+                    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-bottom:1px solid #e2e8f0;padding-bottom:3px;margin-bottom:5px;">
+                        <span style="font-weight:700;color:#003725;font-size:12px;">${barangayName}</span>
+                        <span style="font-size:10px;color:#334155;"><b>${count.toLocaleString()}</b> parcels · <b>${area.toLocaleString()} ha</b></span>
+                    </div>
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                        ${commodityDonut}
+                        ${categoryDonut}
+                        ${varietyDonut}
+                    </div>
                 </div>`,
-                { sticky: true, direction: 'top' },
+                { sticky: true, direction: 'auto', offset: [12, 0] },
             );
         }
 
@@ -288,7 +346,7 @@ function DigosChoroplethPane({
     const { MapContainer, TileLayer, GeoJSON } = leafletMods;
 
     return (
-        <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-card">
+        <div className="flex flex-col rounded-xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-card">
             {(title || subtitle) && (
                 <div className="flex items-center justify-between border-b bg-slate-50/80 px-3.5 py-2 dark:bg-slate-900/60">
                     <div>
@@ -396,19 +454,18 @@ export function CommodityGeoMap() {
     const [draftDateStart, setDraftDateStart] = useState<string>('');
     const [draftDateEnd, setDraftDateEnd] = useState<string>('');
 
-    // Comparison state
+    // Dynamic N-Period Comparison state
     const [isCompareActive, setIsCompareActive] = useState(false);
     const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
-    const [compareMode, setCompareMode] = useState<'month_yoy' | 'year_yoy' | 'custom'>('month_yoy');
-    const [cmpMonth, setCmpMonth] = useState('04');
-    const [cmpYearA, setCmpYearA] = useState('2025');
-    const [cmpYearB, setCmpYearB] = useState('2026');
-    const [periodAStart, setPeriodAStart] = useState('2025-04-01');
-    const [periodAEnd, setPeriodAEnd] = useState('2025-04-30');
-    const [periodBStart, setPeriodBStart] = useState('2026-04-01');
-    const [periodBEnd, setPeriodBEnd] = useState('2026-04-30');
-    const [periodALabel, setPeriodALabel] = useState('April 2025');
-    const [periodBLabel, setPeriodBLabel] = useState('April 2026');
+    const [comparePeriods, setComparePeriods] = useState<Array<{ id: string; label: string; start: string; end: string }>>([
+        { id: 'p1', label: 'Year 2025', start: '2025-01-01', end: '2025-12-31' },
+        { id: 'p2', label: 'Year 2026', start: '2026-01-01', end: '2026-12-31' },
+    ]);
+    const [draftComparePeriods, setDraftComparePeriods] = useState<Array<{ id: string; label: string; start: string; end: string }>>([
+        { id: 'p1', label: 'Year 2025', start: '2025-01-01', end: '2025-12-31' },
+        { id: 'p2', label: 'Year 2026', start: '2026-01-01', end: '2026-12-31' },
+    ]);
+    const [periodsResult, setPeriodsResult] = useState<Array<{ label: string; start: string; end: string; data: PeriodMapData }>>([]);
 
     // Full View modal
     const [isFullViewOpen, setIsFullViewOpen] = useState(false);
@@ -470,11 +527,8 @@ export function CommodityGeoMap() {
         if (selectedCommodities.length > 0) params.set('commodities', selectedCommodities.join(','));
         if (selectedVarieties.length > 0) params.set('varieties', selectedVarieties.join(','));
 
-        if (isCompareActive) {
-            params.set('date_start', periodAStart);
-            params.set('date_end', periodAEnd);
-            params.set('compare_start', periodBStart);
-            params.set('compare_end', periodBEnd);
+        if (isCompareActive && comparePeriods.length >= 2) {
+            params.set('periods', JSON.stringify(comparePeriods.map(({ label, start, end }) => ({ label, start, end }))));
         } else {
             if (dateStart && dateEnd) {
                 params.set('date_start', dateStart);
@@ -492,6 +546,7 @@ export function CommodityGeoMap() {
                 if (json.filters) setFiltersMeta(json.filters);
                 setPrimaryData(json.primary || null);
                 setComparisonData(json.comparison || null);
+                setPeriodsResult(Array.isArray(json.periods) ? json.periods : []);
             })
             .catch((err) => {
                 if (err.name !== 'AbortError') console.error('Map data fetch error:', err);
@@ -507,10 +562,7 @@ export function CommodityGeoMap() {
         dateStart,
         dateEnd,
         isCompareActive,
-        periodAStart,
-        periodAEnd,
-        periodBStart,
-        periodBEnd,
+        comparePeriods,
     ]);
 
     const hasActiveFilters =
@@ -538,35 +590,48 @@ export function CommodityGeoMap() {
     };
 
     const applyCompareModal = () => {
-        const lastDay = (y: number, m: number) => new Date(y, m, 0).getDate();
-        if (compareMode === 'month_yoy') {
-            const mNum = Number(cmpMonth);
-            const mLabel = MONTHS.find((m) => m.value === cmpMonth)?.label || cmpMonth;
-            setPeriodAStart(`${cmpYearA}-${cmpMonth}-01`);
-            setPeriodAEnd(`${cmpYearA}-${cmpMonth}-${String(lastDay(Number(cmpYearA), mNum)).padStart(2, '0')}`);
-            setPeriodBStart(`${cmpYearB}-${cmpMonth}-01`);
-            setPeriodBEnd(`${cmpYearB}-${cmpMonth}-${String(lastDay(Number(cmpYearB), mNum)).padStart(2, '0')}`);
-            setPeriodALabel(`${mLabel} ${cmpYearA}`);
-            setPeriodBLabel(`${mLabel} ${cmpYearB}`);
-        } else if (compareMode === 'year_yoy') {
-            setPeriodAStart(`${cmpYearA}-01-01`);
-            setPeriodAEnd(`${cmpYearA}-12-31`);
-            setPeriodBStart(`${cmpYearB}-01-01`);
-            setPeriodBEnd(`${cmpYearB}-12-31`);
-            setPeriodALabel(`Year ${cmpYearA}`);
-            setPeriodBLabel(`Year ${cmpYearB}`);
-        } else {
-            setPeriodALabel(`${periodAStart} to ${periodAEnd}`);
-            setPeriodBLabel(`${periodBStart} to ${periodBEnd}`);
-        }
+        const valid = draftComparePeriods.filter((p) => p.start && p.end);
+        if (valid.length < 2) return;
+        setComparePeriods(valid);
         setIsCompareActive(true);
         setIsCompareModalOpen(false);
     };
 
+    const openCompareModal = () => {
+        setDraftComparePeriods(comparePeriods.map((p) => ({ ...p })));
+        setIsCompareModalOpen(true);
+    };
+
+    const addDraftPeriod = () => {
+        const idx = draftComparePeriods.length + 1;
+        setDraftComparePeriods((prev) => [
+            ...prev,
+            {
+                id: `p_${Date.now()}_${idx}`,
+                label: `Period ${idx}`,
+                start: '2026-01-01',
+                end: '2026-12-31',
+            },
+        ]);
+    };
+
+    const removeDraftPeriod = (id: string) => {
+        setDraftComparePeriods((prev) => (prev.length > 2 ? prev.filter((p) => p.id !== id) : prev));
+    };
+
+    const updateDraftPeriod = (id: string, field: 'label' | 'start' | 'end', value: string) => {
+        setDraftComparePeriods((prev) => prev.map((p) => (p.id === id ? { ...p, [field]: value } : p)));
+    };
+
     const deltaCount =
-        isCompareActive && primaryData && comparisonData
-            ? comparisonData.total_count - primaryData.total_count
+        isCompareActive && periodsResult.length >= 2
+            ? periodsResult[periodsResult.length - 1].data.total_count - periodsResult[0].data.total_count
             : null;
+
+    const compareSummaryLabel =
+        comparePeriods.length > 2
+            ? `${comparePeriods.length} Periods`
+            : comparePeriods.map((p) => p.label).join(' vs ');
 
     const buildMapPdfUrl = (preview = false) => {
         const params = new URLSearchParams({
@@ -586,13 +651,14 @@ export function CommodityGeoMap() {
         if (selectedCommodities.length > 0) params.set('commodities', selectedCommodities.join(','));
         if (selectedVarieties.length > 0) params.set('varieties', selectedVarieties.join(','));
 
-        if (isCompareActive) {
-            params.set('date_start', periodAStart);
-            params.set('date_end', periodAEnd);
-            params.set('compare_start', periodBStart);
-            params.set('compare_end', periodBEnd);
-            params.set('period_a_label', periodALabel);
-            params.set('period_b_label', periodBLabel);
+        if (isCompareActive && comparePeriods.length >= 2) {
+            params.set('periods', JSON.stringify(comparePeriods.map(({ label, start, end }) => ({ label, start, end }))));
+            params.set('date_start', comparePeriods[0].start);
+            params.set('date_end', comparePeriods[0].end);
+            params.set('compare_start', comparePeriods[1].start);
+            params.set('compare_end', comparePeriods[1].end);
+            params.set('period_a_label', comparePeriods[0].label);
+            params.set('period_b_label', comparePeriods[1].label);
         } else if (dateStart && dateEnd) {
             params.set('date_start', dateStart);
             params.set('date_end', dateEnd);
@@ -623,12 +689,7 @@ export function CommodityGeoMap() {
             dateStart,
             dateEnd,
             isCompareActive,
-            periodAStart,
-            periodAEnd,
-            periodBStart,
-            periodBEnd,
-            periodALabel,
-            periodBLabel,
+            comparePeriods,
         ],
     );
 
@@ -705,17 +766,15 @@ export function CommodityGeoMap() {
                 </p>
                 {isCompareActive ? (
                     <div className="mt-1.5 space-y-1 text-[11px]">
-                        <div className="flex justify-between">
-                            <span className="text-slate-600 dark:text-slate-400">{periodALabel}:</span>
-                            <span className="font-bold">{primaryData?.total_count.toLocaleString() ?? 0}</span>
-                        </div>
-                        <div className="flex justify-between">
-                            <span className="text-slate-600 dark:text-slate-400">{periodBLabel}:</span>
-                            <span className="font-bold">{comparisonData?.total_count.toLocaleString() ?? 0}</span>
-                        </div>
+                        {periodsResult.map((p) => (
+                            <div key={p.label} className="flex justify-between gap-2">
+                                <span className="truncate text-slate-600 dark:text-slate-400">{p.label}:</span>
+                                <span className="font-bold">{p.data.total_count.toLocaleString()}</span>
+                            </div>
+                        ))}
                         {deltaCount !== null && (
                             <div className="flex justify-between border-t border-emerald-200/70 pt-1">
-                                <span className="text-slate-600 dark:text-slate-400">Difference:</span>
+                                <span className="text-slate-600 dark:text-slate-400">Net Change:</span>
                                 <span
                                     className={cn(
                                         'font-bold',
@@ -754,28 +813,22 @@ export function CommodityGeoMap() {
     );
 
     const renderMapArea = (fullMode = false) => {
-        const heightClass = fullMode ? 'h-[calc(100vh-195px)] min-h-[420px]' : 'h-[430px]';
-        if (isCompareActive) {
+        const heightClass = fullMode ? 'h-[calc(100vh-195px)] min-h-[380px]' : 'h-[430px]';
+        if (isCompareActive && periodsResult.length >= 2) {
             return (
                 <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                    <DigosChoroplethPane
-                        geoJsonData={geoJsonData}
-                        leafletMods={leafletMods}
-                        data={primaryData}
-                        title={`Period A: ${periodALabel}`}
-                        subtitle={`${periodAStart} → ${periodAEnd}`}
-                        heightClass={heightClass}
-                        highlightBarangays={selectedBarangays}
-                    />
-                    <DigosChoroplethPane
-                        geoJsonData={geoJsonData}
-                        leafletMods={leafletMods}
-                        data={comparisonData}
-                        title={`Period B: ${periodBLabel}`}
-                        subtitle={`${periodBStart} → ${periodBEnd}`}
-                        heightClass={heightClass}
-                        highlightBarangays={selectedBarangays}
-                    />
+                    {periodsResult.map((p, idx) => (
+                        <DigosChoroplethPane
+                            key={`${p.label}-${idx}`}
+                            geoJsonData={geoJsonData}
+                            leafletMods={leafletMods}
+                            data={p.data}
+                            title={`Period ${idx + 1}: ${p.label}`}
+                            subtitle={`${p.start} → ${p.end}`}
+                            heightClass={periodsResult.length > 2 ? 'h-[340px]' : heightClass}
+                            highlightBarangays={selectedBarangays}
+                        />
+                    ))}
                 </div>
             );
         }
@@ -838,7 +891,7 @@ export function CommodityGeoMap() {
                         type="button"
                         variant={isCompareActive ? 'default' : 'outline'}
                         size="sm"
-                        onClick={() => setIsCompareModalOpen(true)}
+                        onClick={openCompareModal}
                         className={cn(
                             'h-8 gap-1.5 text-xs',
                             isCompareActive
@@ -847,7 +900,7 @@ export function CommodityGeoMap() {
                         )}
                     >
                         <GitCompareArrows className="h-3.5 w-3.5" />
-                        {isCompareActive ? `Comparing: ${periodALabel} vs ${periodBLabel}` : 'Compare Periods'}
+                        {isCompareActive ? `Comparing: ${compareSummaryLabel}` : 'Compare Periods'}
                     </Button>
 
                     {isCompareActive && (
@@ -904,7 +957,7 @@ export function CommodityGeoMap() {
             <Dialog open={isDateModalOpen} onOpenChange={setIsDateModalOpen}>
                 <DialogPortal>
                     <DialogOverlay className="bg-black/50 backdrop-blur-[1px]" />
-                    <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+                    <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[60] w-[92vw] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
                         <div className="flex items-center justify-between bg-[#003725] px-4 py-3 text-white">
                             <div className="flex items-center gap-2">
                                 <Calendar className="h-4 w-4 text-[#b2da80]" />
@@ -976,16 +1029,16 @@ export function CommodityGeoMap() {
                 </DialogPortal>
             </Dialog>
 
-            {/* Compare Periods Modal */}
+            {/* Dynamic N-Period Compare Modal */}
             <Dialog open={isCompareModalOpen} onOpenChange={setIsCompareModalOpen}>
                 <DialogPortal>
                     <DialogOverlay className="bg-black/50 backdrop-blur-[1px]" />
-                    <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[94vw] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+                    <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[60] flex max-h-[86vh] w-[94vw] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
                         <div className="flex items-center justify-between bg-[#003725] px-4 py-3 text-white">
                             <div className="flex items-center gap-2">
                                 <GitCompareArrows className="h-4 w-4 text-[#b2da80]" />
                                 <DialogPrimitive.Title className="text-sm font-bold">
-                                    Compare Two Periods
+                                    Compare Multiple Periods
                                 </DialogPrimitive.Title>
                             </div>
                             <DialogPrimitive.Close className="rounded-full p-1 text-white/80 hover:bg-white/15">
@@ -993,142 +1046,97 @@ export function CommodityGeoMap() {
                             </DialogPrimitive.Close>
                         </div>
 
-                        <div className="space-y-4 p-4">
-                            <div>
-                                <Label className="text-xs font-semibold">Comparison Type</Label>
-                                <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-                                    {[
-                                        { id: 'month_yoy', label: 'Month YoY' },
-                                        { id: 'year_yoy', label: 'Year vs Year' },
-                                        { id: 'custom', label: 'Custom Range' },
-                                    ].map((m) => (
-                                        <button
-                                            key={m.id}
-                                            type="button"
-                                            onClick={() => setCompareMode(m.id as any)}
-                                            className={cn(
-                                                'rounded-lg border py-1.5 text-xs font-semibold transition-colors',
-                                                compareMode === m.id
-                                                    ? 'border-[#003725] bg-[#003725] text-white'
-                                                    : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700',
-                                            )}
-                                        >
-                                            {m.label}
-                                        </button>
-                                    ))}
+                        <div className="flex-1 overflow-y-auto space-y-3 p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                                    Quick Presets:
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setDraftComparePeriods([
+                                                { id: 'y24', label: 'Year 2024', start: '2024-01-01', end: '2024-12-31' },
+                                                { id: 'y25', label: 'Year 2025', start: '2025-01-01', end: '2025-12-31' },
+                                                { id: 'y26', label: 'Year 2026', start: '2026-01-01', end: '2026-12-31' },
+                                            ])
+                                        }
+                                        className="rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium hover:bg-slate-100 dark:border-slate-700"
+                                    >
+                                        3 Years (2024–2026)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setDraftComparePeriods([
+                                                { id: 'q1', label: 'Q1 2026', start: '2026-01-01', end: '2026-03-31' },
+                                                { id: 'q2', label: 'Q2 2026', start: '2026-04-01', end: '2026-06-30' },
+                                                { id: 'q3', label: 'Q3 2026', start: '2026-07-01', end: '2026-09-30' },
+                                                { id: 'q4', label: 'Q4 2026', start: '2026-10-01', end: '2026-12-31' },
+                                            ])
+                                        }
+                                        className="rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium hover:bg-slate-100 dark:border-slate-700"
+                                    >
+                                        Q1–Q4 2026
+                                    </button>
                                 </div>
                             </div>
 
-                            {compareMode === 'month_yoy' && (
-                                <div className="grid grid-cols-3 gap-2">
-                                    <div>
-                                        <Label className="text-xs">Month</Label>
-                                        <select
-                                            value={cmpMonth}
-                                            onChange={(e) => setCmpMonth(e.target.value)}
-                                            className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-background px-2 text-xs dark:border-slate-700"
-                                        >
-                                            {MONTHS.map((m) => (
-                                                <option key={m.value} value={m.value}>
-                                                    {m.label}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <Label className="text-xs">Year A</Label>
-                                        <Input
-                                            type="number"
-                                            value={cmpYearA}
-                                            onChange={(e) => setCmpYearA(e.target.value)}
-                                            className="mt-1 h-8 text-xs"
-                                        />
-                                    </div>
-                                    <div>
-                                        <Label className="text-xs">Year B</Label>
-                                        <Input
-                                            type="number"
-                                            value={cmpYearB}
-                                            onChange={(e) => setCmpYearB(e.target.value)}
-                                            className="mt-1 h-8 text-xs"
-                                        />
-                                    </div>
-                                </div>
-                            )}
-
-                            {compareMode === 'year_yoy' && (
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <Label className="text-xs">Period A (Year)</Label>
-                                        <Input
-                                            type="number"
-                                            value={cmpYearA}
-                                            onChange={(e) => setCmpYearA(e.target.value)}
-                                            className="mt-1 h-8 text-xs"
-                                        />
-                                    </div>
-                                    <div>
-                                        <Label className="text-xs">Period B (Year)</Label>
-                                        <Input
-                                            type="number"
-                                            value={cmpYearB}
-                                            onChange={(e) => setCmpYearB(e.target.value)}
-                                            className="mt-1 h-8 text-xs"
-                                        />
-                                    </div>
-                                </div>
-                            )}
-
-                            {compareMode === 'custom' && (
-                                <div className="space-y-3">
-                                    <div className="rounded-lg border p-2.5">
-                                        <p className="mb-1.5 text-[11px] font-bold text-[#003725]">Period A</p>
+                            <div className="space-y-2.5">
+                                {draftComparePeriods.map((p, idx) => (
+                                    <div key={p.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                                        <div className="mb-2 flex items-center justify-between gap-2">
+                                            <Input
+                                                value={p.label}
+                                                onChange={(e) => updateDraftPeriod(p.id, 'label', e.target.value)}
+                                                placeholder={`Period ${idx + 1} label`}
+                                                className="h-7 text-xs font-semibold"
+                                            />
+                                            {draftComparePeriods.length > 2 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeDraftPeriod(p.id)}
+                                                    className="rounded-md p-1 text-rose-600 hover:bg-rose-50"
+                                                    title="Remove period"
+                                                >
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                </button>
+                                            )}
+                                        </div>
                                         <div className="grid grid-cols-2 gap-2">
                                             <div>
-                                                <Label className="text-[11px]">From</Label>
+                                                <Label className="text-[10px]">From</Label>
                                                 <Input
                                                     type="date"
-                                                    value={periodAStart}
-                                                    onChange={(e) => setPeriodAStart(e.target.value)}
+                                                    value={p.start}
+                                                    onChange={(e) => updateDraftPeriod(p.id, 'start', e.target.value)}
                                                     className="mt-0.5 h-8 text-xs"
                                                 />
                                             </div>
                                             <div>
-                                                <Label className="text-[11px]">To</Label>
+                                                <Label className="text-[10px]">To</Label>
                                                 <Input
                                                     type="date"
-                                                    value={periodAEnd}
-                                                    onChange={(e) => setPeriodAEnd(e.target.value)}
+                                                    value={p.end}
+                                                    onChange={(e) => updateDraftPeriod(p.id, 'end', e.target.value)}
                                                     className="mt-0.5 h-8 text-xs"
                                                 />
                                             </div>
                                         </div>
                                     </div>
-                                    <div className="rounded-lg border p-2.5">
-                                        <p className="mb-1.5 text-[11px] font-bold text-[#003725]">Period B</p>
-                                        <div className="grid grid-cols-2 gap-2">
-                                            <div>
-                                                <Label className="text-[11px]">From</Label>
-                                                <Input
-                                                    type="date"
-                                                    value={periodBStart}
-                                                    onChange={(e) => setPeriodBStart(e.target.value)}
-                                                    className="mt-0.5 h-8 text-xs"
-                                                />
-                                            </div>
-                                            <div>
-                                                <Label className="text-[11px]">To</Label>
-                                                <Input
-                                                    type="date"
-                                                    value={periodBEnd}
-                                                    onChange={(e) => setPeriodBEnd(e.target.value)}
-                                                    className="mt-0.5 h-8 text-xs"
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
+                                ))}
+                            </div>
+
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={addDraftPeriod}
+                                className="w-full gap-1.5 border-dashed border-[#003725]/40 text-xs text-[#003725] hover:bg-emerald-50"
+                            >
+                                <Plus className="h-3.5 w-3.5" />
+                                Add Another Period
+                            </Button>
                         </div>
 
                         <div className="flex justify-end gap-2 border-t bg-slate-50 px-4 py-2.5 dark:bg-slate-950/60">
@@ -1140,7 +1148,7 @@ export function CommodityGeoMap() {
                                 onClick={applyCompareModal}
                                 className="bg-[#003725] text-white hover:bg-[#004d34]"
                             >
-                                Compare Side-by-Side
+                                Compare {draftComparePeriods.length} Periods
                             </Button>
                         </div>
                     </DialogPrimitive.Content>
@@ -1161,14 +1169,28 @@ export function CommodityGeoMap() {
                                     </DialogPrimitive.Title>
                                     <p className="text-[11px] text-white/75">
                                         {isCompareActive
-                                            ? `Comparing ${periodALabel} vs ${periodBLabel}`
+                                            ? `Comparing ${compareSummaryLabel}`
                                             : dateStart && dateEnd
                                               ? `${dateStart} → ${dateEnd}`
                                               : 'All Recorded Dates'}
                                     </p>
                                 </div>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => {
+                                        setDraftDateStart(dateStart);
+                                        setDraftDateEnd(dateEnd);
+                                        setIsDateModalOpen(true);
+                                    }}
+                                    className="h-8 gap-1.5 bg-white/15 text-xs text-white hover:bg-white/25"
+                                >
+                                    <Calendar className="h-3.5 w-3.5" />
+                                    {dateStart && dateEnd && !isCompareActive ? `${dateStart} → ${dateEnd}` : 'Date Range'}
+                                </Button>
                                 <Button
                                     type="button"
                                     size="sm"
@@ -1177,7 +1199,27 @@ export function CommodityGeoMap() {
                                     className="h-8 gap-1.5 bg-white/15 text-xs text-white hover:bg-white/25"
                                 >
                                     <GitCompareArrows className="h-3.5 w-3.5" />
-                                    Compare Periods
+                                    {isCompareActive ? 'Change Compare' : 'Compare Periods'}
+                                </Button>
+                                {isCompareActive && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="secondary"
+                                        onClick={() => setIsCompareActive(false)}
+                                        className="h-8 bg-rose-500/80 px-2.5 text-xs text-white hover:bg-rose-500"
+                                    >
+                                        Exit Compare
+                                    </Button>
+                                )}
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => setIsPdfModalOpen(true)}
+                                    className="h-8 gap-1.5 bg-[#82b03a] text-xs font-semibold text-white hover:bg-[#6f9a2f]"
+                                >
+                                    <Download className="h-3.5 w-3.5" />
+                                    Download PDF
                                 </Button>
                                 <button
                                     type="button"
@@ -1202,7 +1244,7 @@ export function CommodityGeoMap() {
             <Dialog open={isPdfModalOpen} onOpenChange={setIsPdfModalOpen}>
                 <DialogPortal>
                     <DialogOverlay className="bg-black/55 backdrop-blur-[1px]" />
-                    <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 flex h-[88vh] w-[96vw] max-w-6xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+                    <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[60] flex h-[88vh] w-[96vw] max-w-6xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
                         <div className="flex items-center justify-between border-b bg-gradient-to-r from-[#003725] to-[#155e3b] px-5 py-3.5 text-white">
                             <div className="flex items-center gap-2.5">
                                 <FileText className="h-5 w-5 text-[#b2da80]" />
@@ -1236,7 +1278,7 @@ export function CommodityGeoMap() {
                                         <div>
                                             <strong>Period:</strong>{' '}
                                             {isCompareActive
-                                                ? `${periodALabel} vs ${periodBLabel}`
+                                                ? compareSummaryLabel
                                                 : dateStart && dateEnd
                                                   ? `${dateStart} → ${dateEnd}`
                                                   : 'All Recorded Dates'}

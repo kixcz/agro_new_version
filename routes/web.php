@@ -18,9 +18,16 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/offline', [App\Http\Controllers\PwaSyncController::class, 'offlineWorkspace'])->name('pwa.offline');
     Route::get('/pwa/bootstrap', [App\Http\Controllers\PwaSyncController::class, 'bootstrap'])->name('pwa.bootstrap');
     Route::post('/pwa/sync', [App\Http\Controllers\PwaSyncController::class, 'sync'])->name('pwa.sync');
+    Route::get('/dashboard/commodities-matrix/data', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'commodityMatrixData'])->name('dashboard.commodities-matrix.data');
     Route::get('/dashboard/commodities-matrix/pdf', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'exportCommodityMatrixPdf'])->name('dashboard.commodities-matrix.pdf');
     Route::get('/dashboard/commodities-map/data', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'commodityMapData'])->name('dashboard.commodities-map.data');
     Route::get('/dashboard/commodities-map/pdf', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'exportCommodityMapPdf'])->name('dashboard.commodities-map.pdf');
+    Route::get('/dashboard/farmers-map/data', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'farmerMapData'])->name('dashboard.farmers-map.data');
+    Route::get('/dashboard/farmers-map/pdf', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'exportFarmerMapPdf'])->name('dashboard.farmers-map.pdf');
+    Route::get('/dashboard/farmers-map/barangay-pdf', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'exportFarmerBarangayPdf'])->name('dashboard.farmers-map.barangay-pdf');
+    Route::get('/dashboard/farmers-analytics/data', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'farmersAnalyticsData'])->name('dashboard.farmers-analytics.data');
+    Route::get('/dashboard/farms-parcels/data', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'farmsParcelsAnalyticsData'])->name('dashboard.farms-parcels.data');
+    Route::get('/dashboard/farms-parcels/cropping-pdf', [App\Http\Controllers\Admin\DashboardAnalyticsController::class, 'exportCroppingReportPdf'])->name('dashboard.farms-parcels.cropping-pdf');
     Route::get('dashboard', function (\Illuminate\Http\Request $request) {
         $user = auth()->user();
         

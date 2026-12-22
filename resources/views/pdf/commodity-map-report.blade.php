@@ -216,9 +216,16 @@
                 </div>
 
                 <div class="summary-box">
-                    <div class="summary-title">{{ $comparison !== null ? 'Comparison Summary' : 'Filtered Summary' }}</div>
+                    <div class="summary-title">{{ !empty($periodMaps) || $comparison !== null ? 'Comparison Summary' : 'Filtered Summary' }}</div>
                     <table class="summary-row">
-                        @if ($comparison !== null)
+                        @if (!empty($periodMaps) && count($periodMaps) >= 2)
+                            @foreach ($periodMaps as $pm)
+                                <tr>
+                                    <td>{{ $pm['label'] }}:</td>
+                                    <td class="val">{{ number_format($pm['total_count']) }}</td>
+                                </tr>
+                            @endforeach
+                        @elseif ($comparison !== null)
                             <tr>
                                 <td>{{ $config['period_a_label'] }}:</td>
                                 <td class="val">{{ number_format($primary['total_count'] ?? 0) }}</td>
@@ -261,15 +268,43 @@
 
             {{-- Right Column: Digos City Map(s) --}}
             <td class="map-cell">
-                @if ($comparison !== null && !empty($primaryMapSvg) && !empty($comparisonMapSvg))
-                    <div class="map-frame" style="margin-bottom:8px;">
-                        <div class="map-frame-title">Period A: {{ $config['period_a_label'] }}</div>
-                        <img src="{{ $primaryMapSvg }}" alt="Period A Digos City Map" class="map-img">
-                    </div>
-                    <div class="map-frame">
-                        <div class="map-frame-title">Period B: {{ $config['period_b_label'] }}</div>
-                        <img src="{{ $comparisonMapSvg }}" alt="Period B Digos City Map" class="map-img">
-                    </div>
+                @if (!empty($periodMaps) && count($periodMaps) >= 2)
+                    @foreach (array_chunk($periodMaps, 2) as $pair)
+                        <table style="width:100%; border-collapse:separate; border-spacing:6px 0; margin:0 -6px 8px -6px;">
+                            <tr>
+                                @foreach ($pair as $pm)
+                                    <td style="width:50%; vertical-align:top;">
+                                        <div class="map-frame">
+                                            <div class="map-frame-title">{{ $pm['label'] }} ({{ number_format($pm['total_count']) }})</div>
+                                            @if (!empty($pm['svg']))
+                                                <img src="{{ $pm['svg'] }}" alt="{{ $pm['label'] }} Map" class="map-img">
+                                            @endif
+                                        </div>
+                                    </td>
+                                @endforeach
+                                @if (count($pair) === 1)
+                                    <td style="width:50%;"></td>
+                                @endif
+                            </tr>
+                        </table>
+                    @endforeach
+                @elseif ($comparison !== null && !empty($primaryMapSvg) && !empty($comparisonMapSvg))
+                    <table style="width:100%; border-collapse:separate; border-spacing:6px 0; margin:0 -6px;">
+                        <tr>
+                            <td style="width:50%; vertical-align:top;">
+                                <div class="map-frame">
+                                    <div class="map-frame-title">Period A: {{ $config['period_a_label'] }}</div>
+                                    <img src="{{ $primaryMapSvg }}" alt="Period A Digos City Map" class="map-img">
+                                </div>
+                            </td>
+                            <td style="width:50%; vertical-align:top;">
+                                <div class="map-frame">
+                                    <div class="map-frame-title">Period B: {{ $config['period_b_label'] }}</div>
+                                    <img src="{{ $comparisonMapSvg }}" alt="Period B Digos City Map" class="map-img">
+                                </div>
+                            </td>
+                        </tr>
+                    </table>
                 @elseif (!empty($primaryMapSvg))
                     <div class="map-frame">
                         <div class="map-frame-title">Digos City Commodity Distribution Map ({{ $config['period_a_label'] }})</div>
@@ -312,7 +347,48 @@
         </table>
     </div>
 
-    @if ($comparison !== null)
+    @if (!empty($periodMaps) && count($periodMaps) >= 2)
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Barangay</th>
+                    @foreach ($periodMaps as $pm)
+                        <th class="num">{{ $pm['label'] }}</th>
+                    @endforeach
+                    <th class="num">Net Change</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse ($multiPeriodRows as $row)
+                    <tr>
+                        <td class="brgy">{{ $row['barangay'] }}</td>
+                        @foreach ($row['counts'] as $cnt)
+                            <td class="num">{{ number_format($cnt) }}</td>
+                        @endforeach
+                        <td class="num {{ $row['delta'] > 0 ? 'delta-pos' : ($row['delta'] < 0 ? 'delta-neg' : '') }}">
+                            {{ $row['delta'] > 0 ? '+' . $row['delta'] : $row['delta'] }}
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="{{ count($periodMaps) + 2 }}" class="center" style="padding:14px; color:#6b7280;">No matching records found for the selected filters.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+            @if (count($multiPeriodRows) > 0)
+                <tfoot>
+                    <tr>
+                        <td>GRAND TOTAL</td>
+                        @foreach ($periodMaps as $pm)
+                            <td class="num">{{ number_format($pm['total_count']) }}</td>
+                        @endforeach
+                        @php $netDelta = $periodMaps[count($periodMaps) - 1]['total_count'] - $periodMaps[0]['total_count']; @endphp
+                        <td class="num">{{ $netDelta > 0 ? '+' . number_format($netDelta) : number_format($netDelta) }}</td>
+                    </tr>
+                </tfoot>
+            @endif
+        </table>
+    @elseif ($comparison !== null)
         <table class="data-table">
             <colgroup>
                 <col style="width: 24%;">

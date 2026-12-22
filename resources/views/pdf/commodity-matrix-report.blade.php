@@ -6,35 +6,35 @@
     $effectiveCols = $isPortrait ? (int) ceil($colCount * 1.45) : ($paperSize === 'legal' ? (int) ceil($colCount * 0.82) : $colCount);
 
     if ($effectiveCols <= 7) {
-        $pageMargin = '0.4in';
+        $pageMargin = '0.55in';
         $thFont = '7.8pt';
         $tdFont = '8.2pt';
         $cellPad = '4.5px 5px';
         $brgyWidth = 20;
         $totalWidth = 7;
     } elseif ($effectiveCols <= 12) {
-        $pageMargin = '0.35in';
+        $pageMargin = '0.5in';
         $thFont = '6.6pt';
         $tdFont = '7.2pt';
         $cellPad = '3.5px 3px';
         $brgyWidth = 16;
         $totalWidth = 6;
     } elseif ($effectiveCols <= 18) {
-        $pageMargin = '0.28in';
+        $pageMargin = '0.45in';
         $thFont = '5.6pt';
         $tdFont = '6.4pt';
         $cellPad = '3px 2px';
         $brgyWidth = 13;
         $totalWidth = 5;
     } elseif ($effectiveCols <= 26) {
-        $pageMargin = '0.24in';
+        $pageMargin = '0.42in';
         $thFont = '4.8pt';
         $tdFont = '5.8pt';
         $cellPad = '2.5px 1.5px';
         $brgyWidth = 11.5;
         $totalWidth = 4.2;
     } else {
-        $pageMargin = '0.2in';
+        $pageMargin = '0.4in';
         $thFont = '4.2pt';
         $tdFont = '5.2pt';
         $cellPad = '2px 1px';
@@ -51,15 +51,15 @@
     <title>{{ $config['title'] }} - AgroProfiler</title>
     <style>
         @page { size: {{ $paperSize }} {{ $config['orientation'] }}; margin: {{ $pageMargin }}; }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; color: #111827; line-height: 1.25; }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; color: #111827; line-height: 1.25; }
         .letterhead { border-bottom: 2px solid #003725; padding-bottom: 6px; margin-bottom: 8px; }
         .republic { font-size: 7pt; text-transform: uppercase; letter-spacing: 0.6px; color: #4b5563; font-weight: 600; }
         .agency { font-size: 10pt; font-weight: 800; color: #003725; text-transform: uppercase; }
         .report-title { font-size: 11.5pt; font-weight: 800; color: #111827; margin-top: 1px; }
         .report-subtitle { font-size: 7.5pt; color: #4b5563; }
         table.matrix-table {
-            width: 100%;
+            width: 99.5%;
             table-layout: fixed;
             border-collapse: collapse;
             margin-top: 6px;

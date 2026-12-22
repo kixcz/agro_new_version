@@ -1,3 +1,11 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { Dialog, DialogOverlay, DialogPortal } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { cn } from '@/lib/utils';
 import {
     CartesianGrid,
     Cell,
@@ -12,7 +20,21 @@ import {
     YAxis,
 } from 'recharts';
 import { Link } from '@inertiajs/react';
-import { ArrowRight, GraduationCap, HeartHandshake, ShieldCheck, TrendingUp, Users } from 'lucide-react';
+import {
+    ArrowRight,
+    Calendar,
+    ChevronDown,
+    Filter,
+    GraduationCap,
+    HeartHandshake,
+    RotateCcw,
+    Search,
+    ShieldCheck,
+    TrendingUp,
+    Users,
+    X,
+} from 'lucide-react';
+import { FarmerGeoMap } from '@/components/farmer-geo-map';
 
 interface AgeGenderGroup {
     group: string;
@@ -49,6 +71,11 @@ export interface FarmersAnalyticsProps {
         education_detailed?: CountPctItem[];
         civil_status_detailed?: CountPctItem[];
         rsbsa_status?: CountPctItem[];
+        religion_donut?: CountPctItem[];
+        civil_status_donut?: CountPctItem[];
+        ip_detailed?: CountPctItem[];
+        pwd_status?: CountPctItem[];
+        livelihood_pie?: CountPctItem[];
         registration_trend_detailed?: RegistrationTrendPoint[];
     };
 }
@@ -93,8 +120,151 @@ function HorizontalBarList({
 }
 
 const RSBSA_COLORS = ['#003725', '#d8a12c'];
+const PALETTE_COLORS = ['#003725', '#15803d', '#82b03a', '#d8a12c', '#0f766e', '#6366f1', '#ec4899', '#64748b'];
 
-export function FarmersAnalyticsSection({ demographics }: FarmersAnalyticsProps) {
+function PieDonutCard({
+    title,
+    subtitle,
+    items,
+    donut = true,
+    colors = PALETTE_COLORS,
+}: {
+    title: string;
+    subtitle: string;
+    items: CountPctItem[];
+    donut?: boolean;
+    colors?: string[];
+}) {
+    const nonZero = items.filter((i) => i.count > 0);
+    const chartData = nonZero.length > 0 ? nonZero : items;
+
+    return (
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
+            <div className="mb-3">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h4>
+                <p className="text-xs text-muted-foreground">{subtitle}</p>
+            </div>
+            <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-2">
+                <div className="h-44 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <RechartsPieChart>
+                            <Pie
+                                data={chartData}
+                                dataKey="count"
+                                nameKey="name"
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={donut ? 42 : 0}
+                                outerRadius={70}
+                                paddingAngle={donut ? 2 : 1}
+                            >
+                                {chartData.map((entry, idx) => (
+                                    <Cell key={entry.name} fill={colors[idx % colors.length]} />
+                                ))}
+                            </Pie>
+                            <RechartsTooltip />
+                        </RechartsPieChart>
+                    </ResponsiveContainer>
+                </div>
+                <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                    {items.map((item, idx) => (
+                        <div
+                            key={item.name}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5 text-[11px] dark:border-slate-800 dark:bg-slate-900/40"
+                        >
+                            <div className="flex min-w-0 items-center gap-1.5">
+                                <span
+                                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                    style={{ backgroundColor: colors[idx % colors.length] }}
+                                />
+                                <span className="truncate font-medium text-slate-700 dark:text-slate-200" title={item.name}>
+                                    {item.name}
+                                </span>
+                            </div>
+                            <span className="shrink-0 font-bold text-slate-900 dark:text-white tabular-nums">
+                                {item.count} ({item.pct}%)
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export function FarmersAnalyticsSection({ demographics: initialDemographics }: FarmersAnalyticsProps) {
+    const [demographics, setDemographics] = useState(initialDemographics);
+    const [allBarangays, setAllBarangays] = useState<string[]>([]);
+    const [selectedBarangays, setSelectedBarangays] = useState<string[]>([]);
+    const [brgyDropdownOpen, setBrgyDropdownOpen] = useState(false);
+    const [brgyQuery, setBrgyQuery] = useState('');
+    const brgyRef = useRef<HTMLDivElement>(null);
+
+    const [dateStart, setDateStart] = useState('');
+    const [dateEnd, setDateEnd] = useState('');
+    const [isDateModalOpen, setIsDateModalOpen] = useState(false);
+    const [draftDateStart, setDraftDateStart] = useState('');
+    const [draftDateEnd, setDraftDateEnd] = useState('');
+    const [isFiltering, setIsFiltering] = useState(false);
+
+    useEffect(() => {
+        setDemographics(initialDemographics);
+    }, [initialDemographics]);
+
+    useEffect(() => {
+        const onClick = (e: MouseEvent) => {
+            if (brgyRef.current && !brgyRef.current.contains(e.target as Node)) {
+                setBrgyDropdownOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onClick);
+        return () => document.removeEventListener('mousedown', onClick);
+    }, []);
+
+    // Fetch barangay list on mount & re-fetch filtered demographics whenever barangays or date range change
+    useEffect(() => {
+        const controller = new AbortController();
+        const params = new URLSearchParams();
+        if (selectedBarangays.length > 0) params.set('barangays', selectedBarangays.join(','));
+        if (dateStart && dateEnd) {
+            params.set('date_start', dateStart);
+            params.set('date_end', dateEnd);
+        }
+
+        const hasFilters = selectedBarangays.length > 0 || (dateStart !== '' && dateEnd !== '');
+        if (hasFilters) setIsFiltering(true);
+
+        fetch(`/dashboard/farmers-analytics/data?${params.toString()}`, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+        })
+            .then((r) => r.json())
+            .then((json) => {
+                if (Array.isArray(json.barangays)) setAllBarangays(json.barangays);
+                if (json.demographics) setDemographics(json.demographics);
+            })
+            .catch((err) => {
+                if (err.name !== 'AbortError') console.error('Farmers analytics filter error:', err);
+            })
+            .finally(() => setIsFiltering(false));
+
+        return () => controller.abort();
+    }, [selectedBarangays, dateStart, dateEnd]);
+
+    const filteredBarangayOptions = useMemo(() => {
+        const q = brgyQuery.trim().toLowerCase();
+        if (!q) return allBarangays;
+        return allBarangays.filter((b) => b.toLowerCase().includes(q));
+    }, [allBarangays, brgyQuery]);
+
+    const toggleBarangay = (b: string) => {
+        setSelectedBarangays((prev) =>
+            prev.includes(b) ? prev.filter((item) => item !== b) : [...prev, b],
+        );
+    };
+
+    const hasChartFilters = selectedBarangays.length > 0 || (dateStart !== '' && dateEnd !== '');
+
     const totalFarmers = demographics.total_farmers ?? 0;
     const pyramid = demographics.age_gender_pyramid ?? {
         groups: [],
@@ -107,6 +277,11 @@ export function FarmersAnalyticsSection({ demographics }: FarmersAnalyticsProps)
     const educationDetailed = demographics.education_detailed ?? [];
     const civilStatusDetailed = demographics.civil_status_detailed ?? [];
     const rsbsaStatus = demographics.rsbsa_status ?? [];
+    const religionDonut = demographics.religion_donut ?? [];
+    const civilStatusDonut = demographics.civil_status_donut ?? [];
+    const ipDetailed = demographics.ip_detailed ?? [];
+    const pwdStatus = demographics.pwd_status ?? [];
+    const livelihoodPie = demographics.livelihood_pie ?? [];
     const trendData = demographics.registration_trend_detailed ?? [];
 
     // Max single-side percentage for scaling the population pyramid symmetrically
@@ -138,6 +313,200 @@ export function FarmersAnalyticsSection({ demographics }: FarmersAnalyticsProps)
                     <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
             </div>
+
+            {/* Thematic Farmer Map (above Distribution of Gender / Ages) */}
+            <FarmerGeoMap />
+
+            {/* Filter Bar for All Demographic & Registration Charts Below */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-3.5 shadow-xs dark:border-slate-800 dark:bg-card">
+                <div className="flex items-center gap-2">
+                    <Filter className="h-4 w-4 text-[#003725] dark:text-emerald-400" />
+                    <div>
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">
+                            Filter Demographic &amp; Registration Charts
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                            Applies to all 11 charts below ({totalFarmers.toLocaleString()} matched farmers)
+                            {isFiltering ? ' · Updating…' : ''}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    {/* Barangay Multi-Select Dropdown Checkbox */}
+                    <div ref={brgyRef} className="relative">
+                        <button
+                            type="button"
+                            onClick={() => setBrgyDropdownOpen((o) => !o)}
+                            className={cn(
+                                'flex h-8 min-w-[180px] items-center justify-between gap-2 rounded-lg border bg-background px-3 text-xs transition-colors hover:border-[#003725]/50',
+                                selectedBarangays.length > 0
+                                    ? 'border-[#003725] bg-emerald-50/70 font-semibold text-[#003725]'
+                                    : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300',
+                            )}
+                        >
+                            <span className="truncate">
+                                {selectedBarangays.length === 0
+                                    ? 'All Barangays'
+                                    : selectedBarangays.length === 1
+                                      ? selectedBarangays[0]
+                                      : `${selectedBarangays.length} Barangays`}
+                            </span>
+                            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', brgyDropdownOpen && 'rotate-180')} />
+                        </button>
+
+                        {brgyDropdownOpen && (
+                            <div className="absolute right-0 z-40 mt-1 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                                <div className="border-b p-2">
+                                    <div className="relative">
+                                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                                        <Input
+                                            value={brgyQuery}
+                                            onChange={(e) => setBrgyQuery(e.target.value)}
+                                            placeholder="Search barangay…"
+                                            className="h-7 pl-8 text-xs"
+                                        />
+                                    </div>
+                                    <div className="mt-1.5 flex items-center justify-between text-[11px]">
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedBarangays([...filteredBarangayOptions])}
+                                            className="font-medium text-[#003725] hover:underline dark:text-emerald-400"
+                                        >
+                                            Select all ({filteredBarangayOptions.length})
+                                        </button>
+                                        {selectedBarangays.length > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedBarangays([])}
+                                                className="font-medium text-rose-600 hover:underline"
+                                            >
+                                                Clear
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                                <div className="max-h-52 overflow-y-auto p-1.5 space-y-0.5">
+                                    {filteredBarangayOptions.map((b) => (
+                                        <label
+                                            key={b}
+                                            className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                                        >
+                                            <Checkbox
+                                                checked={selectedBarangays.includes(b)}
+                                                onCheckedChange={() => toggleBarangay(b)}
+                                                className="data-[state=checked]:border-[#003725] data-[state=checked]:bg-[#003725]"
+                                            />
+                                            <span className="truncate">{b}</span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Date Range Modal Button */}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            setDraftDateStart(dateStart);
+                            setDraftDateEnd(dateEnd);
+                            setIsDateModalOpen(true);
+                        }}
+                        className={cn(
+                            'h-8 gap-1.5 text-xs',
+                            dateStart && dateEnd ? 'border-[#003725] bg-emerald-50/70 text-[#003725]' : '',
+                        )}
+                    >
+                        <Calendar className="h-3.5 w-3.5" />
+                        {dateStart && dateEnd ? `${dateStart} → ${dateEnd}` : 'Date Range'}
+                    </Button>
+
+                    {hasChartFilters && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                                setSelectedBarangays([]);
+                                setDateStart('');
+                                setDateEnd('');
+                            }}
+                            className="h-8 gap-1 px-2 text-xs text-rose-600 hover:bg-rose-50"
+                        >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Reset
+                        </Button>
+                    )}
+                </div>
+            </div>
+
+            {/* Compact Date Range Modal for Charts */}
+            <Dialog open={isDateModalOpen} onOpenChange={setIsDateModalOpen}>
+                <DialogPortal>
+                    <DialogOverlay className="bg-black/50 backdrop-blur-[1px]" />
+                    <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+                        <div className="flex items-center justify-between bg-[#003725] px-4 py-3 text-white">
+                            <div className="flex items-center gap-2">
+                                <Calendar className="h-4 w-4 text-[#b2da80]" />
+                                <DialogPrimitive.Title className="text-sm font-bold">
+                                    Filter Charts by Date Range
+                                </DialogPrimitive.Title>
+                            </div>
+                            <DialogPrimitive.Close className="rounded-full p-1 text-white/80 hover:bg-white/15">
+                                <X className="h-4 w-4" />
+                            </DialogPrimitive.Close>
+                        </div>
+                        <div className="space-y-3 p-4">
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <Label className="text-xs">From Date</Label>
+                                    <Input type="date" value={draftDateStart} onChange={(e) => setDraftDateStart(e.target.value)} className="mt-1 h-8 text-xs" />
+                                </div>
+                                <div>
+                                    <Label className="text-xs">To Date</Label>
+                                    <Input type="date" value={draftDateEnd} onChange={(e) => setDraftDateEnd(e.target.value)} className="mt-1 h-8 text-xs" />
+                                </div>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                                {[
+                                    { label: 'Year 2026', s: '2026-01-01', e: '2026-12-31' },
+                                    { label: 'Year 2025', s: '2025-01-01', e: '2025-12-31' },
+                                    { label: 'All Dates', s: '', e: '' },
+                                ].map((p) => (
+                                    <button
+                                        key={p.label}
+                                        type="button"
+                                        onClick={() => {
+                                            setDraftDateStart(p.s);
+                                            setDraftDateEnd(p.e);
+                                        }}
+                                        className="rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium hover:bg-slate-100 dark:border-slate-700"
+                                    >
+                                        {p.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="flex justify-end gap-2 border-t bg-slate-50 px-4 py-2.5 dark:bg-slate-950/60">
+                            <Button variant="outline" size="sm" onClick={() => setIsDateModalOpen(false)}>Cancel</Button>
+                            <Button
+                                size="sm"
+                                onClick={() => {
+                                    setDateStart(draftDateStart);
+                                    setDateEnd(draftDateEnd);
+                                    setIsDateModalOpen(false);
+                                }}
+                                className="bg-[#003725] text-white hover:bg-[#004d34]"
+                            >
+                                Apply Range
+                            </Button>
+                        </div>
+                    </DialogPrimitive.Content>
+                </DialogPortal>
+            </Dialog>
 
             {/* 1. Age & Gender Distribution Pyramid */}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-card">
@@ -317,6 +686,49 @@ export function FarmersAnalyticsSection({ demographics }: FarmersAnalyticsProps)
                     </div>
                     <HorizontalBarList items={civilStatusDetailed} barColor="#64748b" />
                 </div>
+            </div>
+
+            {/* Row 4: Religion (Donut), Civil Status (Donut), IP Breakdown (Donut) */}
+            <div className="grid gap-5 lg:grid-cols-3">
+                <PieDonutCard
+                    title="Religion"
+                    subtitle="Christian, Islam, Others, None"
+                    items={religionDonut}
+                    donut={true}
+                    colors={['#003725', '#15803d', '#d8a12c', '#94a3b8']}
+                />
+                <PieDonutCard
+                    title="Civil Status (Donut)"
+                    subtitle="Single, Married, Widow, Legally Separated"
+                    items={civilStatusDonut}
+                    donut={true}
+                    colors={['#2563eb', '#15803d', '#d8a12c', '#dc2626']}
+                />
+                <PieDonutCard
+                    title="Indigenous People (IP)"
+                    subtitle="Non-IP vs specific IP group"
+                    items={ipDetailed}
+                    donut={true}
+                    colors={['#003725', '#82b03a', '#d8a12c', '#0f766e', '#6366f1', '#ec4899']}
+                />
+            </div>
+
+            {/* Row 5: PWD (Pie) + Main Livelihood (Pie) */}
+            <div className="grid gap-5 lg:grid-cols-2">
+                <PieDonutCard
+                    title="PWD Status"
+                    subtitle="Persons with Disability (Yes / No)"
+                    items={pwdStatus}
+                    donut={false}
+                    colors={['#d8a12c', '#003725']}
+                />
+                <PieDonutCard
+                    title="Main Livelihood"
+                    subtitle="Farmer, Farm Worker, Fisher, Agri-Youth"
+                    items={livelihoodPie}
+                    donut={false}
+                    colors={['#003725', '#82b03a', '#0284c7', '#d8a12c']}
+                />
             </div>
 
             {/* 6. Registration Trend Multi-Series Line Chart */}
