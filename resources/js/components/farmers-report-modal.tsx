@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Dialog, DialogOverlay, DialogPortal } from '@/components/ui/dialog';
+import { ReportDownloadProgressModal, useReportDownload } from '@/components/report-download-progress-modal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -73,6 +74,7 @@ export function FarmersReportModal({
 }: FarmersReportModalProps) {
     const [activeTab, setActiveTab] = useState<'config' | 'history'>(defaultTab);
     const [loading, setLoading] = useState(false);
+    const { downloadState, isDownloading, startDownload, closeDownloadModal } = useReportDownload();
     const [rows, setRows] = useState<FarmerReportRow[]>([]);
     const [summary, setSummary] = useState({
         total_farmers: 0,
@@ -172,10 +174,12 @@ export function FarmersReportModal({
             params.set('ids', selectedIds.join(','));
         }
 
-        window.open(`/admin/farmers/report/print?${params.toString()}`, '_blank', 'noopener,noreferrer');
-        setTimeout(() => {
-            loadData();
-        }, 800);
+        startDownload({
+            url: `/admin/farmers/report/print?${params.toString()}`,
+            reportTitle: title || 'Master Registry of Registered Farmers',
+            fallbackFilename: `Farmers_Report_${new Date().toISOString().slice(0, 10)}.pdf`,
+            onComplete: () => loadData(),
+        });
     };
 
     return (
@@ -511,15 +515,20 @@ export function FarmersReportModal({
                             type="button"
                             size="sm"
                             onClick={handleDownloadReport}
-                            disabled={loading || selectedColumns.length === 0}
+                            disabled={loading || isDownloading || selectedColumns.length === 0}
                             className="gap-1.5 bg-[#003725] text-white hover:bg-[#004d34]"
                         >
-                            <Download className="h-3.5 w-3.5" />
-                            Download / Print Formal Report
+                            {isDownloading ? (
+                                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                                <Download className="h-3.5 w-3.5" />
+                            )}
+                            {isDownloading ? 'Downloading...' : 'Download Formal Report'}
                         </Button>
                     </div>
                 </DialogPrimitive.Content>
             </DialogPortal>
+            <ReportDownloadProgressModal state={downloadState} onClose={closeDownloadModal} />
         </Dialog>
     );
 }
