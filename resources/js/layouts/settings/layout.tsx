@@ -1,62 +1,70 @@
-import Heading from '@/components/heading';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
-import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
+import { KeyRound, Settings, User } from 'lucide-react';
 
-const sidebarNavItems: NavItem[] = [
+const settingsTabs = [
     {
         title: 'Profile',
+        description: 'Identity, avatar & contact details',
         url: '/settings/profile',
-        icon: null,
+        icon: User,
     },
     {
         title: 'Password',
+        description: 'Security & credentials',
         url: '/settings/password',
-        icon: null,
-    },
-    {
-        title: 'Appearance',
-        url: '/settings/appearance',
-        icon: null,
+        icon: KeyRound,
     },
 ];
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
-    const currentPath = window.location.pathname;
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/settings/profile';
 
     return (
-        <div className="px-4 py-6">
-            <Heading title="Settings" description="Manage your profile and account settings" />
-
-            <div className="flex flex-col space-y-8 lg:flex-row lg:space-y-0 lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
-                    <nav className="flex flex-col space-y-1 space-x-0">
-                        {sidebarNavItems.map((item) => (
-                            <Button
-                                key={item.url}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': currentPath === item.url,
-                                })}
-                            >
-                                <Link href={item.url} prefetch>
-                                    {item.title}
-                                </Link>
-                            </Button>
-                        ))}
-                    </nav>
-                </aside>
-
-                <Separator className="my-6 md:hidden" />
-
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">{children}</section>
+        <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+            {/* Top Settings Header + Segmented Tab Bar */}
+            <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-card">
+                <div className="flex items-center gap-3.5">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <Settings className="h-5 w-5" />
+                    </div>
+                    <div>
+                        <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                            Account Settings
+                        </h1>
+                        <p className="text-xs text-muted-foreground">
+                            Manage your profile information, avatar, and password security.
+                        </p>
+                    </div>
                 </div>
+
+                {/* Clean 2-Tab Segmented Switcher (Profile | Password) */}
+                <nav className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1 dark:border-slate-800 dark:bg-slate-900/60">
+                    {settingsTabs.map((tab) => {
+                        const Icon = tab.icon;
+                        const isActive = currentPath === tab.url;
+                        return (
+                            <Link
+                                key={tab.url}
+                                href={tab.url}
+                                prefetch
+                                className={cn(
+                                    'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all sm:text-sm',
+                                    isActive
+                                        ? 'bg-primary text-primary-foreground shadow-xs'
+                                        : 'text-slate-600 hover:bg-white/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800',
+                                )}
+                            >
+                                <Icon className="h-4 w-4" />
+                                <span>{tab.title}</span>
+                            </Link>
+                        );
+                    })}
+                </nav>
             </div>
+
+            {/* Full-Width Bento Content Container */}
+            <div>{children}</div>
         </div>
     );
 }

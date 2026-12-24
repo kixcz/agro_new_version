@@ -30,25 +30,30 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $user = $request->user();
-        
+        $validated = $request->validated();
+
+        // Fill text fields first (excluding avatar / remove_avatar so they don't overwrite the stored path)
+        $user->fill(\Illuminate\Support\Arr::except($validated, ['avatar', 'remove_avatar']));
+
+        // Handle explicit avatar removal
+        if ($request->boolean('remove_avatar') && !$request->hasFile('avatar')) {
+            if ($user->avatar) {
+                $oldRel = ltrim(str_replace('/storage/', '', $user->avatar), '/');
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($oldRel);
+            }
+            $user->avatar = null;
+        }
+
         // Handle avatar upload
         if ($request->hasFile('avatar')) {
-            // Delete old avatar if exists
             if ($user->avatar) {
-                $oldAvatarPath = str_replace('/storage/', '', $user->avatar);
-                if (file_exists(public_path($oldAvatarPath))) {
-                    unlink(public_path($oldAvatarPath));
-                }
+                $oldRel = ltrim(str_replace('/storage/', '', $user->avatar), '/');
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($oldRel);
             }
-            
-            // Store new avatar
-            $avatar = $request->file('avatar');
-            $avatarPath = $avatar->store('avatars', 'public');
+
+            $avatarPath = $request->file('avatar')->store('avatars', 'public');
             $user->avatar = '/storage/' . $avatarPath;
         }
-        
-        // Fill other fields
-        $user->fill($request->validated());
 
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
@@ -56,7 +61,7 @@ class ProfileController extends Controller
 
         $user->save();
 
-        return to_route('profile.edit');
+        return to_route('profile.edit')->with('status', 'profile-updated');
     }
 
     /**

@@ -14,6 +14,13 @@ Route::get('/farm-parcel/profile/{fpid}', [App\Http\Controllers\PublicFarmParcel
 Route::get('/pwa/health', [App\Http\Controllers\PwaSyncController::class, 'health'])->name('pwa.health');
 
 Route::middleware(['auth'])->group(function () {
+    // Global Search (Instant JSON + Dedicated Results Page)
+    Route::get('/global-search', [App\Http\Controllers\GlobalSearchController::class, 'search'])
+        ->middleware('throttle:60,1')
+        ->name('global-search.search');
+    Route::get('/search', [App\Http\Controllers\GlobalSearchController::class, 'index'])
+        ->name('global-search.index');
+
     // PWA Offline-Capable Workspace & Idempotent Sync Endpoints
     Route::get('/offline', [App\Http\Controllers\PwaSyncController::class, 'offlineWorkspace'])->name('pwa.offline');
     Route::get('/pwa/bootstrap', [App\Http\Controllers\PwaSyncController::class, 'bootstrap'])->name('pwa.bootstrap');

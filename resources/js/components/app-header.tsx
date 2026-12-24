@@ -8,12 +8,13 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { RealTimeNotifications } from '@/components/real-time-notifications';
+import GlobalSearchDialog from '@/components/global-search/global-search-dialog';
 import { useInitials } from '@/hooks/use-initials';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem, type NavItem, type SharedData, getFullName } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import { BookOpen, Folder, LayoutGrid, Menu, Search, MessageSquare, ChevronDown } from 'lucide-react';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import AppLogo from './app-logo';
 import AppLogoIcon from './app-logo-icon';
 
@@ -49,14 +50,19 @@ export function AppHeader({ breadcrumbs = [] }: AppHeaderProps) {
     const { auth } = page.props;
     const getInitials = useInitials();
     const [searchOpen, setSearchOpen] = useState(false);
-    const searchRef = useRef<HTMLInputElement>(null);
     const fullName = getFullName(auth.user);
 
     useEffect(() => {
-        if (searchOpen && searchRef.current) {
-            searchRef.current.focus();
-        }
-    }, [searchOpen]);
+        const handleShortcut = (event: KeyboardEvent) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                setSearchOpen((prev) => !prev);
+            }
+        };
+
+        window.addEventListener('keydown', handleShortcut);
+        return () => window.removeEventListener('keydown', handleShortcut);
+    }, []);
 
     return (
         <>
@@ -137,32 +143,20 @@ export function AppHeader({ breadcrumbs = [] }: AppHeaderProps) {
                     </div>
 
                     <div className="ml-auto flex items-center gap-3">
-                        {/* Search Bar */}
-                        <div className={cn(
-                            'relative transition-all duration-300',
-                            searchOpen ? 'w-64' : 'w-9'
-                        )}>
-                            {searchOpen ? (
-                                <div className="glass-surface flex items-center rounded-xl">
-                                    <Search className="ml-3 h-4 w-4 shrink-0 text-muted-foreground" />
-                                    <input
-                                        ref={searchRef}
-                                        type="text"
-                                        placeholder="Search anything..."
-                                        className="h-9 w-full bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
-                                        onBlur={() => setSearchOpen(false)}
-                                    />
-                                    <kbd className="mr-2 rounded-md border bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">ESC</kbd>
-                                </div>
-                            ) : (
-                                <button
-                                    onClick={() => setSearchOpen(true)}
-                                    className="glass-surface flex h-9 w-9 items-center justify-center rounded-xl transition-colors hover:bg-primary/10 hover:text-primary"
-                                >
-                                    <Search className="h-4 w-4" />
-                                </button>
-                            )}
-                        </div>
+                        {/* Global Search Trigger */}
+                        <button
+                            type="button"
+                            onClick={() => setSearchOpen(true)}
+                            className="glass-surface flex h-9 items-center gap-2 rounded-xl px-3 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                            aria-label="Open Global Search"
+                        >
+                            <Search className="h-4 w-4 shrink-0" />
+                            <span className="hidden md:inline">Search anything...</span>
+                            <kbd className="hidden rounded-md border bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground md:inline">
+                                Ctrl K
+                            </kbd>
+                        </button>
+                        <GlobalSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
 
                         {/* Action Icons Container */}
                         <div className="glass-surface flex items-center gap-1 rounded-xl px-1.5 py-1">
