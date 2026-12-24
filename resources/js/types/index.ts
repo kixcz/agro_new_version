@@ -404,6 +404,14 @@ export interface DamageType {
     damage_category?: DamageCategory | null;
 }
 
+export interface CropDamageFolderEditor {
+    id: number;
+    name: string;
+    initials: string;
+    avatar?: string | null;
+    last_edited_at?: string | null;
+}
+
 export interface CropDamageRecord {
     crop_damage_record_id: number;
     name: string;
@@ -412,6 +420,8 @@ export interface CropDamageRecord {
     created_at: string;
     updated_at: string;
     items_count?: number;
+    editors?: CropDamageFolderEditor[];
+    edit_logs_count?: number;
 }
 
 export interface CropDamageRecordItem {

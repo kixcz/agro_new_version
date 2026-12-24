@@ -19,10 +19,12 @@ import {
     AlertTriangle,
     Layers,
     Info,
+    History,
 } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { RecordPropertiesModal } from '@/components/record-properties-modal';
 
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -417,6 +419,48 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
                                                         {record.items_count || 0} {record.items_count === 1 ? 'case' : 'cases'}
                                                     </Badge>
                                                 </div>
+                                                <div className="mt-2 flex items-center justify-between border-t border-border/50 pt-2">
+                                                    <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Updated By</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setPropertiesRecordId(record.crop_damage_record_id);
+                                                        }}
+                                                        title="View folder edit logs"
+                                                        className="inline-flex items-center gap-2 rounded-full py-0.5 pl-1 pr-2 transition-colors hover:bg-primary/10"
+                                                    >
+                                                        {record.editors && record.editors.length > 0 ? (
+                                                            <div className="flex -space-x-2">
+                                                                {record.editors.slice(0, 4).map((editor) => (
+                                                                    <Avatar
+                                                                        key={editor.id}
+                                                                        title={`${editor.name}${editor.last_edited_at ? ` (${editor.last_edited_at})` : ''}`}
+                                                                        className="h-6 w-6 border-2 border-card ring-1 ring-border/60"
+                                                                    >
+                                                                        {editor.avatar && (
+                                                                            <AvatarImage src={editor.avatar} alt={editor.name} />
+                                                                        )}
+                                                                        <AvatarFallback className="bg-primary/15 text-[10px] font-semibold text-primary">
+                                                                            {editor.initials}
+                                                                        </AvatarFallback>
+                                                                    </Avatar>
+                                                                ))}
+                                                                {record.editors.length > 4 && (
+                                                                    <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-semibold text-muted-foreground ring-1 ring-border/60">
+                                                                        +{record.editors.length - 4}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-[11px] text-muted-foreground">No edits yet</span>
+                                                        )}
+                                                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary">
+                                                            <History className="h-3 w-3" />
+                                                            {record.edit_logs_count || 0}
+                                                        </span>
+                                                    </button>
+                                                </div>
                                             </div>
                                         </div>
 
@@ -467,13 +511,14 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
                                         </TableHead>
                                         <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Notes</TableHead>
                                         <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cases</TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Updated By</TableHead>
                                         <TableHead className="pr-4 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {paginatedRecords.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
+                                            <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
                                                 No records found.
                                             </TableCell>
                                         </TableRow>
@@ -502,6 +547,44 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
                                                     <Badge variant="secondary" className="rounded-full text-[11px] font-semibold">
                                                         {record.items_count || 0} {record.items_count === 1 ? 'case' : 'cases'}
                                                     </Badge>
+                                                </TableCell>
+                                                <TableCell onClick={(e) => e.stopPropagation()}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setPropertiesRecordId(record.crop_damage_record_id)}
+                                                        title="View folder edit logs"
+                                                        className="inline-flex items-center gap-2 rounded-full py-0.5 pl-1 pr-2 transition-colors hover:bg-primary/10"
+                                                    >
+                                                        {record.editors && record.editors.length > 0 ? (
+                                                            <div className="flex -space-x-2">
+                                                                {record.editors.slice(0, 4).map((editor) => (
+                                                                    <Avatar
+                                                                        key={editor.id}
+                                                                        title={`${editor.name}${editor.last_edited_at ? ` (${editor.last_edited_at})` : ''}`}
+                                                                        className="h-6 w-6 border-2 border-card ring-1 ring-border/60"
+                                                                    >
+                                                                        {editor.avatar && (
+                                                                            <AvatarImage src={editor.avatar} alt={editor.name} />
+                                                                        )}
+                                                                        <AvatarFallback className="bg-primary/15 text-[10px] font-semibold text-primary">
+                                                                            {editor.initials}
+                                                                        </AvatarFallback>
+                                                                    </Avatar>
+                                                                ))}
+                                                                {record.editors.length > 4 && (
+                                                                    <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-semibold text-muted-foreground ring-1 ring-border/60">
+                                                                        +{record.editors.length - 4}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-xs text-muted-foreground">—</span>
+                                                        )}
+                                                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-primary">
+                                                            <History className="h-3 w-3" />
+                                                            {record.edit_logs_count || 0}
+                                                        </span>
+                                                    </button>
                                                 </TableCell>
                                                 <TableCell className="pr-4 text-right" onClick={(e) => e.stopPropagation()}>
                                                     <div className="inline-flex items-center justify-end gap-1">

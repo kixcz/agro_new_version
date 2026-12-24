@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Events\CropDamageRecordCreated;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\CropDamageRecord;
 use App\Models\CropDamageRecordItem;
 use App\Models\DamageType;
@@ -23,6 +24,53 @@ class CropDamageRecordController extends Controller
         $cropDamageRecords = CropDamageRecord::withCount('items')
             ->orderBy('recorded_date', 'desc')
             ->get();
+
+        $folderIds = $cropDamageRecords->pluck('crop_damage_record_id')->all();
+
+        $logsByFolder = AuditLog::with('user:id,first_name,last_name,email,avatar')
+            ->where('module', 'crop-damage-records')
+            ->where('model_type', CropDamageRecord::class)
+            ->whereIn('model_id', $folderIds)
+            ->whereNotNull('user_id')
+            ->latest()
+            ->get()
+            ->groupBy('model_id');
+
+        $cropDamageRecords->each(function (CropDamageRecord $record) use ($logsByFolder) {
+            $logs = $logsByFolder->get($record->crop_damage_record_id, collect());
+
+            $editors = $logs
+                ->filter(fn (AuditLog $log) => $log->user !== null)
+                ->unique('user_id')
+                ->map(function (AuditLog $log) {
+                    $user = $log->user;
+                    $first = trim((string) ($user->first_name ?? ''));
+                    $last = trim((string) ($user->last_name ?? ''));
+                    $name = trim("{$first} {$last}") ?: ($user->email ?? 'User');
+                    $initials = strtoupper(
+                        ($first !== '' ? substr($first, 0, 1) : '') .
+                        ($last !== '' ? substr($last, 0, 1) : '')
+                    ) ?: strtoupper(substr($name, 0, 2));
+
+                    $avatar = $user->avatar;
+                    if ($avatar && !str_starts_with($avatar, 'http') && !str_starts_with($avatar, '/')) {
+                        $avatar = '/storage/' . ltrim($avatar, '/');
+                    }
+
+                    return [
+                        'id' => $user->id,
+                        'name' => $name,
+                        'initials' => $initials,
+                        'avatar' => $avatar,
+                        'last_edited_at' => $log->created_at?->format('M d, Y h:i A'),
+                    ];
+                })
+                ->values()
+                ->all();
+
+            $record->setAttribute('editors', $editors);
+            $record->setAttribute('edit_logs_count', $logs->count());
+        });
 
         return Inertia::render('admin/crop-damage-records', [
             'cropDamageRecords' => $cropDamageRecords,
@@ -71,6 +119,19 @@ class CropDamageRecordController extends Controller
 
         $cropDamageRecord = CropDamageRecord::create($validated);
 
+        $this->logFolderAudit(
+            $request,
+            $cropDamageRecord->crop_damage_record_id,
+            'created',
+            [],
+            [
+                'name' => $cropDamageRecord->name,
+                'recorded_date' => $cropDamageRecord->recorded_date?->format('Y-m-d') ?? $validated['recorded_date'],
+                'notes' => $cropDamageRecord->notes ?? '',
+            ],
+            "created crop damage folder \"{$cropDamageRecord->name}\""
+        );
+
         // Broadcast real-time event
         event(new CropDamageRecordCreated($cropDamageRecord));
 
@@ -88,9 +149,54 @@ class CropDamageRecordController extends Controller
             'notes' => 'nullable|string|max:1000',
         ]);
 
+        $oldValues = [];
+        $newValues = [];
+        foreach (['name', 'recorded_date', 'notes'] as $field) {
+            $prev = $field === 'recorded_date' && $cropDamageRecord->recorded_date
+                ? $cropDamageRecord->recorded_date->format('Y-m-d')
+                : ($cropDamageRecord->{$field} ?? '');
+            $next = $validated[$field] ?? '';
+            if ((string) $prev !== (string) $next) {
+                $oldValues[$field] = $prev;
+                $newValues[$field] = $next;
+            }
+        }
+
         $cropDamageRecord->update($validated);
 
+        if (!empty($newValues)) {
+            $fields = implode(', ', array_keys($newValues));
+            $this->logFolderAudit(
+                $request,
+                $cropDamageRecord->crop_damage_record_id,
+                'updated',
+                $oldValues,
+                $newValues,
+                "updated folder details ({$fields})"
+            );
+        }
+
         return redirect()->back()->with('success', 'Crop damage record folder updated successfully.');
+    }
+
+    protected function logFolderAudit(Request $request, int $folderId, string $event, array $oldValues, array $newValues, string $actionText): void
+    {
+        $user = $request->user();
+        $userName = trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: ($user?->email ?? 'Admin');
+
+        AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => $event,
+            'module' => 'crop-damage-records',
+            'model_type' => CropDamageRecord::class,
+            'model_id' => $folderId,
+            'old_values' => !empty($oldValues) ? $oldValues : null,
+            'new_values' => !empty($newValues) ? $newValues : null,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} {$actionText}",
+        ]);
     }
 
     /**

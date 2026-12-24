@@ -28,6 +28,7 @@ import {
 import { useEffect, useState } from 'react';
 import { CropDamageReportModal } from '@/components/crop-damage-report-modal';
 import { FarmFidSelector } from '@/components/farm-fid-selector';
+import { DamageTypeSelector } from '@/components/damage-type-selector';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -760,30 +761,13 @@ export default function CropDamageRecordDetail({
                                 <Label htmlFor="damage_type_id" className="text-xs font-medium">
                                     Damage Type <span className="text-destructive">*</span>
                                 </Label>
-                                <Select
+                                <DamageTypeSelector
+                                    id="damage_type_id"
+                                    damageTypes={damageTypes}
                                     value={itemFormData.damage_type_id}
-                                    onValueChange={(val) => setItemFormData({ ...itemFormData, damage_type_id: val })}
-                                >
-                                    <SelectTrigger id="damage_type_id" className="h-10">
-                                        <SelectValue placeholder="Select damage type..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {damageTypes.length === 0 ? (
-                                            <SelectItem value="__none" disabled>
-                                                No damage types available
-                                            </SelectItem>
-                                        ) : (
-                                            damageTypes.map((dt) => (
-                                                <SelectItem key={dt.damage_type_id} value={dt.damage_type_id.toString()}>
-                                                    {dt.damage_type_name}
-                                                    {dt.damage_category?.damage_category_name
-                                                        ? ` (${dt.damage_category.damage_category_name})`
-                                                        : ''}
-                                                </SelectItem>
-                                            ))
-                                        )}
-                                    </SelectContent>
-                                </Select>
+                                    onChange={(val) => setItemFormData({ ...itemFormData, damage_type_id: val })}
+                                    placeholder="Select damage type..."
+                                />
                                 {errors.damage_type_id && <p className="text-xs text-destructive">{errors.damage_type_id}</p>}
                             </div>
 
@@ -1027,30 +1011,13 @@ export default function CropDamageRecordDetail({
                                 <Label htmlFor="edit-damage_type_id" className="text-xs font-medium">
                                     Damage Type <span className="text-destructive">*</span>
                                 </Label>
-                                <Select
+                                <DamageTypeSelector
+                                    id="edit-damage_type_id"
+                                    damageTypes={damageTypes}
                                     value={itemFormData.damage_type_id}
-                                    onValueChange={(val) => setItemFormData({ ...itemFormData, damage_type_id: val })}
-                                >
-                                    <SelectTrigger id="edit-damage_type_id" className="h-10">
-                                        <SelectValue placeholder="Select damage type..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {damageTypes.length === 0 ? (
-                                            <SelectItem value="__none" disabled>
-                                                No damage types available
-                                            </SelectItem>
-                                        ) : (
-                                            damageTypes.map((dt) => (
-                                                <SelectItem key={dt.damage_type_id} value={dt.damage_type_id.toString()}>
-                                                    {dt.damage_type_name}
-                                                    {dt.damage_category?.damage_category_name
-                                                        ? ` (${dt.damage_category.damage_category_name})`
-                                                        : ''}
-                                                </SelectItem>
-                                            ))
-                                        )}
-                                    </SelectContent>
-                                </Select>
+                                    onChange={(val) => setItemFormData({ ...itemFormData, damage_type_id: val })}
+                                    placeholder="Select damage type..."
+                                />
                                 {errors.damage_type_id && <p className="text-xs text-destructive">{errors.damage_type_id}</p>}
                             </div>
 
