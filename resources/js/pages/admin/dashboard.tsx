@@ -287,16 +287,29 @@ export default function AdminDashboard({ analytics }: AdminDashboardProps) {
                         </g>
                     </svg>
 
-                    <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                         <div>
-                            <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-slate-900 md:text-3xl dark:text-white">
-                                <span>
-                                    {getGreeting()}, {firstName}!
+                            <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 backdrop-blur-xs dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
+                                    <Calendar className="h-3 w-3 text-primary" />
+                                    <span>As of {formattedToday}</span>
                                 </span>
-                                <span className="inline-block animate-bounce text-2xl">👋</span>
+                                <button
+                                    type="button"
+                                    onClick={handleRefresh}
+                                    disabled={isRefreshing}
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/15"
+                                    title="Click to refresh analytics"
+                                >
+                                    <RefreshCw className={cn('h-3 w-3', isRefreshing && 'animate-spin')} />
+                                    <span>Synced {formatSyncRelative(analytics.last_synced_at)}</span>
+                                </button>
+                            </div>
+                            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 md:text-3xl dark:text-white">
+                                {getGreeting()}, {firstName}
                             </h1>
-                            <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">
-                                Here&apos;s what&apos;s happening in Agroprofiler today.
+                            <p className="mt-0.5 text-xs font-medium text-slate-600 sm:text-sm dark:text-slate-300">
+                                Overview of registered farmers, landholdings, commodities, and field operations across Digos City.
                             </p>
                         </div>
 
@@ -307,173 +320,148 @@ export default function AdminDashboard({ analytics }: AdminDashboardProps) {
                     </div>
                 </div>
 
-                {/* ─── 2. Status Bar (As of Date + Last Synced Pill) ─── */}
-                <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                            <Calendar className="h-4 w-4 text-slate-500" />
-                            <span>As of {formattedToday}</span>
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={handleRefresh}
-                            disabled={isRefreshing}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/90 px-3 py-1 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                            title="Click to refresh analytics"
-                        >
-                            <RefreshCw className={cn('h-3 w-3 text-emerald-600', isRefreshing && 'animate-spin')} />
-                            <span>Last synced:</span>
-                            <strong className="font-semibold text-emerald-700 dark:text-emerald-200">
-                                {formatSyncRelative(analytics.last_synced_at)}
-                            </strong>
-                        </button>
-                    </div>
-                </div>
-
-                {/* ─── 3. 4 KPI Cards Row (Matching Reference Design) ─── */}
+                {/* ─── 2. 4 Interactive KPI Cards Row ─── */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     {/* Card 1: Total Farmers */}
-                    <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md dark:border-slate-800 dark:bg-card">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('farmers')}
+                        className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md dark:border-slate-800 dark:bg-card"
+                    >
                         <div className="relative z-10 flex items-start gap-3.5">
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
                                 <Users className="h-6 w-6" />
                             </div>
                             <div className="min-w-0 flex-1">
                                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Farmers</p>
-                                <p className="mt-0.5 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                                <p className="mt-0.5 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
                                     {analytics.kpis.total_farmers.toLocaleString()}
                                 </p>
-                                <div className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
+                                <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
                                     <ArrowUpRight className="h-3 w-3" />
-                                    <span>+{analytics.kpis.total_farmers} (New)</span>
+                                    <span>View demographics</span>
                                 </div>
                             </div>
                         </div>
-                        {/* Subtle Farmer Illustration Watermark */}
-                        <svg
-                            className="pointer-events-none absolute -bottom-2 right-2 h-24 w-24 text-emerald-600/15 dark:text-emerald-400/10"
-                            viewBox="0 0 100 100"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="3"
-                        >
-                            <path d="M25 42 L75 42 M35 42 C35 28 65 28 65 42" strokeLinecap="round" />
-                            <circle cx="50" cy="54" r="11" />
-                            <path d="M28 92 C28 74 72 74 72 92" strokeLinecap="round" />
-                        </svg>
-                    </div>
+                    </button>
 
                     {/* Card 2: Total Farms */}
-                    <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md dark:border-slate-800 dark:bg-card">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('farms_parcels')}
+                        className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-amber-400/60 hover:shadow-md dark:border-slate-800 dark:bg-card"
+                    >
                         <div className="relative z-10 flex items-start gap-3.5">
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-white shadow-xs">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
                                 <Home className="h-6 w-6" />
                             </div>
                             <div className="min-w-0 flex-1">
                                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Farms</p>
-                                <p className="mt-0.5 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                                <p className="mt-0.5 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
                                     {analytics.kpis.total_farms.toLocaleString()}
                                 </p>
-                                <div className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
+                                <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
                                     <ArrowUpRight className="h-3 w-3" />
-                                    <span>+5.3%</span>
+                                    <span>Farm analytics</span>
                                 </div>
                             </div>
                         </div>
-                        {/* Subtle Field Hills Watermark */}
-                        <svg
-                            className="pointer-events-none absolute bottom-0 right-0 h-20 w-32 text-amber-500/20 dark:text-amber-400/10"
-                            viewBox="0 0 140 80"
-                            fill="currentColor"
-                        >
-                            <path d="M10 80 Q60 35 140 50 L140 80 Z" />
-                            <path d="M50 80 Q95 50 140 65 L140 80 Z" opacity="0.6" />
-                        </svg>
-                    </div>
+                    </button>
 
                     {/* Card 3: Total Parcels */}
-                    <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md dark:border-slate-800 dark:bg-card">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('farms_parcels')}
+                        className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-500/50 hover:shadow-md dark:border-slate-800 dark:bg-card"
+                    >
                         <div className="relative z-10 flex items-start gap-3.5">
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-green-700 text-white shadow-xs">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-xs">
                                 <Layers className="h-6 w-6" />
                             </div>
                             <div className="min-w-0 flex-1">
                                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Parcels</p>
-                                <p className="mt-0.5 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                                <p className="mt-0.5 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
                                     {analytics.kpis.total_parcels.toLocaleString()}
                                 </p>
-                                <div className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
+                                <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                                     <ArrowUpRight className="h-3 w-3" />
-                                    <span>+7.1%</span>
+                                    <span>Landholdings</span>
                                 </div>
                             </div>
                         </div>
-                        {/* Subtle Map Pin / Parcel Grid Watermark */}
-                        <svg
-                            className="pointer-events-none absolute -bottom-1 right-2 h-24 w-28 text-green-600/20 dark:text-green-400/10"
-                            viewBox="0 0 120 90"
-                            fill="currentColor"
-                        >
-                            <polygon points="15,65 55,45 105,60 65,82" />
-                            <circle cx="62" cy="36" r="10" />
-                        </svg>
-                    </div>
+                    </button>
 
                     {/* Card 4: Total Farm Area */}
-                    <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md dark:border-slate-800 dark:bg-card">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('commodities')}
+                        className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-lime-500/50 hover:shadow-md dark:border-slate-800 dark:bg-card"
+                    >
                         <div className="relative z-10 flex items-start gap-3.5">
                             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-lime-600 text-white shadow-xs">
                                 <Sprout className="h-6 w-6" />
                             </div>
                             <div className="min-w-0 flex-1">
                                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Farm Area</p>
-                                <p className="mt-0.5 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                                <p className="mt-0.5 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
                                     {Number(analytics.kpis.total_farm_area).toLocaleString(undefined, {
                                         minimumFractionDigits: 2,
                                         maximumFractionDigits: 2,
                                     })}{' '}
-                                    <span className="text-xl font-bold">ha</span>
+                                    <span className="text-lg font-bold text-slate-500">ha</span>
                                 </p>
-                                <div className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
+                                <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-lime-50 px-2.5 py-0.5 text-[11px] font-semibold text-lime-700 dark:bg-lime-950/60 dark:text-lime-300">
                                     <ArrowUpRight className="h-3 w-3" />
-                                    <span>+6.8%</span>
+                                    <span>Commodity map</span>
                                 </div>
                             </div>
                         </div>
-                        {/* Subtle Field Rows Watermark */}
-                        <svg
-                            className="pointer-events-none absolute bottom-0 right-0 h-20 w-32 text-lime-600/20 dark:text-lime-400/10"
-                            viewBox="0 0 140 80"
-                            fill="currentColor"
-                        >
-                            <path d="M20 80 Q70 40 140 45 L140 80 Z" />
-                        </svg>
-                    </div>
+                    </button>
                 </div>
 
-                {/* ─── 4. Horizontal Navigation Tabs Bar ─── */}
-                <div className="flex items-center gap-2 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xs dark:border-slate-800 dark:bg-card">
-                    {TABS.map((tab) => {
-                        const Icon = tab.icon;
-                        const isActive = activeTab === tab.id;
-                        return (
-                            <button
-                                key={tab.id}
-                                type="button"
-                                onClick={() => setActiveTab(tab.id)}
-                                className={cn(
-                                    'flex flex-1 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all',
-                                    isActive
-                                        ? 'bg-emerald-700 text-white shadow-xs dark:bg-emerald-600'
-                                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800',
-                                )}
-                            >
-                                <Icon className="h-4 w-4" />
-                                <span>{tab.label}</span>
-                            </button>
-                        );
-                    })}
+                {/* ─── 3. Sticky Segmented Navigation Tabs Bar ─── */}
+                <div className="sticky top-2 z-20 rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-card/95">
+                    <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
+                        {TABS.map((tab) => {
+                            const Icon = tab.icon;
+                            const isActive = activeTab === tab.id;
+                            const badgeCount =
+                                tab.id === 'farmers'
+                                    ? analytics.kpis.total_farmers
+                                    : tab.id === 'farms_parcels'
+                                      ? analytics.kpis.total_parcels
+                                      : null;
+
+                            return (
+                                <button
+                                    key={tab.id}
+                                    type="button"
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={cn(
+                                        'flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all sm:text-sm',
+                                        isActive
+                                            ? 'bg-primary text-primary-foreground shadow-sm'
+                                            : 'text-slate-600 hover:bg-slate-100/90 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/80',
+                                    )}
+                                >
+                                    <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-primary-foreground' : 'text-slate-400')} />
+                                    <span className="truncate">{tab.label}</span>
+                                    {badgeCount !== null && (
+                                        <span
+                                            className={cn(
+                                                'hidden rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums xl:inline-block',
+                                                isActive
+                                                    ? 'bg-white/20 text-primary-foreground'
+                                                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+                                            )}
+                                        >
+                                            {badgeCount.toLocaleString()}
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
 
                 {/* ─── 5. Tab Content Area ─── */}

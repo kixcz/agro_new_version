@@ -1,15 +1,15 @@
 import { Head, useForm } from '@inertiajs/react';
 import {
-    LoaderCircle,
-    Mail,
-    Lock,
+    ArrowRight,
+    Database,
     Eye,
     EyeOff,
-    ArrowRight,
+    FileCheck2,
+    LoaderCircle,
+    Lock,
+    Mail,
+    Map,
     ShieldCheck,
-    MapPin,
-    Sprout,
-    Wifi,
 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
@@ -49,93 +49,99 @@ export default function Login({ status, canResetPassword }: LoginProps) {
 
     return (
         <>
-            <Head title="Log in — AgroProfiler" />
-            <div className="grid min-h-screen bg-[#f6f8f5] lg:grid-cols-[1.15fr_0.85fr]">
-                {/* Left Column — Editorial Agricultural Hero */}
-                <div className="relative hidden overflow-hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between p-10 xl:p-12">
-                    {/* Base Agricultural Landscape Photo */}
+            <Head title="Sign in — AgroProfiler" />
+            <div className="grid min-h-screen bg-[#f5f7f4] lg:grid-cols-[1.2fr_0.8fr]">
+                {/* Left Column — Editorial Hero */}
+                <div className="relative hidden overflow-hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between p-11 xl:p-14">
                     <img
                         src="/agri%20bg.png"
-                        alt="Agricultural landscape with rice fields and mountains"
+                        alt="Agricultural landscape"
                         className="absolute inset-0 h-full w-full scale-[1.02] object-cover object-center"
                     />
 
-                    {/* Warm Sunrise Accent Glow (#d8a12c -> #b2da80) */}
+                    {/* Brand Palette Gradient Overlay */}
                     <div
                         className="pointer-events-none absolute inset-0"
                         style={{
                             background:
-                                'radial-gradient(circle at 16% 18%, rgba(216, 161, 44, 0.30) 0%, rgba(178, 218, 128, 0.14) 38%, rgba(0, 55, 37, 0) 70%)',
+                                'radial-gradient(circle at 14% 16%, rgba(216, 161, 44, 0.26) 0%, rgba(178, 218, 128, 0.12) 38%, rgba(0, 55, 37, 0) 72%)',
                         }}
                     />
-
-                    {/* Deep Botanical Gradient Overlay (#003725 -> #82b03a) */}
                     <div
                         className="pointer-events-none absolute inset-0"
                         style={{
                             background:
-                                'linear-gradient(180deg, rgba(0, 55, 37, 0.58) 0%, rgba(0, 55, 37, 0.14) 36%, rgba(130, 176, 58, 0.14) 55%, rgba(0, 55, 37, 0.84) 80%, rgba(0, 55, 37, 0.96) 100%)',
+                                'linear-gradient(180deg, rgba(0, 55, 37, 0.72) 0%, rgba(0, 55, 37, 0.18) 38%, rgba(0, 55, 37, 0.86) 76%, rgba(0, 55, 37, 0.97) 100%)',
                         }}
                     />
 
-                    {/* Top Agency Header Pill */}
+                    {/* Top Official Agency Header */}
                     <div className="relative z-10 flex items-center gap-3.5">
-                        <div className="flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-2 backdrop-blur-md shadow-lg">
+                        <div className="flex items-center gap-2">
                             <img
                                 src="/da%20logo.jpg"
                                 alt="Department of Agriculture"
-                                className="h-10 w-10 rounded-full border border-white/80 bg-white object-contain p-0.5"
+                                className="h-12 w-12 rounded-full border-2 border-white/85 bg-white object-contain p-0.5 shadow-md"
                             />
                             <img
                                 src="/ocag%20logo.png"
                                 alt="Office of the City Agriculturist"
-                                className="h-10 w-10 rounded-full border border-white/80 bg-white object-contain p-0.5"
+                                className="h-12 w-12 rounded-full border-2 border-white/85 bg-white object-contain p-0.5 shadow-md"
                             />
-                            <div className="pl-1 pr-2 text-white">
-                                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#b2da80]">
-                                    Republic of the Philippines
-                                </p>
-                                <p className="text-xs font-bold leading-tight text-white">
-                                    Department of Agriculture • Office of the City Agriculturist
-                                </p>
-                            </div>
+                        </div>
+                        <div className="border-l border-white/25 pl-3.5 text-white">
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#b2da80]">
+                                Republic of the Philippines
+                            </p>
+                            <p className="text-sm font-bold leading-snug text-white">
+                                Department of Agriculture
+                            </p>
+                            <p className="text-xs text-white/80">
+                                Office of the City Agriculturist — Digos City
+                            </p>
                         </div>
                     </div>
 
-                    {/* Bottom Editorial Branding + Feature Chips */}
+                    {/* Bottom Editorial Content */}
                     <div className="relative z-10 max-w-xl text-white">
-                        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#b2da80]/40 bg-[#003725]/60 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#b2da80] backdrop-blur-sm">
-                            <ShieldCheck className="h-3.5 w-3.5" />
-                            <span>RSBSA-Aligned Agricultural Information System</span>
+                        <div className="mb-4 flex items-center gap-2.5">
+                            <span className="h-6 w-1 rounded-full bg-[#d8a12c]" />
+                            <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#b2da80]">
+                                RSBSA-Aligned Agricultural Management
+                            </span>
                         </div>
-                        <h1 className="mb-3 text-4xl font-extrabold leading-[1.12] tracking-tight text-white xl:text-5xl">
-                            Farmer Profiling &amp; Geospatial Insights
+                        <h1 className="mb-3.5 text-4xl font-extrabold leading-[1.12] tracking-tight text-white xl:text-[44px]">
+                            Farmer Profiling &amp; Field Operations Portal
                         </h1>
-                        <p className="max-w-lg text-sm leading-relaxed text-white/85 xl:text-base">
-                            Centralize farmer registries, track commodities across Digos City barangays, monitor crop health, and generate official RSBSA reports.
+                        <p className="max-w-lg text-sm leading-relaxed text-white/85">
+                            Manage verified farmer profiles, monitor commodity production across barangays, track program distributions, and generate official RSBSA documentation.
                         </p>
 
-                        <div className="mt-6 flex flex-wrap gap-2.5">
-                            <div className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-medium text-white backdrop-blur-md">
-                                <Sprout className="h-3.5 w-3.5 text-[#b2da80]" />
-                                <span>RSBSA Registry</span>
+                        {/* 3-Column Feature Strip */}
+                        <div className="mt-7 grid grid-cols-3 gap-3 border-t border-white/15 pt-5">
+                            <div className="rounded-xl border border-white/15 bg-white/[0.07] p-3 backdrop-blur-md">
+                                <Database className="mb-1.5 h-4 w-4 text-[#b2da80]" />
+                                <p className="text-xs font-bold text-white">Farmer Registry</p>
+                                <p className="mt-0.5 text-[11px] text-white/70">Centralized RSBSA records</p>
                             </div>
-                            <div className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-medium text-white backdrop-blur-md">
-                                <MapPin className="h-3.5 w-3.5 text-[#d8a12c]" />
-                                <span>Digos City GIS Maps</span>
+                            <div className="rounded-xl border border-white/15 bg-white/[0.07] p-3 backdrop-blur-md">
+                                <Map className="mb-1.5 h-4 w-4 text-[#d8a12c]" />
+                                <p className="text-xs font-bold text-white">GIS Mapping</p>
+                                <p className="mt-0.5 text-[11px] text-white/70">Digos City barangay data</p>
                             </div>
-                            <div className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-medium text-white backdrop-blur-md">
-                                <Wifi className="h-3.5 w-3.5 text-[#b2da80]" />
-                                <span>Offline-Ready PWA</span>
+                            <div className="rounded-xl border border-white/15 bg-white/[0.07] p-3 backdrop-blur-md">
+                                <FileCheck2 className="mb-1.5 h-4 w-4 text-[#b2da80]" />
+                                <p className="text-xs font-bold text-white">Official Reports</p>
+                                <p className="mt-0.5 text-[11px] text-white/70">PDF &amp; DOCX exports</p>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                {/* Right Column — Elevated Login Card */}
+                {/* Right Column — Clean Sign-In Panel */}
                 <div className="flex min-h-screen flex-col items-center justify-center px-5 py-10 sm:px-10">
-                    <div className="w-full max-w-[430px]">
-                        {/* Mobile / Tablet Agency Logos */}
+                    <div className="w-full max-w-[420px]">
+                        {/* Mobile/Tablet Agency Logos */}
                         <div className="mb-5 flex items-center justify-center gap-3 lg:hidden">
                             <img
                                 src="/da%20logo.jpg"
@@ -149,20 +155,18 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             />
                         </div>
 
-                        {/* Elevated Card */}
-                        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xl shadow-[#003725]/[0.06]">
-                            {/* Brand Palette Top Accent Bar */}
+                        <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-[#003725]/[0.06]">
                             <div
                                 className="h-1.5 w-full"
                                 style={{
-                                    background: 'linear-gradient(90deg, #003725 0%, #82b03a 60%, #d8a12c 100%)',
+                                    background: 'linear-gradient(90deg, #003725 0%, #82b03a 58%, #d8a12c 100%)',
                                 }}
                             />
 
                             <div className="p-7 sm:p-9">
                                 {/* Brand Lockup */}
-                                <div className="mb-6 flex flex-col items-center text-center">
-                                    <div className="mb-3 flex items-center gap-2.5">
+                                <div className="mb-7 text-center">
+                                    <div className="mb-4 inline-flex items-center gap-2.5">
                                         <img
                                             src="/agroprofiler_logo.png"
                                             alt="AgroProfiler"
@@ -174,10 +178,10 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                         </span>
                                     </div>
                                     <h2 className="text-xl font-bold tracking-tight text-slate-900">
-                                        Welcome back
+                                        Sign in to your account
                                     </h2>
                                     <p className="mt-1 text-xs text-slate-500">
-                                        Sign in with your authorized credentials to continue.
+                                        Enter your assigned email address and password.
                                     </p>
                                 </div>
 
@@ -188,7 +192,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                 )}
 
                                 <form onSubmit={submit} className="space-y-4">
-                                    {/* Email Field */}
+                                    {/* Email */}
                                     <div className="space-y-1.5">
                                         <Label htmlFor="email" className="text-xs font-semibold text-slate-700">
                                             Email address
@@ -205,13 +209,13 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                                 value={data.email}
                                                 onChange={(e) => setData('email', e.target.value)}
                                                 placeholder="name@agroprofiler.gov.ph"
-                                                className="h-11 rounded-xl border-slate-200 bg-slate-50/60 pl-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:border-[#003725] focus-visible:bg-white focus-visible:ring-[#003725]/20"
+                                                className="h-11 rounded-xl border-slate-200 bg-slate-50/70 pl-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:border-[#003725] focus-visible:bg-white focus-visible:ring-[#003725]/20"
                                             />
                                         </div>
                                         <InputError message={errors.email} />
                                     </div>
 
-                                    {/* Password Field */}
+                                    {/* Password */}
                                     <div className="space-y-1.5">
                                         <div className="flex items-center justify-between">
                                             <Label htmlFor="password" className="text-xs font-semibold text-slate-700">
@@ -238,7 +242,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                                 value={data.password}
                                                 onChange={(e) => setData('password', e.target.value)}
                                                 placeholder="Enter your password"
-                                                className="h-11 rounded-xl border-slate-200 bg-slate-50/60 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:border-[#003725] focus-visible:bg-white focus-visible:ring-[#003725]/20"
+                                                className="h-11 rounded-xl border-slate-200 bg-slate-50/70 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:border-[#003725] focus-visible:bg-white focus-visible:ring-[#003725]/20"
                                             />
                                             <button
                                                 type="button"
@@ -268,36 +272,32 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                         </Label>
                                     </div>
 
-                                    {/* Primary Log In Button */}
+                                    {/* Submit Button */}
                                     <Button
                                         type="submit"
                                         className="mt-2 h-11 w-full rounded-xl bg-[#003725] text-sm font-semibold text-white shadow-md shadow-[#003725]/20 transition-all hover:bg-[#004d34] hover:shadow-lg"
                                         tabIndex={4}
                                         disabled={processing}
                                     >
-                                        {processing ? (
+                                        {processing && (
                                             <LoaderCircle className="mr-2 h-4 w-4 animate-spin text-[#b2da80]" />
-                                        ) : null}
+                                        )}
                                         <span>Sign in</span>
                                         {!processing && <ArrowRight className="ml-1.5 h-4 w-4" />}
                                     </Button>
                                 </form>
+
+                                {/* Security Footer inside Card */}
+                                <div className="mt-6 flex items-center justify-center gap-1.5 border-t border-slate-100 pt-4 text-[11px] text-slate-500">
+                                    <ShieldCheck className="h-3.5 w-3.5 text-[#003725]" />
+                                    <span>Authorized Personnel Only</span>
+                                </div>
                             </div>
                         </div>
 
-                        {/* Official Footer Note */}
-                        <div className="mt-6 text-center">
-                            <div className="flex items-center justify-center gap-3">
-                                <div className="h-px flex-1 bg-slate-200" />
-                                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                                    Authorized Personnel Only
-                                </span>
-                                <div className="h-px flex-1 bg-slate-200" />
-                            </div>
-                            <p className="mt-2 text-[11px] text-slate-500">
-                                Digos City Office of the City Agriculturist • Republic of the Philippines
-                            </p>
-                        </div>
+                        <p className="mt-5 text-center text-[11px] text-slate-500">
+                            Republic of the Philippines • Digos City Office of the City Agriculturist
+                        </p>
                     </div>
                 </div>
             </div>
