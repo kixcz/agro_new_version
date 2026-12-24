@@ -1,14 +1,26 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Farm, type Farmer, type FarmParcel } from '@/types';
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, User, MapPin, Award, FileText, QrCode, Pencil, History } from 'lucide-react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    Calendar,
+    ExternalLink,
+    FileText,
+    History,
+    LandPlot,
+    Leaf,
+    MapPin,
+    Phone,
+    QrCode,
+    Ruler,
+    Shield,
+    User,
+} from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 import {
     Dialog,
     DialogContent,
@@ -16,355 +28,482 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { useState } from 'react';
 import { RsbsaFormModal } from '@/components/rsbsa-form-modal';
 import { FarmReportModal } from '@/components/farm-report-modal';
-
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Farms',
-        href: '/admin/farms',
-    },
-];
 
 export default function FarmProfile() {
     const { farm } = usePage<{
         farm: Farm & {
             farmer: Farmer;
-            farm_parcels: (FarmParcel & {})[];
+            farm_parcels: (FarmParcel & Record<string, any>)[];
         };
     }>().props;
 
-    const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+    const farmFid = farm.fid || `FARM-${farm.id}`;
+
+    const breadcrumbs: BreadcrumbItem[] = [
+        {
+            title: 'Farms',
+            href: '/admin/farms',
+        },
+        {
+            title: farmFid,
+            href: `/admin/farms/${farm.id}`,
+        },
+    ];
+
+    const [qrTarget, setQrTarget] = useState<{ type: 'farm' | 'parcel'; code: string; label: string; url: string } | null>(null);
     const [isRsbsaModalOpen, setIsRsbsaModalOpen] = useState(false);
     const [isFarmReportOpen, setIsFarmReportOpen] = useState(false);
     const [farmReportTab, setFarmReportTab] = useState<'config' | 'history'>('config');
-    const [isEditFarmOpen, setIsEditFarmOpen] = useState(false);
-    const [editFarmName, setEditFarmName] = useState(farm.farm_name || '');
-    const [savingFarm, setSavingFarm] = useState(false);
-    const [selectedParcel, setSelectedParcel] = useState<any>(null);
 
-    const handleSaveFarmDetails = () => {
-        if (!editFarmName.trim()) return;
-        setSavingFarm(true);
-        router.put(
-            `/admin/farms/${farm.id}`,
-            { farm_name: editFarmName.trim() },
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    setIsEditFarmOpen(false);
-                },
-                onFinish: () => setSavingFarm(false),
-            },
-        );
+    const parcels = farm.farm_parcels || [];
+
+    const stats = useMemo(() => {
+        let totalArea = 0;
+        let organicCount = 0;
+        let ancestralCount = 0;
+        let agrarianCount = 0;
+
+        for (const p of parcels) {
+            totalArea += Number(p.total_farm_area ?? p.parcel_size ?? 0) || 0;
+            if (p.is_organic_practitioner) organicCount += 1;
+            if (p.within_ancestral_domain) ancestralCount += 1;
+            if (p.is_agrarian_reform_beneficiary) agrarianCount += 1;
+        }
+
+        return {
+            parcelCount: parcels.length,
+            totalArea,
+            organicCount,
+            ancestralCount,
+            agrarianCount,
+        };
+    }, [parcels]);
+
+    const farmerFullName = farm.farmer
+        ? `${farm.farmer.first_name ?? ''} ${farm.farmer.last_name ?? ''}`.trim() || 'Unnamed Farmer'
+        : 'Unassigned';
+    const farmerInitials = farm.farmer
+        ? `${farm.farmer.first_name?.[0] ?? ''}${farm.farmer.last_name?.[0] ?? ''}`.toUpperCase() || 'FM'
+        : 'FM';
+    const farmerLocation = [farm.farmer?.barangay, farm.farmer?.municipality_city].filter(Boolean).join(', ');
+
+    const openFarmQr = () => {
+        if (!farm.fid) return;
+        setQrTarget({
+            type: 'farm',
+            code: farm.fid,
+            label: `Farm ${farm.fid}`,
+            url: `${window.location.origin}/farm/profile/${farm.fid}`,
+        });
+    };
+
+    const openParcelQr = (parcel: FarmParcel, index: number) => {
+        if (!parcel.fpid) return;
+        setQrTarget({
+            type: 'parcel',
+            code: parcel.fpid,
+            label: `Parcel #${parcel.parcel_number || index + 1}`,
+            url: `${window.location.origin}/farm-parcel/profile/${parcel.fpid}`,
+        });
     };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={`${farm.farm_name} - Farm Profile`} />
-            <div className="flex h-full flex-1 flex-col gap-5 rounded-xl p-4 md:p-6">
-                {/* Back Button */}
-                <div>
-                    <Link href="/admin/farms">
-                        <Button variant="ghost" size="sm" className="gap-2">
-                            <ArrowLeft className="h-4 w-4" />
-                            Back to Farms
-                        </Button>
-                    </Link>
-                </div>
+            <Head title={`${farmFid} - Farm Profile`} />
 
-                <div className="glass-card rounded-2xl shadow-sm">
-                    {/* Header Section */}
-                    <div className="border-b p-6">
-                        <div className="flex items-start justify-between">
-                            <div className="flex items-center gap-4">
-                                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary text-primary-foreground overflow-hidden">
-                                    <Award className="h-10 w-10" />
+            <div className="flex h-full flex-1 flex-col gap-6 rounded-xl p-4 md:p-6">
+                {/* Elevated Page Header & Bento KPI Strip */}
+                <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-2xs md:p-6">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="flex items-start gap-3.5">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+                                <LandPlot className="h-6 w-6" aria-hidden="true" />
+                            </div>
+                            <div className="min-w-0 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h1 className="font-mono text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                                        {farmFid}
+                                    </h1>
+                                    <Badge variant="outline" className="rounded-full border-primary/25 bg-primary/5 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                                        Farm ID #{farm.id}
+                                    </Badge>
+                                    <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                                        {stats.parcelCount} {stats.parcelCount === 1 ? 'Parcel' : 'Parcels'}
+                                    </span>
                                 </div>
-                                <div>
-                                    <h1 className="text-3xl font-bold">{farm.farm_name}</h1>
-                                    <p className="text-muted-foreground">
-                                        Farm ID: #{farm.id}
-                                    </p>
-                                    <div className="mt-2 flex gap-2">
-                                        <Badge variant="outline">
-                                            {farm.farm_parcels?.length || 0} Parcel{(farm.farm_parcels?.length || 0) !== 1 ? 's' : ''}
-                                        </Badge>
-                                    </div>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <User className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                                        Owner: <span className="font-medium text-foreground">{farmerFullName}</span>
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <Calendar className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                                        Registered {new Date(farm.created_at).toLocaleDateString(undefined, {
+                                            year: 'numeric',
+                                            month: 'short',
+                                            day: 'numeric',
+                                        })}
+                                    </span>
                                 </div>
                             </div>
-                            <div className="flex flex-wrap items-center gap-2">
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button variant="outline" size="sm" className="h-9 gap-1.5 rounded-lg" asChild>
+                                <Link href="/admin/farms">
+                                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                                    <span>Back</span>
+                                </Link>
+                            </Button>
+                            {farm.fid && (
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    onClick={() => {
-                                        setEditFarmName(farm.farm_name || '');
-                                        setIsEditFarmOpen(true);
-                                    }}
-                                    className="gap-1.5"
+                                    onClick={openFarmQr}
+                                    className="h-9 gap-1.5 rounded-lg"
                                 >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                    Edit Farm
+                                    <QrCode className="h-4 w-4" aria-hidden="true" />
+                                    <span>Farm QR</span>
                                 </Button>
+                            )}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setFarmReportTab('history');
+                                    setIsFarmReportOpen(true);
+                                }}
+                                className="h-9 gap-1.5 rounded-lg"
+                            >
+                                <History className="h-4 w-4" aria-hidden="true" />
+                                <span>History</span>
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setFarmReportTab('config');
+                                    setIsFarmReportOpen(true);
+                                }}
+                                className="h-9 gap-1.5 rounded-lg border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+                            >
+                                <FileText className="h-4 w-4" aria-hidden="true" />
+                                <span>Farm Report</span>
+                            </Button>
+                            {farm.farmer?.id && (
                                 <Button
-                                    variant="outline"
                                     size="sm"
-                                    onClick={() => {
-                                        setFarmReportTab('history');
-                                        setIsFarmReportOpen(true);
-                                    }}
-                                    className="gap-1.5"
+                                    onClick={() => setIsRsbsaModalOpen(true)}
+                                    className="h-9 gap-1.5 rounded-lg bg-[#003725] text-white shadow-2xs hover:bg-[#004d34]"
                                 >
-                                    <History className="h-3.5 w-3.5" />
-                                    History
+                                    <FileText className="h-4 w-4" aria-hidden="true" />
+                                    <span>RSBSA Form</span>
                                 </Button>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => {
-                                        setFarmReportTab('config');
-                                        setIsFarmReportOpen(true);
-                                    }}
-                                    className="gap-1.5"
-                                >
-                                    <FileText className="h-3.5 w-3.5" />
-                                    Farm Report
-                                </Button>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Bento KPI Strip */}
+                    <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border/60 pt-5 lg:grid-cols-4">
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Total Parcels</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                                    {stats.parcelCount.toLocaleString()}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                <LandPlot className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Total Area</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                    {stats.totalArea.toFixed(2)}{' '}
+                                    <span className="text-xs font-medium text-muted-foreground">ha</span>
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                <Ruler className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Organic Parcels</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                                    {stats.organicCount.toLocaleString()}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-lime-500/10 text-lime-700 dark:text-lime-400">
+                                <Leaf className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Ancestral / ARB</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                                    {stats.ancestralCount} / {stats.agrarianCount}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                                <Shield className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Main Split Layout */}
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                    {/* Left Sidebar: Farmer Owner & Registry Metadata */}
+                    <div className="space-y-5 lg:col-span-4">
+                        {/* Farmer Owner Card */}
+                        <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">
+                            <div className="flex items-center gap-2.5 border-b border-border/60 bg-muted/20 px-5 py-3.5">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                    <User className="h-4 w-4" aria-hidden="true" />
+                                </div>
+                                <h2 className="text-sm font-bold tracking-tight text-foreground">Farmer Owner</h2>
+                            </div>
+                            <div className="space-y-4 p-5">
+                                <div className="flex items-center gap-3.5">
+                                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary ring-1 ring-primary/20">
+                                        {farmerInitials}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-bold text-foreground">{farmerFullName}</p>
+                                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                            <Badge variant="secondary" className="font-mono text-[10px]">
+                                                RSBSA: {farm.farmer?.rsbsa_number || 'Unassigned'}
+                                            </Badge>
+                                            {farm.farmer?.lfid && (
+                                                <Badge variant="outline" className="font-mono text-[10px]">
+                                                    {farm.farmer.lfid}
+                                                </Badge>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <dl className="space-y-2.5 rounded-xl border border-border/60 bg-muted/25 p-3.5 text-xs">
+                                    <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
+                                        <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
+                                            <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                                            Contact
+                                        </dt>
+                                        <dd className="font-medium text-foreground">
+                                            {farm.farmer?.contact_number || 'Not provided'}
+                                        </dd>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
+                                            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                                            Location
+                                        </dt>
+                                        <dd className="text-right font-medium text-foreground">
+                                            {farmerLocation || 'Not provided'}
+                                        </dd>
+                                    </div>
+                                </dl>
+
                                 {farm.farmer?.id && (
-                                    <Button
-                                        size="sm"
-                                        onClick={() => setIsRsbsaModalOpen(true)}
-                                        className="gap-1.5 bg-[#003725] text-white hover:bg-[#004d34]"
-                                    >
-                                        <FileText className="h-3.5 w-3.5" />
-                                        RSBSA Form
+                                    <Button variant="outline" size="sm" className="h-9 w-full gap-1.5 rounded-lg font-medium" asChild>
+                                        <Link href={`/admin/farmers/${farm.farmer.id}`}>
+                                            <span>View Farmer Profile</span>
+                                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                        </Link>
                                     </Button>
                                 )}
                             </div>
                         </div>
+
+                        {/* Registry Metadata Card */}
+                        <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">
+                            <div className="flex items-center gap-2.5 border-b border-border/60 bg-muted/20 px-5 py-3.5">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                    <Calendar className="h-4 w-4" aria-hidden="true" />
+                                </div>
+                                <h2 className="text-sm font-bold tracking-tight text-foreground">Registry Metadata</h2>
+                            </div>
+                            <div className="p-5">
+                                <dl className="space-y-2.5 text-xs">
+                                    <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
+                                        <dt className="text-muted-foreground">Farm Identifier (FID)</dt>
+                                        <dd className="font-mono font-semibold text-foreground">{farmFid}</dd>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
+                                        <dt className="text-muted-foreground">Internal ID</dt>
+                                        <dd className="font-mono font-medium text-foreground">#{farm.id}</dd>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
+                                        <dt className="text-muted-foreground">Created</dt>
+                                        <dd className="font-medium text-foreground tabular-nums">
+                                            {new Date(farm.created_at).toLocaleDateString()}
+                                        </dd>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <dt className="text-muted-foreground">Last Updated</dt>
+                                        <dd className="font-medium text-foreground tabular-nums">
+                                            {new Date(farm.updated_at).toLocaleDateString()}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        </div>
                     </div>
 
-                    <FarmReportModal
-                        open={isFarmReportOpen}
-                        onOpenChange={setIsFarmReportOpen}
-                        farmId={farm.id}
-                        defaultTab={farmReportTab}
-                    />
-
-                    <Dialog open={isEditFarmOpen} onOpenChange={setIsEditFarmOpen}>
-                        <DialogContent className="sm:max-w-md">
-                            <DialogHeader>
-                                <DialogTitle>Edit Farm Details</DialogTitle>
-                                <DialogDescription>
-                                    Changes are automatically tracked in the farm audit log with your user name and timestamp.
-                                </DialogDescription>
-                            </DialogHeader>
-                            <div className="space-y-4 py-2">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="edit_farm_name">Farm Name</Label>
-                                    <Input
-                                        id="edit_farm_name"
-                                        value={editFarmName}
-                                        onChange={(e) => setEditFarmName(e.target.value)}
-                                        placeholder="Enter farm name"
-                                    />
-                                </div>
-                                <div className="flex justify-end gap-2">
-                                    <Button variant="outline" size="sm" onClick={() => setIsEditFarmOpen(false)}>
-                                        Cancel
-                                    </Button>
-                                    <Button
-                                        size="sm"
-                                        disabled={savingFarm || !editFarmName.trim()}
-                                        onClick={handleSaveFarmDetails}
-                                        className="bg-[#003725] text-white hover:bg-[#004d34]"
-                                    >
-                                        {savingFarm ? 'Saving...' : 'Save Changes'}
-                                    </Button>
-                                </div>
-                            </div>
-                        </DialogContent>
-                    </Dialog>
-
-                    {farm.farmer?.id && (
-                        <RsbsaFormModal
-                            farmerId={farm.farmer.id}
-                            open={isRsbsaModalOpen}
-                            onOpenChange={setIsRsbsaModalOpen}
-                        />
-                    )}
-
-                    <div className="grid gap-6 p-6 md:grid-cols-2">
-                        {/* Farmer Information */}
-                        <div className="glass-card rounded-2xl overflow-hidden">
-                            <div className="p-5 space-y-3">
-                                <div className="flex items-center gap-2.5 mb-2">
-                                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20 flex-shrink-0">
-                                        <User className="h-4 w-4" />
-                                    </div>
-                                    <h2 className="text-base font-bold tracking-tight">Farmer Information</h2>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-semibold">
-                                        {farm.farmer.first_name[0]}{farm.farmer.last_name[0]}
+                    {/* Right Content: Farm Parcels Directory */}
+                    <div className="lg:col-span-8">
+                        <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/20 px-5 py-3.5">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                        <MapPin className="h-4 w-4" aria-hidden="true" />
                                     </div>
                                     <div>
-                                        <p className="font-medium">
-                                            {farm.farmer.first_name} {farm.farmer.last_name}
-                                        </p>
-                                        <p className="text-sm text-muted-foreground">
-                                            RSBSA #{farm.farmer.rsbsa_number || 'Not assigned'}
+                                        <h2 className="text-sm font-bold tracking-tight text-foreground">
+                                            Registered Farm Parcels
+                                        </h2>
+                                        <p className="text-xs text-muted-foreground">
+                                            {stats.parcelCount} {stats.parcelCount === 1 ? 'parcel' : 'parcels'} totaling{' '}
+                                            {stats.totalArea.toFixed(2)} hectares
                                         </p>
                                     </div>
                                 </div>
-                                <Separator />
-                                <div className="space-y-2">
-                                    <div className="flex justify-between">
-                                        <span className="text-sm text-muted-foreground">Contact:</span>
-                                        <span className="text-sm font-medium">{farm.farmer.contact_number || 'Not provided'}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-sm text-muted-foreground">Location:</span>
-                                        <span className="text-sm font-medium">
-                                            {[farm.farmer.barangay, farm.farmer.municipality_city].filter(Boolean).join(', ') || 'Not provided'}
-                                        </span>
-                                    </div>
-                                </div>
-                                <Button variant="outline" size="sm" className="w-full mt-2" asChild>
-                                    <Link href={`/admin/farmers/${farm.farmer.id}`}>View Farmer Profile</Link>
-                                </Button>
+                                <Badge variant="secondary" className="rounded-full font-semibold tabular-nums">
+                                    {stats.parcelCount} Total
+                                </Badge>
                             </div>
-                        </div>
 
-                        {/* Farm Statistics */}
-                        <div className="glass-card rounded-2xl overflow-hidden">
-                            <div className="p-5 space-y-3">
-                                <div className="flex items-center gap-2.5 mb-2">
-                                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20 flex-shrink-0">
-                                        <FileText className="h-4 w-4" />
-                                    </div>
-                                    <h2 className="text-base font-bold tracking-tight">Farm Statistics</h2>
-                                </div>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="glass-surface rounded-xl p-3 text-center">
-                                        <p className="text-2xl font-bold text-primary">{farm.farm_parcels?.length || 0}</p>
-                                        <p className="text-xs text-muted-foreground">Total Parcels</p>
-                                    </div>
-                                    <div className="glass-surface rounded-xl p-3 text-center">
-                                        <p className="text-2xl font-bold text-primary">
-                                            {farm.farm_parcels?.reduce((sum, parcel) => sum + (Number(parcel.parcel_size) || 0), 0).toFixed(2) || '0.00'}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">Total Area (ha)</p>
-                                    </div>
-                                </div>
-                                <Separator />
-                                <div className="space-y-2">
-                                    <div className="flex justify-between">
-                                        <span className="text-sm text-muted-foreground">Created:</span>
-                                        <span className="text-sm font-medium">
-                                            {new Date(farm.created_at).toLocaleDateString()}
-                                        </span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-sm text-muted-foreground">Last Updated:</span>
-                                        <span className="text-sm font-medium">
-                                            {new Date(farm.updated_at).toLocaleDateString()}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Farm Parcels */}
-                        <div className="glass-card rounded-2xl overflow-hidden md:col-span-2">
                             <div className="p-5">
-                                <div className="flex items-center gap-2.5 mb-4">
-                                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20 flex-shrink-0">
-                                        <MapPin className="h-4 w-4" />
-                                    </div>
-                                    <h2 className="text-base font-bold tracking-tight">Farm Parcels ({farm.farm_parcels?.length || 0})</h2>
-                                </div>
-                                {farm.farm_parcels && farm.farm_parcels.length > 0 ? (
-                                    <div className="grid gap-4 md:grid-cols-2">
-                                        {farm.farm_parcels.map((parcel, index) => (
-                                            <div key={parcel.id} className="glass-surface rounded-xl p-4 space-y-2">
-                                                <div className="flex items-center justify-between mb-2">
-                                                    <h4 className="font-semibold">
-                                                        Parcel #{parcel.parcel_number || index + 1}
-                                                    </h4>
-                                                    <div className="flex items-center gap-2">
-                                                        <Badge variant="outline">
-                                                            {parcel.farm_type ? parcel.farm_type.replace(/_/g, ' ') : 'Not specified'}
-                                                        </Badge>
-                                                        {parcel.fpid && (
-                                                            <Button 
-                                                                variant="ghost" 
-                                                                size="sm" 
-                                                                className="h-7 w-7 p-0"
-                                                                onClick={() => {
-                                                                    setSelectedParcel(parcel);
-                                                                    setIsQrModalOpen(true);
-                                                                }}
-                                                            >
-                                                                <QrCode className="h-4 w-4" />
-                                                            </Button>
+                                {parcels.length > 0 ? (
+                                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                        {parcels.map((parcel, index) => {
+                                            const parcelArea = Number(parcel.total_farm_area ?? parcel.parcel_size ?? 0);
+                                            const parcelLoc = [parcel.barangay, parcel.city_municipality].filter(Boolean).join(', ');
+                                            return (
+                                                <div
+                                                    key={parcel.id}
+                                                    className="flex flex-col justify-between rounded-2xl border border-border/80 bg-muted/15 p-4 transition-colors hover:border-primary/35 hover:bg-muted/25"
+                                                >
+                                                    <div>
+                                                        <div className="flex items-start justify-between gap-2">
+                                                            <div className="min-w-0">
+                                                                <h3 className="text-sm font-bold text-foreground">
+                                                                    Parcel #{parcel.parcel_number || index + 1}
+                                                                </h3>
+                                                                {parcel.fpid && (
+                                                                    <p className="mt-0.5 font-mono text-[11px] font-medium text-primary">
+                                                                        {parcel.fpid}
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <Badge variant="outline" className="rounded-full text-[11px] capitalize">
+                                                                    {parcel.farm_type ? parcel.farm_type.replace(/_/g, ' ') : 'Unspecified'}
+                                                                </Badge>
+                                                                {parcel.fpid && (
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="outline"
+                                                                        size="sm"
+                                                                        aria-label={`View QR code for parcel ${parcel.parcel_number || index + 1}`}
+                                                                        className="h-7 w-7 rounded-lg bg-background p-0"
+                                                                        onClick={() => openParcelQr(parcel, index)}
+                                                                    >
+                                                                        <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                    </Button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="mt-3.5 grid grid-cols-2 gap-2.5 rounded-xl border border-border/60 bg-background/80 p-3 text-xs">
+                                                            <div>
+                                                                <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                                    Location
+                                                                </span>
+                                                                <p className="mt-0.5 font-medium text-foreground">
+                                                                    {parcelLoc || 'Not specified'}
+                                                                </p>
+                                                            </div>
+                                                            <div>
+                                                                <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                                    Area Size
+                                                                </span>
+                                                                <p className="mt-0.5 font-semibold text-primary tabular-nums">
+                                                                    {parcelArea > 0 ? `${parcelArea.toFixed(2)} ha` : '—'}
+                                                                </p>
+                                                            </div>
+                                                            {parcel.ownership_type && (
+                                                                <div>
+                                                                    <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                                        Ownership
+                                                                    </span>
+                                                                    <p className="mt-0.5 capitalize font-medium text-foreground">
+                                                                        {String(parcel.ownership_type).replace(/_/g, ' ')}
+                                                                    </p>
+                                                                </div>
+                                                            )}
+                                                            {parcel.ownership_document_type && (
+                                                                <div>
+                                                                    <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                                        Document
+                                                                    </span>
+                                                                    <p className="mt-0.5 capitalize font-medium text-foreground">
+                                                                        {String(parcel.ownership_document_type).replace(/_/g, ' ')}
+                                                                    </p>
+                                                                </div>
+                                                            )}
+                                                        </div>
+
+                                                        {(parcel.within_ancestral_domain ||
+                                                            parcel.is_agrarian_reform_beneficiary ||
+                                                            parcel.is_organic_practitioner) && (
+                                                            <div className="mt-3 flex flex-wrap gap-1.5">
+                                                                {parcel.is_organic_practitioner && (
+                                                                    <Badge variant="secondary" className="rounded-full bg-emerald-500/10 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                                                                        Organic Practitioner
+                                                                    </Badge>
+                                                                )}
+                                                                {parcel.within_ancestral_domain && (
+                                                                    <Badge variant="secondary" className="rounded-full bg-amber-500/10 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                                                                        Ancestral Domain
+                                                                    </Badge>
+                                                                )}
+                                                                {parcel.is_agrarian_reform_beneficiary && (
+                                                                    <Badge variant="secondary" className="rounded-full bg-sky-500/10 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                                                                        Agrarian Reform
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                        )}
+
+                                                        {parcel.remarks && (
+                                                            <p className="mt-3 rounded-lg border border-border/50 bg-background/60 px-3 py-2 text-xs text-muted-foreground">
+                                                                <span className="font-semibold text-foreground">Remarks:</span> {parcel.remarks}
+                                                            </p>
                                                         )}
                                                     </div>
                                                 </div>
-                                                
-                                                <div className="space-y-1 text-sm">
-                                                    {(parcel.barangay || parcel.city_municipality) && (
-                                                        <div className="flex items-center gap-2 text-muted-foreground">
-                                                            <MapPin className="h-4 w-4" />
-                                                            <span>
-                                                                {[parcel.barangay, parcel.city_municipality].filter(Boolean).join(', ')}
-                                                            </span>
-                                                        </div>
-                                                    )}
-                                                    
-                                                    {parcel.parcel_size && (
-                                                        <div className="flex items-center gap-2 text-muted-foreground">
-                                                            <FileText className="h-4 w-4" />
-                                                            <span>{parcel.parcel_size} hectares</span>
-                                                        </div>
-                                                    )}
-
-                                                    {parcel.total_farm_area && (
-                                                        <div className="flex items-center gap-2 text-muted-foreground">
-                                                            <Award className="h-4 w-4" />
-                                                            <span>Total Area: {parcel.total_farm_area} hectares</span>
-                                                        </div>
-                                                    )}
-                                                </div>
-
-                                                {(parcel.within_ancestral_domain || parcel.is_agrarian_reform_beneficiary || parcel.is_organic_practitioner) && (
-                                                    <div className="flex flex-wrap gap-1 pt-2">
-                                                        {parcel.within_ancestral_domain && (
-                                                            <Badge variant="secondary" className="text-xs">Ancestral Domain</Badge>
-                                                        )}
-                                                        {parcel.is_agrarian_reform_beneficiary && (
-                                                            <Badge variant="secondary" className="text-xs">Agrarian Reform</Badge>
-                                                        )}
-                                                        {parcel.is_organic_practitioner && (
-                                                            <Badge variant="secondary" className="text-xs">Organic</Badge>
-                                                        )}
-                                                    </div>
-                                                )}
-
-                                                {parcel.remarks && (
-                                                    <div className="pt-2 text-xs text-muted-foreground">
-                                                        <p><strong>Remarks:</strong> {parcel.remarks}</p>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 ) : (
-                                    <div className="flex flex-col items-center gap-2 py-10 text-muted-foreground">
-                                        <MapPin className="h-8 w-8 opacity-20" />
-                                        <p className="text-sm font-medium">No farm parcels registered yet</p>
-                                        <p className="text-xs text-center">Add farm parcels to provide detailed land information</p>
+                                    <div className="flex flex-col items-center justify-center py-14 text-center">
+                                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                                            <MapPin className="h-6 w-6" aria-hidden="true" />
+                                        </div>
+                                        <h3 className="mt-3 text-sm font-semibold text-foreground">
+                                            No farm parcels registered yet
+                                        </h3>
+                                        <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+                                            Add farm parcels under the farmer profile to display detailed land area, location, and ownership records.
+                                        </p>
                                     </div>
                                 )}
                             </div>
@@ -373,56 +512,57 @@ export default function FarmProfile() {
                 </div>
             </div>
 
-            {/* QR Code Modal */}
-            <Dialog open={isQrModalOpen} onOpenChange={setIsQrModalOpen}>
+            <FarmReportModal
+                open={isFarmReportOpen}
+                onOpenChange={setIsFarmReportOpen}
+                farmId={farm.id}
+                defaultTab={farmReportTab}
+            />
+
+            {farm.farmer?.id && (
+                <RsbsaFormModal
+                    farmerId={farm.farmer.id}
+                    open={isRsbsaModalOpen}
+                    onOpenChange={setIsRsbsaModalOpen}
+                />
+            )}
+
+            {/* QR Code Modal (Farm or Parcel) */}
+            <Dialog open={qrTarget !== null} onOpenChange={(open) => !open && setQrTarget(null)}>
                 <DialogContent className="max-w-md">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <QrCode className="h-5 w-5" />
-                            Farm Parcel QR Code
+                            <QrCode className="h-5 w-5 text-primary" aria-hidden="true" />
+                            {qrTarget?.type === 'farm' ? 'Farm QR Code' : 'Farm Parcel QR Code'}
                         </DialogTitle>
                         <DialogDescription>
-                            Scan this QR code to view the farm parcel's public profile
+                            Scan this QR code to open the public {qrTarget?.type === 'farm' ? 'farm' : 'farm parcel'} profile.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="flex flex-col items-center gap-4 py-6">
-                        {selectedParcel?.fpid && (
-                            <>
-                                <div className="bg-white p-6 rounded-lg border-2 border-muted shadow-sm">
-                                    <QRCodeSVG 
-                                        value={`${window.location.origin}/farm-parcel/profile/${selectedParcel.fpid}`}
-                                        size={256}
-                                        level="H"
-                                    />
-                                </div>
-                                <div className="text-center space-y-2">
-                                    <p className="font-semibold text-lg">
-                                        Parcel #{selectedParcel.parcel_number || 'N/A'}
-                                    </p>
-                                    <p className="text-sm text-muted-foreground">
-                                        FPID: {selectedParcel.fpid}
-                                    </p>
-                                    <p className="text-sm text-muted-foreground">
-                                        Farm: {farm.farm_name}
-                                    </p>
-                                    <p className="text-sm text-muted-foreground">
-                                        Owner: {farm.farmer.first_name} {farm.farmer.last_name}
-                                    </p>
-                                </div>
-                                <Button 
-                                    variant="outline" 
-                                    className="w-full"
-                                    onClick={() => {
-                                        const url = `${window.location.origin}/farm-parcel/profile/${selectedParcel.fpid}`;
-                                        window.open(url, '_blank');
-                                    }}
-                                >
-                                    <QrCode className="h-4 w-4 mr-2" />
-                                    Open Public Profile
-                                </Button>
-                            </>
-                        )}
-                    </div>
+                    {qrTarget && (
+                        <div className="flex flex-col items-center gap-4 py-4">
+                            <div className="rounded-xl border border-border bg-white p-5 shadow-xs">
+                                <QRCodeSVG value={qrTarget.url} size={232} level="H" />
+                            </div>
+                            <div className="space-y-1 text-center">
+                                <p className="text-base font-bold text-foreground">{qrTarget.label}</p>
+                                <p className="font-mono text-xs font-semibold text-primary">
+                                    {qrTarget.type === 'farm' ? 'FID' : 'FPID'}: {qrTarget.code}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    Farm FID: {farmFid} • Owner: {farmerFullName}
+                                </p>
+                            </div>
+                            <Button
+                                variant="outline"
+                                className="w-full gap-2"
+                                onClick={() => window.open(qrTarget.url, '_blank', 'noopener,noreferrer')}
+                            >
+                                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                                Open Public Profile
+                            </Button>
+                        </div>
+                    )}
                 </DialogContent>
             </Dialog>
         </AppLayout>

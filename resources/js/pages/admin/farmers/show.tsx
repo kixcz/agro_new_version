@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { RsbsaFormModal } from '@/components/rsbsa-form-modal';
+import { FarmerDocumentsTab, type FarmerDocumentRecord } from '@/components/farmer-documents-tab';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -225,6 +226,7 @@ function CardHeading({
 type ProfileTab =
     | 'overview'
     | 'farms_parcels'
+    | 'documents'
     | 'allocations'
     | 'crop_monitoring'
     | 'crop_damage'
@@ -234,6 +236,7 @@ type ProfileTab =
 const PROFILE_TABS: Array<{ id: ProfileTab; label: string; icon: React.ElementType }> = [
     { id: 'overview', label: 'Overview', icon: LayoutGrid },
     { id: 'farms_parcels', label: 'Farms & Parcels', icon: Leaf },
+    { id: 'documents', label: 'Documents', icon: FileText },
     { id: 'allocations', label: 'Allocations', icon: Package },
     { id: 'crop_monitoring', label: 'Crop Monitoring', icon: LineChart },
     { id: 'crop_damage', label: 'Crop Damage', icon: AlertTriangle },
@@ -1477,6 +1480,15 @@ export default function FarmerProfile() {
                             </div>
                         )}
                     </div>
+                )}
+
+                {/* ─── TAB: DOCUMENTS & SOFT COPIES ─── */}
+                {activeTab === 'documents' && (
+                    <FarmerDocumentsTab
+                        farmerId={farmer.id}
+                        farmerName={fullName}
+                        documents={(farmer.documents || []) as FarmerDocumentRecord[]}
+                    />
                 )}
 
                 {/* ─── TAB 7: ACTIVITY LOG & AUDIT TRAIL ─── */}

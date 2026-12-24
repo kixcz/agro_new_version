@@ -1,31 +1,38 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type CropDamageRecord, type CropDamageRecordItem, type DamageType, type Farm } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
-import { 
-    ArrowLeft, 
-    Calendar, 
-    FileText, 
-    Image as ImageIcon, 
-    Trash2,
-    Plus,
-    MoreHorizontal,
-    Search,
+import {
+    AlertCircle,
+    AlertTriangle,
+    Archive,
+    ArrowLeft,
+    Calendar,
+    CheckCircle2,
+    Clock,
+    ExternalLink,
     Eye,
-    Pencil,
-    X,
-    Upload,
+    FileText,
     FolderOpen,
+    History,
+    Image as ImageIcon,
     LayoutGrid,
     List,
-    Sprout,
-    AlertCircle,
-    History,
     Loader2,
     MapPin,
+    MoreHorizontal,
+    MoreVertical,
+    Pencil,
+    Plus,
+    RotateCcw,
+    Search,
     ShieldAlert,
+    Sprout,
+    Trash2,
+    Upload,
     User,
+    X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CropDamageReportModal } from '@/components/crop-damage-report-modal';
 import { FarmFidSelector } from '@/components/farm-fid-selector';
 import { DamageTypeSelector } from '@/components/damage-type-selector';
@@ -54,7 +61,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { KpiCard } from '@/components/agro-profiler/kpi-card';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -154,23 +160,115 @@ export default function CropDamageRecordDetail({
         return fullName || item.logged_by_user.email || '—';
     };
 
-    const filteredItems = cropDamageRecordItems.filter((item) => {
-        const term = searchTerm.toLowerCase();
-        const loggedByName = getLoggedByName(item).toLowerCase();
-        const matchesSearch = searchTerm === '' || 
-            item.commodity_name.toLowerCase().includes(term) ||
-            item.variety_name.toLowerCase().includes(term) ||
-            item.farm?.fid?.toLowerCase().includes(term) ||
-            item.farm?.farm_name?.toLowerCase().includes(term) ||
-            item.damage_type?.damage_type_name?.toLowerCase().includes(term) ||
-            loggedByName.includes(term) ||
-            item.notes?.toLowerCase().includes(term);
-        
-        const matchesSeverity = filterSeverity === 'all' || item.damage_severity === filterSeverity;
-        const matchesStatus = filterStatus === 'all' || item.status === filterStatus;
-        
-        return matchesSearch && matchesSeverity && matchesStatus;
-    });
+    const getSeverityBadge = (severity?: string) => {
+        switch (severity) {
+            case 'high':
+                return {
+                    label: 'High',
+                    className: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300',
+                    dotClassName: 'bg-red-500',
+                };
+            case 'medium':
+                return {
+                    label: 'Medium',
+                    className: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300',
+                    dotClassName: 'bg-amber-500',
+                };
+            case 'low':
+                return {
+                    label: 'Low',
+                    className: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300',
+                    dotClassName: 'bg-emerald-500',
+                };
+            default:
+                return {
+                    label: severity || 'N/A',
+                    className: 'border-border bg-muted text-muted-foreground',
+                    dotClassName: 'bg-muted-foreground',
+                };
+        }
+    };
+
+    const getStatusBadge = (status?: string) => {
+        switch (status) {
+            case 'verified':
+                return {
+                    label: 'Verified',
+                    className: 'border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300',
+                };
+            case 'closed':
+                return {
+                    label: 'Closed',
+                    className: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300',
+                };
+            case 'pending':
+                return {
+                    label: 'Pending',
+                    className: 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-300',
+                };
+            default:
+                return {
+                    label: status || 'N/A',
+                    className: 'border-border bg-muted text-muted-foreground',
+                };
+        }
+    };
+
+    const kpiStats = useMemo(() => {
+        let verified = 0;
+        let pending = 0;
+        let closed = 0;
+        let highSeverity = 0;
+
+        for (const item of cropDamageRecordItems) {
+            if (item.status === 'verified') verified += 1;
+            else if (item.status === 'pending') pending += 1;
+            else if (item.status === 'closed') closed += 1;
+
+            if (item.damage_severity === 'high') highSeverity += 1;
+        }
+
+        return {
+            total: cropDamageRecordItems.length,
+            verified,
+            pending,
+            closed,
+            highSeverity,
+        };
+    }, [cropDamageRecordItems]);
+
+    const hasActiveFilters = searchTerm.trim() !== '' || filterSeverity !== 'all' || filterStatus !== 'all';
+
+    const clearFilters = () => {
+        setSearchTerm('');
+        setFilterSeverity('all');
+        setFilterStatus('all');
+    };
+
+    const toggleStatusFilter = (status: 'all' | 'verified' | 'pending' | 'closed') => {
+        setFilterStatus((prev) => (prev === status ? 'all' : status));
+    };
+
+    const filteredItems = useMemo(() => {
+        const term = searchTerm.trim().toLowerCase();
+        return cropDamageRecordItems.filter((item) => {
+            const loggedByName = getLoggedByName(item).toLowerCase();
+            const matchesSearch =
+                term === '' ||
+                item.commodity_name.toLowerCase().includes(term) ||
+                item.variety_name.toLowerCase().includes(term) ||
+                item.farm?.fid?.toLowerCase().includes(term) ||
+                item.farm?.farm_name?.toLowerCase().includes(term) ||
+                item.damage_type?.damage_type_name?.toLowerCase().includes(term) ||
+                loggedByName.includes(term) ||
+                item.notes?.toLowerCase().includes(term);
+
+            const matchesSeverity = filterSeverity === 'all' || item.damage_severity === filterSeverity;
+            const matchesStatus = filterStatus === 'all' || item.status === filterStatus;
+
+            return matchesSearch && matchesSeverity && matchesStatus;
+        });
+    }, [cropDamageRecordItems, searchTerm, filterSeverity, filterStatus]);
 
     const handleCreateItem = () => {
         const formDataObj = new FormData();
@@ -252,30 +350,56 @@ export default function CropDamageRecordDetail({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`${cropDamageRecord.name} - Items`} />
             
-            <div className="flex h-full flex-1 flex-col gap-5 rounded-xl p-4 md:p-6">
-                {/* Header */}
-                <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <div className="flex flex-wrap items-center gap-2.5">
-                                <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{cropDamageRecord.name}</h1>
-                                {cropDamageRecord.damage_type?.damage_type_name && (
-                                    <Badge variant="outline" className="text-xs font-semibold">
-                                        {cropDamageRecord.damage_type.damage_type_name}
-                                    </Badge>
-                                )}
+            <div className="flex h-full flex-1 flex-col gap-6 rounded-xl p-4 md:p-6">
+                {/* Elevated Page Header & Bento KPI Strip */}
+                <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-2xs md:p-6">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="flex items-start gap-3.5">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+                                <FolderOpen className="h-6 w-6" aria-hidden="true" />
                             </div>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                <span className="flex items-center gap-1">
-                                    <Calendar className="h-4 w-4" />
-                                    Recorded: {new Date(cropDamageRecord.recorded_date).toLocaleDateString()}
-                                </span>
-                            </p>
+                            <div className="min-w-0 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                                        {cropDamageRecord.name}
+                                    </h1>
+                                    {cropDamageRecord.damage_type?.damage_type_name && (
+                                        <Badge variant="outline" className="rounded-full border-primary/25 bg-primary/5 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                                            {cropDamageRecord.damage_type.damage_type_name}
+                                        </Badge>
+                                    )}
+                                    <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                                        {kpiStats.total.toLocaleString()} {kpiStats.total === 1 ? 'Item' : 'Items'}
+                                    </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <Calendar className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                                        Recorded {new Date(cropDamageRecord.recorded_date).toLocaleDateString(undefined, {
+                                            year: 'numeric',
+                                            month: 'short',
+                                            day: 'numeric',
+                                        })}
+                                    </span>
+                                    {kpiStats.highSeverity > 0 && (
+                                        <span className="inline-flex items-center gap-1.5 font-medium text-red-600 dark:text-red-400">
+                                            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                                            {kpiStats.highSeverity} high severity {kpiStats.highSeverity === 1 ? 'case' : 'cases'}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
                         </div>
+
                         <div className="flex flex-wrap items-center gap-2">
-                            <Button variant="outline" size="sm" onClick={() => router.visit(route('admin.crop-damage-records'))}>
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-9 gap-1.5 rounded-lg"
+                                onClick={() => router.visit(route('admin.crop-damage-records'))}
+                            >
+                                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                                <span>Back</span>
                             </Button>
                             <Button
                                 variant="outline"
@@ -284,10 +408,10 @@ export default function CropDamageRecordDetail({
                                     setFormalReportTab('history');
                                     setIsFormalReportOpen(true);
                                 }}
-                                className="gap-1.5"
+                                className="h-9 gap-1.5 rounded-lg"
                             >
-                                <History className="h-4 w-4" />
-                                Audit History
+                                <History className="h-4 w-4" aria-hidden="true" />
+                                <span>Audit History</span>
                             </Button>
                             <Button
                                 size="sm"
@@ -295,356 +419,630 @@ export default function CropDamageRecordDetail({
                                     setFormalReportTab('config');
                                     setIsFormalReportOpen(true);
                                 }}
-                                className="gap-1.5 bg-[#003725] text-white hover:bg-[#004d34]"
+                                className="h-9 gap-1.5 rounded-lg bg-[#003725] text-white shadow-2xs hover:bg-[#004d34]"
                             >
-                                <FileText className="h-4 w-4" />
-                                Formal Report
+                                <FileText className="h-4 w-4" aria-hidden="true" />
+                                <span>Formal Report</span>
                             </Button>
                             <Button
                                 size="sm"
+                                className="h-9 gap-1.5 rounded-lg font-semibold shadow-2xs"
                                 onClick={() => {
                                     resetFormData();
                                     setIsCreateItemModalOpen(true);
                                 }}
                             >
-                                <Plus className="mr-2 h-4 w-4" />
-                                Add Item
+                                <Plus className="h-4 w-4" aria-hidden="true" />
+                                <span>Add Item</span>
                             </Button>
                         </div>
                     </div>
 
-                    <CropDamageReportModal
-                        recordId={cropDamageRecord.crop_damage_record_id}
-                        recordName={cropDamageRecord.name}
-                        open={isFormalReportOpen}
-                        onOpenChange={setIsFormalReportOpen}
-                        defaultTab={formalReportTab}
-                    />
                     {cropDamageRecord.notes && (
-                        <div className="glass-card rounded-2xl p-4 mt-3">
-                            <p className="text-sm text-muted-foreground leading-relaxed">{cropDamageRecord.notes}</p>
+                        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5">
+                            <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                            <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                                {cropDamageRecord.notes}
+                            </p>
                         </div>
                     )}
-                </div>
 
-                {/* KPI Cards */}
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <KpiCard label="Total Items" value={cropDamageRecordItems.length} icon={FolderOpen} />
-                    <KpiCard label="Verified" value={cropDamageRecordItems.filter(i => i.status === 'verified').length} icon={Eye} />
-                    <KpiCard label="Pending" value={cropDamageRecordItems.filter(i => i.status === 'pending').length} icon={AlertCircle} />
-                    <KpiCard label="Closed" value={cropDamageRecordItems.filter(i => i.status === 'closed').length} icon={FileText} />
-                </div>
-
-                {/* Filters */}
-                <div className="glass-card rounded-2xl p-4">
-                    <div className="flex items-center justify-between gap-4">
-                        <div className="grid gap-4 md:grid-cols-3 flex-1">
-                            <div className="relative">
-                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                <Input
-                                    placeholder="Search items..."
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="pl-9"
-                                />
+                    {/* Interactive Bento KPI Strip */}
+                    <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border/60 pt-5 lg:grid-cols-4">
+                        <button
+                            type="button"
+                            onClick={() => setFilterStatus('all')}
+                            aria-pressed={filterStatus === 'all'}
+                            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left transition-all ${
+                                filterStatus === 'all'
+                                    ? 'border-primary/40 bg-primary/5 ring-1 ring-primary/20'
+                                    : 'border-border/70 bg-muted/25 hover:border-border hover:bg-muted/40'
+                            }`}
+                        >
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Total Items</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                                    {kpiStats.total.toLocaleString()}
+                                </p>
                             </div>
-                            <Select value={filterSeverity} onValueChange={setFilterSeverity}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Filter by severity" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Severities</SelectItem>
-                                    <SelectItem value="low">Low</SelectItem>
-                                    <SelectItem value="medium">Medium</SelectItem>
-                                    <SelectItem value="high">High</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <Select value={filterStatus} onValueChange={setFilterStatus}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Filter by status" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Statuses</SelectItem>
-                                    <SelectItem value="pending">Pending</SelectItem>
-                                    <SelectItem value="verified">Verified</SelectItem>
-                                    <SelectItem value="closed">Closed</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        
-                        <div className="flex items-center gap-2">
-                            <Button
-                                variant={viewMode === 'card' ? 'default' : 'outline'}
-                                size="sm"
-                                onClick={() => setViewMode('card')}
-                            >
-                                <LayoutGrid className="h-4 w-4" />
-                            </Button>
-                            <Button
-                                variant={viewMode === 'list' ? 'default' : 'outline'}
-                                size="sm"
-                                onClick={() => setViewMode('list')}
-                            >
-                                <List className="h-4 w-4" />
-                            </Button>
-                        </div>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                <FolderOpen className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => toggleStatusFilter('verified')}
+                            aria-pressed={filterStatus === 'verified'}
+                            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left transition-all ${
+                                filterStatus === 'verified'
+                                    ? 'border-purple-400/60 bg-purple-500/10 ring-1 ring-purple-500/25'
+                                    : 'border-border/70 bg-muted/25 hover:border-border hover:bg-muted/40'
+                            }`}
+                        >
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Verified</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-purple-600 dark:text-purple-400">
+                                    {kpiStats.verified.toLocaleString()}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => toggleStatusFilter('pending')}
+                            aria-pressed={filterStatus === 'pending'}
+                            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left transition-all ${
+                                filterStatus === 'pending'
+                                    ? 'border-orange-400/60 bg-orange-500/10 ring-1 ring-orange-500/25'
+                                    : 'border-border/70 bg-muted/25 hover:border-border hover:bg-muted/40'
+                            }`}
+                        >
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Pending</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-orange-600 dark:text-orange-400">
+                                    {kpiStats.pending.toLocaleString()}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400">
+                                <Clock className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => toggleStatusFilter('closed')}
+                            aria-pressed={filterStatus === 'closed'}
+                            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left transition-all ${
+                                filterStatus === 'closed'
+                                    ? 'border-sky-400/60 bg-sky-500/10 ring-1 ring-sky-500/25'
+                                    : 'border-border/70 bg-muted/25 hover:border-border hover:bg-muted/40'
+                            }`}
+                        >
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Closed</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-sky-600 dark:text-sky-400">
+                                    {kpiStats.closed.toLocaleString()}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                                <Archive className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                        </button>
                     </div>
                 </div>
 
-                {/* Items Section */}
-                {viewMode === 'card' && (
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        {filteredItems.length === 0 ? (
-                            <div className="col-span-full flex h-64 items-center justify-center">
-                                <div className="glass-card rounded-2xl p-8 text-center">
-                                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary ring-1 ring-primary/20">
-                                        <FileText className="h-6 w-6" />
-                                    </div>
-                                    <h3 className="mt-4 text-lg font-semibold">No items found</h3>
-                                    <p className="text-muted-foreground">Add your first item to this crop damage record</p>
+                <CropDamageReportModal
+                    recordId={cropDamageRecord.crop_damage_record_id}
+                    recordName={cropDamageRecord.name}
+                    open={isFormalReportOpen}
+                    onOpenChange={setIsFormalReportOpen}
+                    defaultTab={formalReportTab}
+                />
+
+                {/* Main Unified Table / Grid Container */}
+                <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">
+                    {/* Integrated Filter & View Toolbar */}
+                    <div className="border-b border-border/70 bg-muted/20 p-4">
+                        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                            <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                                <div className="relative sm:col-span-2">
+                                    <Search
+                                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                    <Input
+                                        aria-label="Search crop damage items"
+                                        placeholder="Search farm FID, commodity, variety, reporter, or notes..."
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        className="h-9 rounded-lg bg-background pl-9 pr-8 text-xs"
+                                    />
+                                    {searchTerm && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSearchTerm('')}
+                                            aria-label="Clear search"
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+                                        >
+                                            <X className="h-3.5 w-3.5" />
+                                        </button>
+                                    )}
                                 </div>
+                                <Select value={filterSeverity} onValueChange={setFilterSeverity}>
+                                    <SelectTrigger aria-label="Filter by severity" className="h-9 rounded-lg bg-background text-xs">
+                                        <SelectValue placeholder="All Severities" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Severities</SelectItem>
+                                        <SelectItem value="high">High Severity</SelectItem>
+                                        <SelectItem value="medium">Medium Severity</SelectItem>
+                                        <SelectItem value="low">Low Severity</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <Select value={filterStatus} onValueChange={setFilterStatus}>
+                                    <SelectTrigger aria-label="Filter by status" className="h-9 rounded-lg bg-background text-xs">
+                                        <SelectValue placeholder="All Statuses" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Statuses</SelectItem>
+                                        <SelectItem value="pending">Pending</SelectItem>
+                                        <SelectItem value="verified">Verified</SelectItem>
+                                        <SelectItem value="closed">Closed</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </div>
-                        ) : (
-                            filteredItems.map((item) => (
-                                <div 
-                                    key={item.crop_damage_record_item_id}
-                                    className="glass-card rounded-2xl p-4 cursor-pointer hover:shadow-lg transition-shadow"
-                                    onClick={() => openViewItemModal(item)}
+
+                            <div className="flex flex-wrap items-center justify-between gap-2.5 xl:justify-end">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs text-muted-foreground tabular-nums">
+                                        Showing <span className="font-semibold text-foreground">{filteredItems.length}</span> of{' '}
+                                        <span className="font-semibold text-foreground">{kpiStats.total}</span>
+                                    </span>
+                                    {hasActiveFilters && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={clearFilters}
+                                            className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+                                        >
+                                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                                            Reset
+                                        </Button>
+                                    )}
+                                </div>
+
+                                <div
+                                    role="group"
+                                    aria-label="View layout"
+                                    className="inline-flex w-fit items-center rounded-lg border border-border bg-background p-0.5"
                                 >
-                                    <div className="flex items-start justify-between">
-                                        <div className="relative h-20 w-20 overflow-hidden rounded-lg">
-                                            {item.photo_path ? (
-                                                <img
-                                                    src={`/storage/${item.photo_path}`}
-                                                    alt="Damage proof"
-                                                    className="h-full w-full object-cover"
-                                                />
-                                            ) : (
-                                                <div className="flex h-full w-full items-center justify-center glass-surface rounded-lg">
-                                                    <ImageIcon className="h-8 w-8 text-muted-foreground" />
-                                                </div>
-                                            )}
-                                        </div>
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                                <Button variant="ghost" size="sm">
-                                                    <MoreHorizontal className="h-4 w-4" />
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem onClick={() => openViewItemModal(item)}>
-                                                    <Eye className="mr-2 h-4 w-4" />
-                                                    View
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => openEditItemModal(item)}>
-                                                    <Pencil className="mr-2 h-4 w-4" />
-                                                    Edit
-                                                </DropdownMenuItem>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem 
-                                                    onClick={() => openDeleteItemModal(item)}
-                                                    className="text-destructive focus:text-destructive"
-                                                >
-                                                    <Trash2 className="mr-2 h-4 w-4" />
-                                                    Delete
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </div>
-                                    <h3 className="mt-3 font-semibold line-clamp-2">
-                                        {item.commodity_name} - {item.variety_name}
-                                    </h3>
-                                    <p className="text-sm text-muted-foreground line-clamp-2">
-                                        FID: {item.farm?.fid || 'No FID'} • {item.damage_type?.damage_type_name || `Type #${item.damage_type_id}`}
-                                    </p>
-                                    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                                        <User className="h-3.5 w-3.5 shrink-0" />
-                                        <span className="truncate">Logged by: {getLoggedByName(item)}</span>
-                                    </p>
-                                    <div className="mt-3 flex items-center justify-between">
-                                        <Badge 
-                                            className={
-                                                item.damage_severity === 'high' 
-                                                    ? 'bg-red-100 text-red-800' 
-                                                    : item.damage_severity === 'medium'
-                                                    ? 'bg-yellow-100 text-yellow-800'
-                                                    : 'bg-green-100 text-green-800'
-                                            }
-                                        >
-                                            {item.damage_severity}
-                                        </Badge>
-                                        <Badge 
-                                            className={
-                                                item.status === 'closed' 
-                                                    ? 'bg-blue-100 text-blue-800' 
-                                                    : item.status === 'verified'
-                                                    ? 'bg-purple-100 text-purple-800'
-                                                    : 'bg-orange-100 text-orange-800'
-                                            }
-                                        >
-                                            {item.status}
-                                        </Badge>
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                    </div>
-                )}
-
-                {/* List View */}
-                {viewMode === 'list' && (
-                    <div className="glass-card rounded-2xl overflow-hidden">
-                        <div className="p-4 pb-3">
-                            <div className="flex items-center gap-3">
-                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
-                                    <List className="h-4 w-4" />
-                                </div>
-                                <div>
-                                    <h2 className="text-sm font-semibold">Crop Damage Record Items</h2>
-                                    <p className="text-xs text-muted-foreground">Detailed list of all crop damage incidents in this folder</p>
+                                    <button
+                                        type="button"
+                                        aria-pressed={viewMode === 'list'}
+                                        onClick={() => setViewMode('list')}
+                                        className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                                            viewMode === 'list'
+                                                ? 'bg-primary text-primary-foreground shadow-2xs'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        }`}
+                                    >
+                                        <List className="h-3.5 w-3.5" aria-hidden="true" />
+                                        <span>List</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-pressed={viewMode === 'card'}
+                                        onClick={() => setViewMode('card')}
+                                        className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                                            viewMode === 'card'
+                                                ? 'bg-primary text-primary-foreground shadow-2xs'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        }`}
+                                    >
+                                        <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                                        <span>Grid</span>
+                                    </button>
                                 </div>
                             </div>
                         </div>
+                    </div>
+
+                    {/* Card Grid View */}
+                    {viewMode === 'card' && (
+                        <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            {filteredItems.length === 0 ? (
+                                <div className="col-span-full flex flex-col items-center justify-center py-14 text-center">
+                                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                                        <FileText className="h-6 w-6" aria-hidden="true" />
+                                    </div>
+                                    <h2 className="mt-3 text-sm font-semibold text-foreground">
+                                        {hasActiveFilters ? 'No matching items found' : 'No crop damage items yet'}
+                                    </h2>
+                                    <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                                        {hasActiveFilters
+                                            ? 'Try adjusting your search keywords or clearing active severity and status filters.'
+                                            : 'Log your first farm crop damage incident inside this record folder.'}
+                                    </p>
+                                    {hasActiveFilters ? (
+                                        <Button size="sm" variant="outline" className="mt-4 gap-1.5" onClick={clearFilters}>
+                                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                                            Clear Filters
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            size="sm"
+                                            className="mt-4 gap-1.5"
+                                            onClick={() => {
+                                                resetFormData();
+                                                setIsCreateItemModalOpen(true);
+                                            }}
+                                        >
+                                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                            Add First Item
+                                        </Button>
+                                    )}
+                                </div>
+                            ) : (
+                                filteredItems.map((item) => {
+                                    const severity = getSeverityBadge(item.damage_severity);
+                                    const status = getStatusBadge(item.status);
+                                    return (
+                                        <article
+                                            key={item.crop_damage_record_item_id}
+                                            className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                                            onClick={() => openViewItemModal(item)}
+                                        >
+                                            {/* Media Preview Header */}
+                                            <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border/60 bg-muted/40">
+                                                {item.photo_path ? (
+                                                    <img
+                                                        src={`/storage/${item.photo_path}`}
+                                                        alt={`${item.commodity_name} ${item.variety_name} damage proof`}
+                                                        loading="lazy"
+                                                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                                    />
+                                                ) : (
+                                                    <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground/70">
+                                                        <ImageIcon className="h-8 w-8" aria-hidden="true" />
+                                                        <span className="text-[11px] font-medium">No photo attached</span>
+                                                    </div>
+                                                )}
+                                                <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
+                                                    <Badge
+                                                        variant="outline"
+                                                        className={`${severity.className} gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shadow-2xs backdrop-blur-xs`}
+                                                    >
+                                                        <span className={`h-1.5 w-1.5 rounded-full ${severity.dotClassName}`} aria-hidden="true" />
+                                                        {severity.label}
+                                                    </Badge>
+                                                    <Badge
+                                                        variant="outline"
+                                                        className={`${status.className} rounded-full px-2.5 py-0.5 text-[11px] font-semibold shadow-2xs backdrop-blur-xs`}
+                                                    >
+                                                        {status.label}
+                                                    </Badge>
+                                                </div>
+                                            </div>
+
+                                            {/* Card Body */}
+                                            <div className="flex flex-1 flex-col p-4">
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div className="min-w-0 flex-1">
+                                                        <span className="inline-block rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                                                            {item.farm?.fid || 'No FID'}
+                                                        </span>
+                                                        <h3 className="mt-1.5 line-clamp-1 text-sm font-bold text-foreground transition-colors group-hover:text-primary">
+                                                            {item.commodity_name}
+                                                            {item.variety_name ? ` — ${item.variety_name}` : ''}
+                                                        </h3>
+                                                        {item.farm?.farm_name && (
+                                                            <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                                                                {item.farm.farm_name}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                                                    <Badge variant="outline" className="rounded-md text-[11px] font-medium">
+                                                        {item.damage_type?.damage_type_name || `Type #${item.damage_type_id}`}
+                                                    </Badge>
+                                                </div>
+
+                                                <div className="mt-3 flex-1 rounded-xl border border-border/60 bg-muted/25 p-2.5">
+                                                    <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                                                        {item.notes || 'No field remarks recorded.'}
+                                                    </p>
+                                                </div>
+
+                                                <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                                                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                                                        <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                                        <span className="truncate">{getLoggedByName(item)}</span>
+                                                    </span>
+                                                    <span className="shrink-0 tabular-nums">
+                                                        {new Date(item.created_at).toLocaleDateString()}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            {/* Card Footer Actions */}
+                                            <div className="flex items-center gap-2 border-t border-border/60 bg-muted/15 px-4 py-2.5">
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="secondary"
+                                                    className="h-8 flex-1 gap-1.5 rounded-lg text-xs font-semibold"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        openViewItemModal(item);
+                                                    }}
+                                                >
+                                                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    Details
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-8 gap-1 rounded-lg bg-background px-2.5 text-xs"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        openEditItemModal(item);
+                                                    }}
+                                                >
+                                                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    Edit
+                                                </Button>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            aria-label={`More actions for ${item.commodity_name}`}
+                                                            className="h-8 w-8 shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                                        >
+                                                            <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem onClick={() => openViewItemModal(item)}>
+                                                            <Eye className="mr-2 h-4 w-4" />
+                                                            View Details
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={() => openEditItemModal(item)}>
+                                                            <Pencil className="mr-2 h-4 w-4" />
+                                                            Edit Item
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem
+                                                            onClick={() => openDeleteItemModal(item)}
+                                                            className="text-destructive focus:text-destructive"
+                                                        >
+                                                            <Trash2 className="mr-2 h-4 w-4" />
+                                                            Delete
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </div>
+                                        </article>
+                                    );
+                                })
+                            )}
+                        </div>
+                    )}
+
+                    {/* List Table View */}
+                    {viewMode === 'list' && (
                         <div className="overflow-x-auto">
                             <Table>
+                                <caption className="sr-only">
+                                    Crop damage record items for {cropDamageRecord.name}
+                                </caption>
                                 <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Photo</TableHead>
-                                        <TableHead>Farm (FID)</TableHead>
-                                        <TableHead>Commodity</TableHead>
-                                        <TableHead>Variety</TableHead>
-                                        <TableHead>Damage Type</TableHead>
-                                        <TableHead>Severity</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead>Logged By</TableHead>
-                                        <TableHead>Notes</TableHead>
-                                        <TableHead className="w-[100px]">Actions</TableHead>
+                                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                                        <TableHead scope="col" className="w-[68px] pl-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Photo
+                                        </TableHead>
+                                        <TableHead scope="col" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Farm (FID)
+                                        </TableHead>
+                                        <TableHead scope="col" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Crop &amp; Variety
+                                        </TableHead>
+                                        <TableHead scope="col" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Damage Type
+                                        </TableHead>
+                                        <TableHead scope="col" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Severity
+                                        </TableHead>
+                                        <TableHead scope="col" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Status
+                                        </TableHead>
+                                        <TableHead scope="col" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Logged By
+                                        </TableHead>
+                                        <TableHead scope="col" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Notes
+                                        </TableHead>
+                                        <TableHead scope="col" className="w-[84px] pr-4 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Actions
+                                        </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {filteredItems.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={10} className="h-24 text-center">
-                                                No items found. Add your first item to this crop damage record.
+                                            <TableCell colSpan={9} className="py-14 text-center">
+                                                <div className="flex flex-col items-center justify-center">
+                                                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                                                        <FileText className="h-5 w-5" aria-hidden="true" />
+                                                    </div>
+                                                    <p className="mt-3 text-sm font-semibold text-foreground">
+                                                        {hasActiveFilters ? 'No matching items found' : 'No crop damage items yet'}
+                                                    </p>
+                                                    <p className="mt-1 text-xs text-muted-foreground">
+                                                        {hasActiveFilters
+                                                            ? 'Adjust your search or clear active filters to view all items.'
+                                                            : 'Add your first item to this crop damage record folder.'}
+                                                    </p>
+                                                    {hasActiveFilters ? (
+                                                        <Button size="sm" variant="outline" className="mt-3.5 gap-1.5" onClick={clearFilters}>
+                                                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                                                            Clear Filters
+                                                        </Button>
+                                                    ) : (
+                                                        <Button
+                                                            size="sm"
+                                                            className="mt-3.5 gap-1.5"
+                                                            onClick={() => {
+                                                                resetFormData();
+                                                                setIsCreateItemModalOpen(true);
+                                                            }}
+                                                        >
+                                                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                                            Add First Item
+                                                        </Button>
+                                                    )}
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     ) : (
-                                        filteredItems.map((item) => (
-                                            <TableRow 
-                                                key={item.crop_damage_record_item_id}
-                                                className="cursor-pointer hover:bg-muted/50"
-                                                onClick={() => openViewItemModal(item)}
-                                            >
-                                                <TableCell>
-                                                    {item.photo_path ? (
-                                                        <div className="relative h-12 w-12 overflow-hidden rounded-md">
-                                                            <img
-                                                                src={`/storage/${item.photo_path}`}
-                                                                alt="Damage proof"
-                                                                className="h-full w-full object-cover"
-                                                            />
-                                                        </div>
-                                                    ) : (
-                                                        <div className="flex h-12 w-12 items-center justify-center rounded-md bg-muted">
-                                                            <ImageIcon className="h-6 w-6 text-muted-foreground" />
-                                                        </div>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="font-medium">
-                                                    <div className="flex flex-col">
-                                                        <span className="font-mono text-xs font-semibold text-foreground">
-                                                            {item.farm?.fid || 'No FID'}
-                                                        </span>
-                                                        {item.farm?.farm_name && (
-                                                            <span className="text-xs text-muted-foreground">
-                                                                {item.farm.farm_name}
-                                                            </span>
+                                        filteredItems.map((item) => {
+                                            const severity = getSeverityBadge(item.damage_severity);
+                                            const status = getStatusBadge(item.status);
+                                            return (
+                                                <TableRow
+                                                    key={item.crop_damage_record_item_id}
+                                                    className="group cursor-pointer transition-colors hover:bg-muted/40"
+                                                    onClick={() => openViewItemModal(item)}
+                                                >
+                                                    <TableCell className="pl-4">
+                                                        {item.photo_path ? (
+                                                            <div className="relative h-11 w-11 overflow-hidden rounded-lg border border-border/60 bg-muted/40">
+                                                                <img
+                                                                    src={`/storage/${item.photo_path}`}
+                                                                    alt={`${item.commodity_name} damage proof`}
+                                                                    loading="lazy"
+                                                                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                                                                />
+                                                            </div>
+                                                        ) : (
+                                                            <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-dashed border-border/70 bg-muted/40 text-muted-foreground">
+                                                                <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                                                            </div>
                                                         )}
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell>{item.commodity_name}</TableCell>
-                                                <TableCell>{item.variety_name}</TableCell>
-                                                <TableCell>
-                                                    <Badge variant="outline">
-                                                        {item.damage_type?.damage_type_name || `Type #${item.damage_type_id}`}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Badge 
-                                                        variant="outline"
-                                                        className={
-                                                            item.damage_severity === 'high' 
-                                                                ? 'bg-red-100 text-red-800' 
-                                                                : item.damage_severity === 'medium'
-                                                                ? 'bg-yellow-100 text-yellow-800'
-                                                                : 'bg-green-100 text-green-800'
-                                                        }
-                                                    >
-                                                        {item.damage_severity}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Badge 
-                                                        variant="outline"
-                                                        className={
-                                                            item.status === 'closed' 
-                                                                ? 'bg-blue-100 text-blue-800' 
-                                                                : item.status === 'verified'
-                                                                ? 'bg-purple-100 text-purple-800'
-                                                                : 'bg-orange-100 text-orange-800'
-                                                        }
-                                                    >
-                                                        {item.status}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <div className="flex items-center gap-1.5 text-xs text-foreground">
-                                                        <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                                                        <span className="max-w-[140px] truncate">{getLoggedByName(item)}</span>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="max-w-xs truncate">
-                                                    {item.notes || '-'}
-                                                </TableCell>
-                                                <TableCell onClick={(e) => e.stopPropagation()}>
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button variant="ghost" size="sm">
-                                                                <MoreHorizontal className="h-4 w-4" />
-                                                            </Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end">
-                                                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                            <DropdownMenuSeparator />
-                                                            <DropdownMenuItem onClick={() => openViewItemModal(item)}>
-                                                                <Eye className="mr-2 h-4 w-4" />
-                                                                View
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem onClick={() => openEditItemModal(item)}>
-                                                                <Pencil className="mr-2 h-4 w-4" />
-                                                                Edit
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuSeparator />
-                                                            <DropdownMenuItem 
-                                                                onClick={() => openDeleteItemModal(item)}
-                                                                className="text-destructive focus:text-destructive"
-                                                            >
-                                                                <Trash2 className="mr-2 h-4 w-4" />
-                                                                Delete
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="flex flex-col">
+                                                            <span className="font-mono text-xs font-semibold text-foreground group-hover:text-primary">
+                                                                {item.farm?.fid || 'No FID'}
+                                                            </span>
+                                                            {item.farm?.farm_name && (
+                                                                <span className="max-w-[180px] truncate text-xs text-muted-foreground">
+                                                                    {item.farm.farm_name}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="flex flex-col">
+                                                            <span className="text-sm font-semibold text-foreground">
+                                                                {item.commodity_name}
+                                                            </span>
+                                                            <span className="text-xs text-muted-foreground">
+                                                                {item.variety_name || '—'}
+                                                            </span>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge variant="outline" className="rounded-md font-medium">
+                                                            {item.damage_type?.damage_type_name || `Type #${item.damage_type_id}`}
+                                                        </Badge>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge
+                                                            variant="outline"
+                                                            className={`${severity.className} gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold`}
+                                                        >
+                                                            <span className={`h-1.5 w-1.5 rounded-full ${severity.dotClassName}`} aria-hidden="true" />
+                                                            {severity.label}
+                                                        </Badge>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge
+                                                            variant="outline"
+                                                            className={`${status.className} rounded-full px-2.5 py-0.5 text-xs font-semibold`}
+                                                        >
+                                                            {status.label}
+                                                        </Badge>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="flex items-center gap-1.5 text-xs text-foreground">
+                                                            <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                                            <span className="max-w-[140px] truncate">{getLoggedByName(item)}</span>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="max-w-[200px]">
+                                                        <span
+                                                            title={item.notes || undefined}
+                                                            className="block truncate text-xs text-muted-foreground"
+                                                        >
+                                                            {item.notes || '—'}
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell className="pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger asChild>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    aria-label={`Actions for ${item.farm?.fid || item.commodity_name}`}
+                                                                    className="h-8 w-8 rounded-lg p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                                                >
+                                                                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                                                                </Button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end">
+                                                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                                <DropdownMenuSeparator />
+                                                                <DropdownMenuItem onClick={() => openViewItemModal(item)}>
+                                                                    <Eye className="mr-2 h-4 w-4" />
+                                                                    View Details
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem onClick={() => openEditItemModal(item)}>
+                                                                    <Pencil className="mr-2 h-4 w-4" />
+                                                                    Edit Item
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuSeparator />
+                                                                <DropdownMenuItem
+                                                                    onClick={() => openDeleteItemModal(item)}
+                                                                    className="text-destructive focus:text-destructive"
+                                                                >
+                                                                    <Trash2 className="mr-2 h-4 w-4" />
+                                                                    Delete
+                                                                </DropdownMenuItem>
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })
                                     )}
                                 </TableBody>
                             </Table>
                         </div>
-                    </div>
-                )}
+                    )}
+                </div>
             </div>
 
             {/* Create Item Modal */}
@@ -1184,207 +1582,205 @@ export default function CropDamageRecordDetail({
 
             {/* View Item Modal */}
             <Dialog open={isViewModalOpen} onOpenChange={setIsViewModalOpen}>
-                <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                        <DialogTitle className="text-2xl font-bold">Crop Damage Record Item Details</DialogTitle>
-                        <DialogDescription>
-                            Comprehensive view of crop damage incident and supporting documentation
-                        </DialogDescription>
-                    </DialogHeader>
-                    
-                    <div className="grid gap-6 py-4">
-                        {/* Photo Section - Full Width at Top */}
-                        <div className="glass-card rounded-2xl overflow-hidden">
-                            <div className="p-4 pb-3">
-                                <div className="flex items-center gap-3">
-                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
-                                        <ImageIcon className="h-4 w-4" />
-                                    </div>
-                                    <h2 className="text-sm font-semibold">Photo Evidence</h2>
+                <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col gap-0 overflow-hidden p-0">
+                    {/* Branded Header */}
+                    <DialogHeader className="border-b border-border/70 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent px-6 py-4 text-left">
+                        <div className="flex flex-wrap items-center justify-between gap-3 pr-6">
+                            <div className="flex min-w-0 items-center gap-3.5">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-white p-1.5 shadow-2xs dark:bg-slate-900">
+                                    <img
+                                        src="/agroprofiler_logo.png"
+                                        alt="AgroProfiler"
+                                        className="h-full w-full object-contain"
+                                    />
+                                </div>
+                                <div className="min-w-0">
+                                    <DialogTitle className="truncate text-lg font-bold tracking-tight">
+                                        {selectedItem?.commodity_name || 'Crop Damage Incident'}
+                                        {selectedItem?.variety_name ? ` — ${selectedItem.variety_name}` : ''}
+                                    </DialogTitle>
+                                    <DialogDescription className="truncate text-xs text-muted-foreground">
+                                        Farm FID:{' '}
+                                        <span className="font-mono font-semibold text-foreground">
+                                            {selectedItem?.farm?.fid || 'No FID'}
+                                        </span>
+                                        {selectedItem?.farm?.farm_name ? ` • ${selectedItem.farm.farm_name}` : ''}
+                                    </DialogDescription>
                                 </div>
                             </div>
-                            {selectedItem?.photo_path ? (
-                                <div className="px-4 pb-4">
-                                    <div className="relative w-full rounded-xl overflow-hidden glass-surface">
-                                        <img
-                                            src={`/storage/${selectedItem.photo_path}`}
-                                            alt="Damage proof"
-                                            className="w-full h-auto object-contain max-h-[500px] mx-auto"
-                                        />
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="px-4 pb-4">
-                                    <div className="flex items-center justify-center h-48 rounded-xl glass-surface border-2 border-dashed">
-                                        <div className="text-center">
-                                            <ImageIcon className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
-                                            <p className="text-muted-foreground">No photo uploaded</p>
-                                        </div>
-                                    </div>
+
+                            {selectedItem && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {(() => {
+                                        const severity = getSeverityBadge(selectedItem.damage_severity);
+                                        const status = getStatusBadge(selectedItem.status);
+                                        return (
+                                            <>
+                                                <Badge
+                                                    variant="outline"
+                                                    className={`${severity.className} gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold`}
+                                                >
+                                                    <span className={`h-1.5 w-1.5 rounded-full ${severity.dotClassName}`} aria-hidden="true" />
+                                                    {severity.label} Severity
+                                                </Badge>
+                                                <Badge
+                                                    variant="outline"
+                                                    className={`${status.className} rounded-full px-2.5 py-0.5 text-xs font-semibold`}
+                                                >
+                                                    {status.label}
+                                                </Badge>
+                                            </>
+                                        );
+                                    })()}
                                 </div>
                             )}
                         </div>
+                    </DialogHeader>
 
-                        {/* Two Column Layout for Details */}
-                        <div className="grid md:grid-cols-2 gap-6">
-                            {/* Left Column - Farm & Crop Information */}
-                            <div className="glass-card rounded-2xl overflow-hidden">
-                                <div className="p-4 pb-3">
-                                    <div className="flex items-center gap-3">
-                                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
-                                            <Sprout className="h-4 w-4" />
+                    {/* Scrollable Split Body */}
+                    <div className="flex-1 overflow-y-auto p-6">
+                        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                            {/* Left Column: Photo Evidence + Record Metadata */}
+                            <div className="space-y-4 lg:col-span-5">
+                                <div className="overflow-hidden rounded-2xl border border-border/80 bg-card">
+                                    <div className="flex items-center justify-between border-b border-border/60 bg-muted/25 px-4 py-2.5">
+                                        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            <ImageIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                                            <span>Photo Evidence</span>
                                         </div>
-                                        <h2 className="text-sm font-semibold">Farm & Crop Information</h2>
+                                        {selectedItem?.photo_path && (
+                                            <a
+                                                href={`/storage/${selectedItem.photo_path}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                                            >
+                                                <span>Full size</span>
+                                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                            </a>
+                                        )}
+                                    </div>
+                                    <div className="p-3">
+                                        {selectedItem?.photo_path ? (
+                                            <div className="overflow-hidden rounded-xl border border-border/60 bg-muted/30">
+                                                <img
+                                                    src={`/storage/${selectedItem.photo_path}`}
+                                                    alt={`${selectedItem.commodity_name} damage proof`}
+                                                    className="mx-auto max-h-72 w-full object-contain"
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 text-center">
+                                                <ImageIcon className="mb-2 h-9 w-9 text-muted-foreground/60" aria-hidden="true" />
+                                                <p className="text-xs font-medium text-muted-foreground">No photo uploaded</p>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
-                                <div className="p-4 pt-0 space-y-4">
-                                    <div>
-                                        <Label className="text-xs text-muted-foreground uppercase tracking-wide">Farm &amp; FID</Label>
-                                        <div className="mt-1 p-3 rounded-xl glass-surface space-y-1">
-                                            <p className="font-mono font-semibold text-sm text-primary">
-                                                {selectedItem?.farm?.fid || 'No FID'}
-                                            </p>
-                                            <p className="text-sm font-medium text-foreground">
+
+                                <div className="rounded-2xl border border-border/80 bg-card p-4">
+                                    <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                        <Calendar className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                                        <span>Audit Metadata</span>
+                                    </div>
+                                    <dl className="space-y-2.5 text-xs">
+                                        <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
+                                            <dt className="text-muted-foreground">Logged By</dt>
+                                            <dd className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                                                <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                                                <span>{getLoggedByName(selectedItem)}</span>
+                                            </dd>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
+                                            <dt className="text-muted-foreground">Recorded At</dt>
+                                            <dd className="font-medium text-foreground tabular-nums">
+                                                {selectedItem ? new Date(selectedItem.created_at).toLocaleString() : 'N/A'}
+                                            </dd>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <dt className="text-muted-foreground">Last Updated</dt>
+                                            <dd className="font-medium text-foreground tabular-nums">
+                                                {selectedItem ? new Date(selectedItem.updated_at).toLocaleString() : 'N/A'}
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </div>
+                            </div>
+
+                            {/* Right Column: Farm, Classification, Notes */}
+                            <div className="space-y-4 lg:col-span-7">
+                                {/* Farm & Crop Details */}
+                                <div className="rounded-2xl border border-border/80 bg-card p-4">
+                                    <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                        <Sprout className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                                        <span>Farm &amp; Crop Details</span>
+                                    </div>
+                                    <div className="space-y-3">
+                                        <div className="rounded-xl border border-border/60 bg-muted/25 p-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="font-mono text-sm font-semibold text-primary">
+                                                    {selectedItem?.farm?.fid || 'No FID'}
+                                                </span>
+                                                {selectedItem?.farm?.farmer?.lfid && (
+                                                    <Badge variant="secondary" className="font-mono text-[10px]">
+                                                        LFID: {selectedItem.farm.farmer.lfid}
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            <p className="mt-1 text-sm font-medium text-foreground">
                                                 {selectedItem?.farm?.farm_name || 'Unnamed Farm'}
                                             </p>
-                                            {selectedItem?.farm?.farmer?.lfid && (
-                                                <p className="text-xs text-muted-foreground">
-                                                    Farmer LFID: {selectedItem.farm.farmer.lfid}
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="rounded-xl border border-border/60 bg-muted/20 px-3 py-2.5">
+                                                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                    Commodity
                                                 </p>
-                                            )}
-                                        </div>
-                                    </div>
-                                    
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <Label className="text-xs text-muted-foreground uppercase tracking-wide">Commodity</Label>
-                                            <p className="font-medium mt-1 text-sm">{selectedItem?.commodity_name || 'N/A'}</p>
-                                        </div>
-                                        <div>
-                                            <Label className="text-xs text-muted-foreground uppercase tracking-wide">Variety</Label>
-                                            <p className="font-medium mt-1 text-sm">{selectedItem?.variety_name || 'N/A'}</p>
+                                                <p className="mt-0.5 text-sm font-semibold text-foreground">
+                                                    {selectedItem?.commodity_name || 'N/A'}
+                                                </p>
+                                            </div>
+                                            <div className="rounded-xl border border-border/60 bg-muted/20 px-3 py-2.5">
+                                                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                    Variety
+                                                </p>
+                                                <p className="mt-0.5 text-sm font-semibold text-foreground">
+                                                    {selectedItem?.variety_name || 'N/A'}
+                                                </p>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            {/* Right Column - Damage Classification */}
-                            <div className="glass-card rounded-2xl overflow-hidden">
-                                <div className="p-4 pb-3">
-                                    <div className="flex items-center gap-3">
-                                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
-                                            <AlertCircle className="h-4 w-4" />
-                                        </div>
-                                        <h2 className="text-sm font-semibold">Damage Classification</h2>
+                                {/* Damage Classification */}
+                                <div className="rounded-2xl border border-border/80 bg-card p-4">
+                                    <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                        <AlertCircle className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                                        <span>Damage Classification</span>
                                     </div>
-                                </div>
-                                <div className="p-4 pt-0 space-y-4">
-                                    <div>
-                                        <Label className="text-xs text-muted-foreground uppercase tracking-wide">Damage Type</Label>
-                                        <div className="mt-1 p-3 rounded-xl glass-surface">
-                                            <p className="font-semibold text-sm">
-                                                {selectedItem?.damage_type?.damage_type_name || `Type ID: ${selectedItem?.damage_type_id}`}
+                                    <div className="rounded-xl border border-border/60 bg-muted/25 p-3">
+                                        <p className="text-sm font-semibold text-foreground">
+                                            {selectedItem?.damage_type?.damage_type_name || `Type ID: ${selectedItem?.damage_type_id}`}
+                                        </p>
+                                        {selectedItem?.damage_type?.damage_category?.damage_category_name && (
+                                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                                Category: {selectedItem.damage_type.damage_category.damage_category_name}
                                             </p>
-                                            {selectedItem?.damage_type?.damage_category?.damage_category_name && (
-                                                <p className="text-xs text-muted-foreground mt-1">
-                                                    Category: {selectedItem.damage_type.damage_category.damage_category_name}
-                                                </p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Notes & Remarks */}
+                                <div className="rounded-2xl border border-border/80 bg-card p-4">
+                                    <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                        <FileText className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                                        <span>Notes &amp; Remarks</span>
+                                    </div>
+                                    <div className="rounded-xl border border-border/60 bg-muted/25 p-3.5">
+                                        <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                                            {selectedItem?.notes || (
+                                                <span className="italic text-muted-foreground">No remarks recorded for this incident.</span>
                                             )}
-                                        </div>
-                                    </div>
-                                    
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <Label className="text-xs text-muted-foreground uppercase tracking-wide">Severity</Label>
-                                            <div className="mt-1">
-                                                <Badge 
-                                                    className={`${
-                                                        selectedItem?.damage_severity === 'high' 
-                                                            ? 'bg-red-100 text-red-800 border-red-200' 
-                                                            : selectedItem?.damage_severity === 'medium'
-                                                            ? 'bg-yellow-100 text-yellow-800 border-yellow-200'
-                                                            : 'bg-green-100 text-green-800 border-green-200'
-                                                    } text-xs px-3 py-1`}
-                                                >
-                                                    {selectedItem?.damage_severity || 'N/A'}
-                                                </Badge>
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <Label className="text-xs text-muted-foreground uppercase tracking-wide">Status</Label>
-                                            <div className="mt-1">
-                                                <Badge 
-                                                    className={`${
-                                                        selectedItem?.status === 'closed' 
-                                                            ? 'bg-blue-100 text-blue-800 border-blue-200' 
-                                                            : selectedItem?.status === 'verified'
-                                                            ? 'bg-purple-100 text-purple-800 border-purple-200'
-                                                            : 'bg-orange-100 text-orange-800 border-orange-200'
-                                                    } text-xs px-3 py-1`}
-                                                >
-                                                    {selectedItem?.status || 'N/A'}
-                                                </Badge>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Notes Section - Full Width */}
-                        {selectedItem?.notes && (
-                            <div className="glass-card rounded-2xl overflow-hidden">
-                                <div className="p-4 pb-3">
-                                    <div className="flex items-center gap-3">
-                                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
-                                            <FileText className="h-4 w-4" />
-                                        </div>
-                                        <h2 className="text-sm font-semibold">Notes & Remarks</h2>
-                                    </div>
-                                </div>
-                                <div className="p-4 pt-0">
-                                    <div className="p-4 rounded-xl glass-surface">
-                                        <p className="text-sm whitespace-pre-wrap leading-relaxed">{selectedItem.notes}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Metadata Section - Compact */}
-                        <div className="glass-card rounded-2xl overflow-hidden">
-                            <div className="p-4 pb-3">
-                                <div className="flex items-center gap-3">
-                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
-                                        <Calendar className="h-4 w-4" />
-                                    </div>
-                                    <h2 className="text-sm font-semibold">Record Metadata</h2>
-                                </div>
-                            </div>
-                            <div className="p-4 pt-0">
-                                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                                    <div>
-                                        <Label className="text-xs text-muted-foreground uppercase tracking-wide">Logged By</Label>
-                                        <p className="font-medium mt-1 text-sm flex items-center gap-1.5">
-                                            <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                                            <span>{getLoggedByName(selectedItem)}</span>
-                                        </p>
-                                    </div>
-                                    <div>
-                                        <Label className="text-xs text-muted-foreground uppercase tracking-wide">Recorded</Label>
-                                        <p className="font-medium mt-1 text-sm">
-                                            {selectedItem ? new Date(selectedItem.created_at).toLocaleDateString() : 'N/A'}
-                                        </p>
-                                    </div>
-                                    <div>
-                                        <Label className="text-xs text-muted-foreground uppercase tracking-wide">Last Updated</Label>
-                                        <p className="font-medium mt-1 text-sm">
-                                            {selectedItem ? new Date(selectedItem.updated_at).toLocaleDateString() : 'N/A'}
-                                        </p>
-                                    </div>
-                                    <div>
-                                        <Label className="text-xs text-muted-foreground uppercase tracking-wide">Created At</Label>
-                                        <p className="font-medium mt-1 text-sm">
-                                            {selectedItem ? new Date(selectedItem.created_at).toLocaleString() : 'N/A'}
                                         </p>
                                     </div>
                                 </div>
@@ -1392,39 +1788,76 @@ export default function CropDamageRecordDetail({
                         </div>
                     </div>
 
-                    <DialogFooter className="gap-2">
-                        <Button variant="outline" onClick={() => setIsViewModalOpen(false)}>
-                            Close
-                        </Button>
-                        <Button 
+                    <DialogFooter className="flex-row items-center justify-between border-t border-border/70 bg-muted/20 px-6 py-3.5 sm:justify-between">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
                             onClick={() => {
+                                if (!selectedItem) return;
                                 setIsViewModalOpen(false);
-                                openEditItemModal(selectedItem!);
+                                openDeleteItemModal(selectedItem);
                             }}
-                            className="gap-2"
                         >
-                            <Pencil className="h-4 w-4" />
-                            Edit Item
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            Delete
                         </Button>
+                        <div className="flex items-center gap-2">
+                            <Button type="button" variant="outline" onClick={() => setIsViewModalOpen(false)}>
+                                Close
+                            </Button>
+                            <Button
+                                type="button"
+                                onClick={() => {
+                                    if (!selectedItem) return;
+                                    setIsViewModalOpen(false);
+                                    openEditItemModal(selectedItem);
+                                }}
+                                className="gap-2"
+                            >
+                                <Pencil className="h-4 w-4" aria-hidden="true" />
+                                Edit Item
+                            </Button>
+                        </div>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
 
             {/* Delete Confirmation Modal */}
             <Dialog open={isDeleteItemModalOpen} onOpenChange={setIsDeleteItemModalOpen}>
-                <DialogContent>
+                <DialogContent className="max-w-md">
                     <DialogHeader>
-                        <DialogTitle>Delete Crop Damage Record Item</DialogTitle>
-                        <DialogDescription>
-                            Are you sure you want to delete this crop damage record item? This action cannot be undone.
-                        </DialogDescription>
+                        <div className="flex items-start gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+                                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+                            </div>
+                            <div className="space-y-1">
+                                <DialogTitle>Delete Crop Damage Item</DialogTitle>
+                                <DialogDescription>
+                                    Are you sure you want to delete this item? This action cannot be undone.
+                                </DialogDescription>
+                            </div>
+                        </div>
                     </DialogHeader>
+                    {selectedItem && (
+                        <div className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs">
+                            <p className="font-semibold text-foreground">
+                                {selectedItem.commodity_name}
+                                {selectedItem.variety_name ? ` — ${selectedItem.variety_name}` : ''}
+                            </p>
+                            <p className="mt-0.5 font-mono text-muted-foreground">
+                                FID: {selectedItem.farm?.fid || 'No FID'}
+                                {selectedItem.farm?.farm_name ? ` • ${selectedItem.farm.farm_name}` : ''}
+                            </p>
+                        </div>
+                    )}
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsDeleteItemModalOpen(false)}>
                             Cancel
                         </Button>
-                        <Button variant="destructive" onClick={handleDeleteItem}>
-                            Delete
+                        <Button variant="destructive" onClick={handleDeleteItem} className="gap-1.5">
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            Delete Item
                         </Button>
                     </DialogFooter>
                 </DialogContent>

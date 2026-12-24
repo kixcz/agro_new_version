@@ -81,6 +81,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/farmers/bulk-delete', [App\Http\Controllers\Admin\FarmerController::class, 'bulkDestroy'])->name('admin.farmers.bulk-delete');
         Route::put('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'update'])->name('admin.farmers.update');
         Route::delete('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'destroy'])->name('admin.farmers.destroy');
+        Route::post('/farmers/{farmer}/documents', [App\Http\Controllers\Admin\FarmerController::class, 'storeDocument'])->name('admin.farmers.documents.store');
+        Route::delete('/farmers/{farmer}/documents/{document}', [App\Http\Controllers\Admin\FarmerController::class, 'destroyDocument'])->name('admin.farmers.documents.destroy');
 
         // RSBSA Enrollment Form (01-2024) Routes
         Route::get('/farmers/{farmer}/rsbsa-form', [App\Http\Controllers\Admin\RsbsaFormController::class, 'data'])->name('admin.farmers.rsbsa-form.data');

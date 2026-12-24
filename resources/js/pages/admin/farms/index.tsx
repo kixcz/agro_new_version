@@ -44,7 +44,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-type SortField = 'farm_name' | 'farmer_name' | 'parcel_count' | 'created_at';
+type SortField = 'fid' | 'farmer_name' | 'parcel_count' | 'created_at';
 type SortOrder = 'asc' | 'desc';
 
 interface FarmAnalytics {
@@ -73,7 +73,7 @@ interface FarmsProps {
 export default function FarmsIndex({ farms, analytics }: FarmsProps) {
     const [dateRange, setDateRange] = useState<DateRange | null>(analytics.date_range);
     const [searchTerm, setSearchTerm] = useState('');
-    const [sortField, setSortField] = useState<SortField>('farm_name');
+    const [sortField, setSortField] = useState<SortField>('fid');
     const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
     const [filterFarmer, setFilterFarmer] = useState<string>('all');
     const [isQrModalOpen, setIsQrModalOpen] = useState(false);
@@ -140,7 +140,7 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
             const term = searchTerm.toLowerCase();
             result = result.filter(
                 (farm) =>
-                    farm.farm_name.toLowerCase().includes(term) ||
+                    (farm.fid || '').toLowerCase().includes(term) ||
                     farm.farmer.first_name.toLowerCase().includes(term) ||
                     farm.farmer.last_name.toLowerCase().includes(term)
             );
@@ -156,8 +156,8 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
             let comparison = 0;
             
             switch (sortField) {
-                case 'farm_name':
-                    comparison = a.farm_name.localeCompare(b.farm_name);
+                case 'fid':
+                    comparison = (a.fid || `FARM-${a.id}`).localeCompare(b.fid || `FARM-${b.id}`);
                     break;
                 case 'farmer_name':
                     const aName = `${a.farmer.first_name} ${a.farmer.last_name}`;
@@ -240,9 +240,9 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
     };
 
     const handleExportCsv = () => {
-        const headers = ['ID', 'FID', 'Farm Name', 'Farmer', 'Parcels', 'Created'];
+        const headers = ['ID', 'FID', 'Farmer', 'Parcels', 'Created'];
         const rows = filteredFarms.map((f: any) => [
-            f.id, f.fid || '', f.farm_name, `${f.farmer.first_name} ${f.farmer.last_name}`,
+            f.id, f.fid || `FARM-${f.id}`, `${f.farmer.first_name} ${f.farmer.last_name}`,
             f.farm_parcels_count || 0, new Date(f.created_at).toLocaleDateString(),
         ]);
         exportToCsv('farms', headers, rows);
@@ -401,7 +401,7 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                             <div className="relative max-w-sm flex-1">
                                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                 <Input
-                                    placeholder="Search farm name, FID, or farmer..."
+                                    placeholder="Search FID or farmer..."
                                     value={searchTerm}
                                     onChange={(e) => handleSearch(e.target.value)}
                                     className="h-9 rounded-lg bg-background pl-9 text-xs"
@@ -522,11 +522,11 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                                             <LandPlot className="h-5 w-5" />
                                                         </div>
                                                         <div className="min-w-0 flex-1">
-                                                            <h3 className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-primary">
-                                                                {farm.farm_name}
-                                                            </h3>
-                                                            <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                                                            <h3 className="truncate font-mono text-sm font-bold text-foreground transition-colors group-hover:text-primary">
                                                                 {farm.fid || `FARM-${farm.id}`}
+                                                            </h3>
+                                                            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                                                                Farm ID #{farm.id}
                                                             </p>
                                                         </div>
                                                     </div>
@@ -634,8 +634,8 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                             <TableHeader>
                                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                                     <TableHead className="pl-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                        <Button variant="ghost" size="sm" onClick={() => handleSort('farm_name')} className="-ml-3 h-8 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground">
-                                            Farm
+                                        <Button variant="ghost" size="sm" onClick={() => handleSort('fid')} className="-ml-3 h-8 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground">
+                                            Farm (FID)
                                             <ArrowUpDown className="ml-1.5 h-3.5 w-3.5" />
                                         </Button>
                                     </TableHead>
@@ -678,8 +678,8 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                                         <LandPlot className="h-4 w-4" />
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">{farm.farm_name}</p>
-                                                        <p className="truncate font-mono text-[11px] text-muted-foreground">{farm.fid || 'N/A'}</p>
+                                                        <p className="truncate font-mono text-sm font-semibold text-foreground group-hover:text-primary">{farm.fid || `FARM-${farm.id}`}</p>
+                                                        <p className="truncate text-[11px] text-muted-foreground">Farm ID #{farm.id}</p>
                                                     </div>
                                                 </div>
                                             </TableCell>
@@ -894,11 +894,8 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                     />
                                 </div>
                                 <div className="text-center space-y-2">
-                                    <p className="font-semibold text-lg">
-                                        {selectedFarm.farm_name}
-                                    </p>
-                                    <p className="text-sm text-muted-foreground">
-                                        FID: {selectedFarm.fid}
+                                    <p className="font-mono font-semibold text-lg">
+                                        {selectedFarm.fid}
                                     </p>
                                     <p className="text-sm text-muted-foreground">
                                         Owner: {selectedFarm.farmer.first_name} {selectedFarm.farmer.last_name}

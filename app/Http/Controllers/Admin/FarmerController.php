@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\Commodity;
 use App\Models\Farmer;
+use App\Models\FarmerDocument;
 use App\Models\Farm;
 use App\Models\Organization;
 use App\Models\Program;
@@ -18,6 +19,7 @@ use App\Services\QrCodeGenerator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -92,7 +94,7 @@ class FarmerController extends Controller
             'agriYouthLivelihood',
             'income',
             'farms.farmParcels',
-            'documents',
+            'documents.uploadedBy',
             'memberships.organization',
             'cropRotations',
             'farmerAssignments',
@@ -694,5 +696,99 @@ class FarmerController extends Controller
             'emergency_contact_extension_name' => 'nullable|string|max:255',
             'emergency_contact_number' => 'nullable|string|max:20',
         ];
+    }
+
+    /**
+     * Store a scanned or soft-copy document for a farmer.
+     */
+    public function storeDocument(Request $request, Farmer $farmer): RedirectResponse
+    {
+        $validated = $request->validate([
+            'id_type' => 'required|string|max:120',
+            'document_name' => 'required|string|max:255',
+            'id_number' => 'nullable|string|max:120',
+            'notes' => 'nullable|string|max:1000',
+            'file' => 'required|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
+        ]);
+
+        $file = $request->file('file');
+        $path = $file->store("farmer-documents/{$farmer->id}", 'public');
+
+        $document = FarmerDocument::create([
+            'farmer_id' => $farmer->id,
+            'id_type' => $validated['id_type'],
+            'document_name' => $validated['document_name'],
+            'id_number' => $validated['id_number'] ?? null,
+            'file_path' => $path,
+            'original_filename' => $file->getClientOriginalName(),
+            'mime_type' => $file->getMimeType(),
+            'file_size' => $file->getSize(),
+            'notes' => $validated['notes'] ?? null,
+            'uploaded_by' => $request->user()?->id,
+        ]);
+
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+
+        AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => 'created',
+            'module' => 'farmers',
+            'model_type' => Farmer::class,
+            'model_id' => $farmer->id,
+            'old_values' => null,
+            'new_values' => [
+                'document_id' => $document->id,
+                'document_type' => $document->id_type,
+                'document_name' => $document->document_name,
+            ],
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} uploaded document \"{$document->document_name}\" ({$document->id_type}) for farmer #{$farmer->id}",
+        ]);
+
+        return back()->with('success', 'Document uploaded successfully.');
+    }
+
+    /**
+     * Delete a farmer's stored document.
+     */
+    public function destroyDocument(Request $request, Farmer $farmer, FarmerDocument $document): RedirectResponse
+    {
+        if ((int) $document->farmer_id !== (int) $farmer->id) {
+            abort(404);
+        }
+
+        $docName = $document->document_name ?: $document->original_filename ?: $document->id_type;
+        $docType = $document->id_type;
+
+        if ($document->file_path && Storage::disk('public')->exists($document->file_path)) {
+            Storage::disk('public')->delete($document->file_path);
+        }
+
+        $document->delete();
+
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+
+        AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => 'deleted',
+            'module' => 'farmers',
+            'model_type' => Farmer::class,
+            'model_id' => $farmer->id,
+            'old_values' => [
+                'document_type' => $docType,
+                'document_name' => $docName,
+            ],
+            'new_values' => null,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} removed document \"{$docName}\" ({$docType}) from farmer #{$farmer->id}",
+        ]);
+
+        return back()->with('success', 'Document deleted successfully.');
     }
 }

@@ -25,7 +25,7 @@ class FarmController extends Controller
         // Search filter
         if ($search = $request->get('search')) {
             $query->where(function($q) use ($search) {
-                $q->where('farm_name', 'like', "%{$search}%")
+                $q->where('fid', 'like', "%{$search}%")
                   ->orWhereHas('farmer', function($q) use ($search) {
                       $q->where('first_name', 'like', "%{$search}%")
                         ->orWhere('last_name', 'like', "%{$search}%");
@@ -39,10 +39,10 @@ class FarmController extends Controller
         }
 
         // Sorting
-        $sortField = $request->get('sort', 'farm_name');
+        $sortField = $request->get('sort', 'fid');
         $sortOrder = $request->get('order', 'asc');
         
-        if (in_array($sortField, ['farm_name', 'created_at'])) {
+        if (in_array($sortField, ['fid', 'created_at'])) {
             $query->orderBy($sortField, $sortOrder);
         } elseif ($sortField === 'farmer_name') {
             $query->join('farmers', 'farms.farmer_id', '=', 'farmers.id')
@@ -278,7 +278,7 @@ class FarmController extends Controller
         $farmId = $request->integer('farm_id') ?: null;
         $rows = $this->buildFarmReportRows($farmId);
 
-        $defaultColumns = ['fid', 'farm_name', 'farmer_name', 'rsbsa_number', 'location', 'parcel_count', 'total_area', 'ownership_type'];
+        $defaultColumns = ['fid', 'farmer_name', 'rsbsa_number', 'location', 'parcel_count', 'total_area', 'ownership_type'];
         $columnsParam = $request->get('columns');
         $selectedColumns = is_string($columnsParam) && trim($columnsParam) !== ''
             ? array_values(array_filter(explode(',', $columnsParam)))
@@ -334,7 +334,7 @@ class FarmController extends Controller
 
     protected function buildFarmReportRows(?int $farmId = null): array
     {
-        $query = Farm::with(['farmer', 'farmParcels'])->orderBy('farm_name');
+        $query = Farm::with(['farmer', 'farmParcels'])->orderBy('fid');
         if ($farmId) {
             $query->where('id', $farmId);
         }
