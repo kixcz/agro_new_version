@@ -118,7 +118,12 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/farms/report/preview', [App\Http\Controllers\Admin\FarmController::class, 'reportPreview'])->name('admin.farms.report.preview');
         Route::get('/farms/report/print', [App\Http\Controllers\Admin\FarmController::class, 'printReport'])->name('admin.farms.report.print');
         Route::get('/farms/{farm}', [App\Http\Controllers\Admin\FarmController::class, 'show'])->name('admin.farms.show');
+        Route::post('/farmers/{farmer}/farms', [App\Http\Controllers\Admin\FarmController::class, 'store'])->name('admin.farmers.farms.store');
         Route::put('/farms/{farm}', [App\Http\Controllers\Admin\FarmController::class, 'update'])->name('admin.farms.update');
+        Route::delete('/farms/{farm}', [App\Http\Controllers\Admin\FarmController::class, 'destroy'])->name('admin.farms.destroy');
+        Route::post('/farms/{farm}/parcels', [App\Http\Controllers\Admin\FarmController::class, 'storeParcel'])->name('admin.farms.parcels.store');
+        Route::put('/farms/{farm}/parcels/{parcel}', [App\Http\Controllers\Admin\FarmController::class, 'updateParcel'])->name('admin.farms.parcels.update');
+        Route::delete('/farms/{farm}/parcels/{parcel}', [App\Http\Controllers\Admin\FarmController::class, 'destroyParcel'])->name('admin.farms.parcels.destroy');
 
         // Program Routes
         Route::get('/programs', [App\Http\Controllers\Admin\ProgramController::class, 'index'])->name('admin.programs');

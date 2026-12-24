@@ -515,10 +515,34 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                                     Selected
                                                 </div>
                                             )}
+                                            {/* Farm Photo Banner */}
+                                            <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border/60 bg-muted/35">
+                                                {farm.photo_path ? (
+                                                    <img
+                                                        src={`/storage/${farm.photo_path}`}
+                                                        alt={`Farm ${farm.fid || farm.id}`}
+                                                        loading="lazy"
+                                                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                                    />
+                                                ) : (
+                                                    <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground/60">
+                                                        <LandPlot className="h-7 w-7" aria-hidden="true" />
+                                                        <span className="text-[10px] font-medium">No farm photo</span>
+                                                    </div>
+                                                )}
+                                                {farm.latitude != null && farm.longitude != null && (
+                                                    <div className="pointer-events-none absolute bottom-2 left-2">
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-foreground shadow-2xs backdrop-blur-xs">
+                                                            <MapPin className="h-2.5 w-2.5 text-primary" aria-hidden="true" />
+                                                            {Number(farm.latitude).toFixed(4)}, {Number(farm.longitude).toFixed(4)}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
                                             <div className="p-4">
                                                 <div className="flex items-start justify-between gap-2">
                                                     <div className="flex min-w-0 flex-1 items-center gap-3">
-                                                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                                                             <LandPlot className="h-5 w-5" />
                                                         </div>
                                                         <div className="min-w-0 flex-1">
@@ -526,7 +550,7 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                                                 {farm.fid || `FARM-${farm.id}`}
                                                             </h3>
                                                             <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                                                                Farm ID #{farm.id}
+                                                                {farm.location || `Farm ID #${farm.id}`}
                                                             </p>
                                                         </div>
                                                     </div>
@@ -674,12 +698,28 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                         >
                                             <TableCell className="pl-4">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                                                        <LandPlot className="h-4 w-4" />
-                                                    </div>
+                                                    {farm.photo_path ? (
+                                                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-border/60 bg-muted/40">
+                                                            <img
+                                                                src={`/storage/${farm.photo_path}`}
+                                                                alt={`Farm ${farm.fid || farm.id}`}
+                                                                loading="lazy"
+                                                                className="h-full w-full object-cover"
+                                                            />
+                                                        </div>
+                                                    ) : (
+                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                                            <LandPlot className="h-4 w-4" />
+                                                        </div>
+                                                    )}
                                                     <div className="min-w-0">
                                                         <p className="truncate font-mono text-sm font-semibold text-foreground group-hover:text-primary">{farm.fid || `FARM-${farm.id}`}</p>
-                                                        <p className="truncate text-[11px] text-muted-foreground">Farm ID #{farm.id}</p>
+                                                        <p className="truncate text-[11px] text-muted-foreground">
+                                                            {farm.location || `Farm ID #${farm.id}`}
+                                                            {farm.latitude != null && farm.longitude != null
+                                                                ? ` • ${Number(farm.latitude).toFixed(4)}, ${Number(farm.longitude).toFixed(4)}`
+                                                                : ''}
+                                                        </p>
                                                     </div>
                                                 </div>
                                             </TableCell>

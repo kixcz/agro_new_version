@@ -46,6 +46,8 @@ import {
 import { useMemo, useState } from 'react';
 import { RsbsaFormModal } from '@/components/rsbsa-form-modal';
 import { FarmerDocumentsTab, type FarmerDocumentRecord } from '@/components/farmer-documents-tab';
+import { FarmerParcelsMap } from '@/components/farmer-parcels-map';
+import { FarmerFarmsParcelsTab } from '@/components/farmer-farms-parcels-tab';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -175,12 +177,12 @@ function KvRow({
     badge?: boolean;
 }) {
     return (
-        <div className="grid grid-cols-[135px_1fr] items-center gap-2 py-2 text-xs border-b border-slate-100 last:border-0 dark:border-slate-800/70">
-            <span className="font-medium text-slate-500 dark:text-slate-400">{label}</span>
+        <div className="grid grid-cols-[135px_1fr] items-center gap-2 border-b border-border/50 py-2.5 text-xs last:border-0">
+            <span className="font-medium text-muted-foreground">{label}</span>
             {badge ? (
                 <div>{value}</div>
             ) : (
-                <span className="font-bold text-slate-900 dark:text-slate-100 break-words">
+                <span className="break-words font-semibold text-foreground">
                     {value && value !== '' ? value : '—'}
                 </span>
             )}
@@ -200,21 +202,21 @@ function CardHeading({
     onAction?: () => void;
 }) {
     return (
-        <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
-                    <Icon className="h-4 w-4" />
+        <div className="mb-3.5 flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+            <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
+                <h3 className="text-sm font-bold tracking-tight text-foreground">{title}</h3>
             </div>
             {actionLabel && onAction && (
                 <button
                     type="button"
                     onClick={onAction}
-                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
                 >
                     <span>{actionLabel}</span>
-                    <ArrowRight className="h-3 w-3" />
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
                 </button>
             )}
         </div>
@@ -457,80 +459,85 @@ export default function FarmerProfile() {
         return list;
     }, [profile, farmer]);
 
+    const documentsCount = (farmer.documents || []).length;
+
+    const tabCounts: Partial<Record<ProfileTab, number>> = {
+        farms_parcels: totalFarms,
+        documents: documentsCount,
+        allocations: allocationHistory.length,
+        crop_monitoring: cropMonitoringReports.length,
+        crop_damage: cropDamageHistory.length,
+        points_history: pointsHistory.length,
+    };
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`${fullName} — Farmer Profile`} />
 
-            <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 pb-8">
-                {/* ─── 1. Page Title Header ─── */}
-                <div className="px-1">
-                    <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 md:text-3xl dark:text-white">
-                        Farmer Profile
-                    </h1>
-                    <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                        View and manage the farmer&apos;s information, farms, programs, and activities.
-                    </p>
-                </div>
-
-                {/* ─── 2. Farmer Identity Banner Card ─── */}
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
-                    {/* Top Row: Back Link + Action Buttons */}
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-slate-800">
-                        <Link
-                            href="/admin/farmers"
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-emerald-700 dark:text-slate-300"
-                        >
-                            <ArrowLeft className="h-3.5 w-3.5" />
-                            <span>Back to Farmers</span>
-                        </Link>
+            <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5 p-4 pb-10 md:p-6">
+                {/* ─── 1. Elevated Farmer Identity Hero & Bento KPI Card ─── */}
+                <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">
+                    {/* Top Utility & Actions Bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/20 px-5 py-3">
+                        <div className="flex items-center gap-2.5">
+                            <Button variant="ghost" size="sm" className="-ml-2 h-8 gap-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground" asChild>
+                                <Link href="/admin/farmers">
+                                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Back to Farmers</span>
+                                </Link>
+                            </Button>
+                            <span className="hidden h-4 w-px bg-border sm:inline-block" aria-hidden="true" />
+                            <StatusPill status={(farmer as any).registration_status || 'active'} />
+                        </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                            <Link href={`/admin/farmers?edit=${farmer.id}`}>
-                                <Button
-                                    size="sm"
-                                    variant="default"
-                                    className="h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold"
-                                >
-                                    <Pencil className="h-3.5 w-3.5" />
+                            <Button size="sm" variant="default" className="h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold shadow-2xs" asChild>
+                                <Link href={`/admin/farmers?edit=${farmer.id}`}>
+                                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                                     <span>Edit Profile</span>
-                                </Button>
-                            </Link>
+                                </Link>
+                            </Button>
 
                             {farmer.lfid && (
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="h-8 gap-1.5 rounded-lg text-xs font-semibold"
+                                    className="h-8 gap-1.5 rounded-lg bg-background text-xs font-semibold"
                                     onClick={() => window.open(`${window.location.origin}/farmer/profile/${farmer.lfid}`, '_blank')}
                                 >
-                                    <QrCode className="h-3.5 w-3.5" />
-                                    <span>QR Profile</span>
+                                    <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span className="hidden sm:inline">QR Profile</span>
                                 </Button>
                             )}
 
                             <Button
                                 size="sm"
                                 onClick={() => setIsRsbsaModalOpen(true)}
-                                className="h-8 gap-1.5 rounded-lg bg-[#003725] px-3 text-xs font-semibold text-white hover:bg-[#004d34]"
+                                className="h-8 gap-1.5 rounded-lg bg-[#003725] px-3 text-xs font-semibold text-white shadow-2xs hover:bg-[#004d34]"
                             >
-                                <FileText className="h-3.5 w-3.5" />
+                                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                                 <span>RSBSA Form</span>
                             </Button>
 
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-8 gap-1.5 rounded-lg text-xs font-semibold"
+                                className="h-8 gap-1.5 rounded-lg bg-background text-xs font-semibold"
                                 onClick={() => window.print()}
                             >
-                                <Printer className="h-3.5 w-3.5" />
-                                <span>Print</span>
+                                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span className="hidden sm:inline">Print</span>
                             </Button>
 
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" size="sm" className="h-8 w-8 rounded-lg p-0">
-                                        <MoreHorizontal className="h-4 w-4" />
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        aria-label="More farmer actions"
+                                        className="h-8 w-8 rounded-lg bg-background p-0"
+                                    >
+                                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
@@ -553,663 +560,449 @@ export default function FarmerProfile() {
                         </div>
                     </div>
 
-                    {/* Main Identity Row */}
-                    <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-                        {/* Left: Avatar + Name + RSBSA + Pills */}
-                        <div className="flex items-center gap-4">
-                            <div className="relative shrink-0">
-                                <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-emerald-700 text-2xl font-extrabold text-white shadow-sm ring-2 ring-emerald-600/20">
-                                    {farmer.picture_id ? (
-                                        <img src={farmer.picture_id} alt={fullName} className="h-full w-full object-cover" />
-                                    ) : (
-                                        initials
-                                    )}
-                                </div>
-                                <span
-                                    className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-sm shadow-2xs dark:border-slate-700 dark:bg-slate-800"
-                                    title={`Tier: ${tier.label}`}
-                                >
-                                    {tier.emoji}
-                                </span>
-                            </div>
-
-                            <div className="min-w-0 space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <h2 className="text-xl font-extrabold tracking-tight text-slate-900 md:text-2xl dark:text-white">
-                                        {fullName}
-                                    </h2>
-                                    <span
-                                        className={cn(
-                                            'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold',
-                                            tier.bg,
-                                            tier.border,
-                                            tier.color,
+                    {/* Identity Main Section */}
+                    <div className="p-5 md:p-6">
+                        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="flex items-start gap-4 sm:items-center">
+                                <div className="relative shrink-0">
+                                    <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-primary text-2xl font-extrabold text-primary-foreground shadow-sm ring-2 ring-primary/20">
+                                        {farmer.picture_id ? (
+                                            <img src={farmer.picture_id} alt={fullName} className="h-full w-full object-cover" />
+                                        ) : (
+                                            initials
                                         )}
+                                    </div>
+                                    <span
+                                        className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-sm shadow-2xs"
+                                        title={`Tier: ${tier.label}`}
                                     >
-                                        <span>{tier.emoji}</span>
-                                        <span>{tier.label}</span>
+                                        {tier.emoji}
                                     </span>
                                 </div>
 
-                                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                                    <span>RSBSA:</span>
-                                    <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
-                                        {farmer.rsbsa_number || farmer.lfid || 'Not assigned'}
-                                    </span>
-                                    {(farmer.rsbsa_number || farmer.lfid) && (
-                                        <button
-                                            type="button"
-                                            onClick={handleCopyRsbsa}
-                                            className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
-                                            title="Copy ID"
-                                        >
-                                            {copiedRsbsa ? (
-                                                <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                            ) : (
-                                                <Copy className="h-3.5 w-3.5" />
-                                            )}
-                                        </button>
-                                    )}
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                                    {(profile.sex || farmer.sex) && (
-                                        <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                            {capWords(profile.sex || farmer.sex)}
-                                        </span>
-                                    )}
-                                    {(profile.civil_status || farmer.civil_status) && (
-                                        <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                            {capWords(profile.civil_status || farmer.civil_status)}
-                                        </span>
-                                    )}
-                                    {specialClassifications.map((cls) => (
+                                <div className="min-w-0 space-y-2">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                                            {fullName}
+                                        </h1>
                                         <span
-                                            key={cls}
-                                            className="rounded-md bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300"
+                                            className={cn(
+                                                'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold',
+                                                tier.bg,
+                                                tier.border,
+                                                tier.color,
+                                            )}
                                         >
-                                            {cls}
+                                            <span>{tier.emoji}</span>
+                                            <span>{tier.label}</span>
                                         </span>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
+                                    </div>
 
-                        {/* Right: Quick Metadata & Farm Stats Strip */}
-                        <div className="flex flex-wrap items-center gap-4 border-t border-slate-100 pt-4 xl:border-t-0 xl:pt-0 dark:border-slate-800">
-                            {/* Gender */}
-                            <div className="flex items-center gap-2.5 pr-3">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                    <User className="h-4 w-4" />
-                                </div>
-                                <div>
-                                    <p className="text-xs font-bold text-slate-900 dark:text-white">
-                                        {capWords(profile.sex || farmer.sex)}
-                                    </p>
-                                    <p className="text-[11px] text-slate-500">Gender</p>
-                                </div>
-                            </div>
-
-                            <div className="hidden h-8 w-px bg-slate-200 sm:block dark:bg-slate-800" />
-
-                            {/* Birthdate + Age */}
-                            <div className="flex items-center gap-2.5 pr-3">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                    <Calendar className="h-4 w-4" />
-                                </div>
-                                <div>
-                                    <p className="text-xs font-bold text-slate-900 dark:text-white">{dobFormatted}</p>
-                                    <p className="text-[11px] text-slate-500">
-                                        {age !== null ? `(${age} years old)` : 'Birthdate'}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="hidden h-8 w-px bg-slate-200 sm:block dark:bg-slate-800" />
-
-                            {/* Location */}
-                            <div className="flex items-center gap-2.5 pr-3">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                    <MapPin className="h-4 w-4" />
-                                </div>
-                                <div>
-                                    <p className="text-xs font-bold text-slate-900 dark:text-white">
-                                        {address.barangay || farmer.barangay || 'Poblacion'},
-                                    </p>
-                                    <p className="text-[11px] text-slate-500">
-                                        {address.municipality_city || farmer.municipality_city || 'Digos City'}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="hidden h-8 w-px bg-slate-200 lg:block dark:bg-slate-800" />
-
-                            {/* Farms Count */}
-                            <div className="flex items-center gap-2.5 pr-2">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                    <Sprout className="h-4 w-4" />
-                                </div>
-                                <div>
-                                    <p className="text-sm font-extrabold text-slate-900 dark:text-white">{totalFarms}</p>
-                                    <p className="text-[11px] text-slate-500">Farms</p>
-                                </div>
-                            </div>
-
-                            {/* Parcels Count */}
-                            <div className="flex items-center gap-2.5 pr-2">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                    <Layers className="h-4 w-4" />
-                                </div>
-                                <div>
-                                    <p className="text-sm font-extrabold text-slate-900 dark:text-white">{totalParcels}</p>
-                                    <p className="text-[11px] text-slate-500">Parcels</p>
-                                </div>
-                            </div>
-
-                            {/* Total Area */}
-                            <div className="flex items-center gap-2.5">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                    <Leaf className="h-4 w-4" />
-                                </div>
-                                <div>
-                                    <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                                        {totalFarmArea.toFixed(2)} ha
-                                    </p>
-                                    <p className="text-[11px] text-slate-500">Total Area</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* ─── 3. Horizontal Pill Tabs Bar ─── */}
-                <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xs dark:border-slate-800 dark:bg-card">
-                    {PROFILE_TABS.map((tab) => {
-                        const Icon = tab.icon;
-                        const isActive = activeTab === tab.id;
-                        return (
-                            <button
-                                key={tab.id}
-                                type="button"
-                                onClick={() => setActiveTab(tab.id)}
-                                className={cn(
-                                    'flex flex-1 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all sm:text-sm',
-                                    isActive
-                                        ? 'bg-emerald-700 text-white shadow-xs dark:bg-emerald-600'
-                                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800',
-                                )}
-                            >
-                                <Icon className="h-4 w-4" />
-                                <span>{tab.label}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-
-                {/* ─── 4. OVERVIEW TAB (3-Column Bento Grid Matching Reference Image) ─── */}
-                {activeTab === 'overview' && (
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                        {/* ══ LEFT COLUMN (3 cols): Personal + Contact + Address ══ */}
-                        <div className="flex flex-col gap-5 lg:col-span-3">
-                            {/* Personal Information Card */}
-                            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
-                                <CardHeading icon={User} title="Personal Information" />
-                                <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                                    <KvRow label="Full Name" value={fullName} />
-                                    <KvRow label="Extension Name" value={extensionName} />
-                                    <KvRow label="Sex" value={capWords(profile.sex || farmer.sex)} />
-                                    <KvRow label="Civil Status" value={capWords(profile.civil_status || farmer.civil_status)} />
-                                    <KvRow label="Religion" value={capWords(profile.religion || farmer.religion || 'Christianity')} />
-                                    <KvRow label="Nationality" value={profile.nationality || 'Filipino'} />
-                                    <KvRow
-                                        label="Registered Voter"
-                                        badge
-                                        value={
-                                            <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                                                {profile.is_registered_voter === false ? 'No' : 'Yes'}
+                                    {/* Identifiers Row */}
+                                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                                        <div className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-muted/35 px-2.5 py-1">
+                                            <span className="text-[11px] font-medium text-muted-foreground">RSBSA</span>
+                                            <span className="font-mono font-semibold text-foreground">
+                                                {farmer.rsbsa_number || 'Not assigned'}
                                             </span>
-                                        }
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Contact Information Card */}
-                            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
-                                <CardHeading icon={Phone} title="Contact Information" />
-                                <div>
-                                    <KvRow label="Mobile Number" value={contact.mobile_number || farmer.contact_number} />
-                                    <KvRow label="Landline Number" value={contact.landline_number || farmer.landline_number} />
-                                    <KvRow label="Email Address" value={contact.gmail || contact.email} />
-                                </div>
-                            </div>
-
-                            {/* Address Information Card */}
-                            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
-                                <CardHeading icon={MapPin} title="Address Information" />
-                                <div>
-                                    <KvRow
-                                        label="House / Lot / Purok"
-                                        value={address.house_lot_bldg_no_purok || farmer.house_lot_bldg_no_purok}
-                                    />
-                                    <KvRow label="Barangay" value={address.barangay || farmer.barangay} />
-                                    <KvRow
-                                        label="Municipality / City"
-                                        value={address.municipality_city || farmer.municipality_city}
-                                    />
-                                    <KvRow label="Province" value={address.province || farmer.province} />
-                                    <KvRow label="Region" value={address.region || farmer.region} />
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* ══ CENTER COLUMN (5 cols): Farms Summary + Programs/Points + Household/Education/Livelihood ══ */}
-                        <div className="flex flex-col gap-5 lg:col-span-5">
-                            {/* Farms & Parcels Summary Card */}
-                            <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
-                                <CardHeading
-                                    icon={Layers}
-                                    title="Farms & Parcels Summary"
-                                    actionLabel="View Farms"
-                                    onAction={() => setActiveTab('farms_parcels')}
-                                />
-
-                                {/* Subtle decorative hill background on right */}
-                                <svg
-                                    className="pointer-events-none absolute bottom-0 right-0 h-20 w-44 text-emerald-600/15 dark:text-emerald-400/10"
-                                    viewBox="0 0 180 80"
-                                    fill="currentColor"
-                                >
-                                    <path d="M20 80 Q90 30 180 45 L180 80 Z" />
-                                    <path d="M70 80 Q130 45 180 60 L180 80 Z" opacity="0.6" />
-                                </svg>
-
-                                <div className="relative z-10 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                    <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100/80 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                            <Home className="h-5 w-5" />
+                                            {(farmer.rsbsa_number || farmer.lfid) && (
+                                                <button
+                                                    type="button"
+                                                    onClick={handleCopyRsbsa}
+                                                    aria-label="Copy RSBSA or LFID"
+                                                    className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                                >
+                                                    {copiedRsbsa ? (
+                                                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                                    ) : (
+                                                        <Copy className="h-3.5 w-3.5" />
+                                                    )}
+                                                </button>
+                                            )}
                                         </div>
-                                        <div>
-                                            <p className="text-xl font-extrabold text-slate-900 dark:text-white">
-                                                {totalFarms}
-                                            </p>
-                                            <p className="text-[11px] font-medium text-slate-500">Total Farms</p>
-                                        </div>
+
+                                        {farmer.lfid && (
+                                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/5 px-2.5 py-1 font-mono text-xs font-semibold text-primary">
+                                                LFID: {farmer.lfid}
+                                            </span>
+                                        )}
                                     </div>
 
-                                    <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100/80 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                            <Layers className="h-5 w-5" />
-                                        </div>
-                                        <div>
-                                            <p className="text-xl font-extrabold text-slate-900 dark:text-white">
-                                                {totalParcels}
-                                            </p>
-                                            <p className="text-[11px] font-medium text-slate-500">Total Parcels</p>
-                                        </div>
+                                    {/* Demographic & Contact Metadata Row */}
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <MapPin className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                                            <span className="font-medium text-foreground">{barangayCity || 'Digos City'}</span>
+                                        </span>
+                                        {(contact.mobile_number || farmer.contact_number) && (
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <Phone className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                                                <span className="tabular-nums">{contact.mobile_number || farmer.contact_number}</span>
+                                            </span>
+                                        )}
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <Calendar className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                                            <span>
+                                                {dobFormatted}
+                                                {age !== null ? ` (${age} yrs)` : ''}
+                                            </span>
+                                        </span>
                                     </div>
 
-                                    <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100/80 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                            <Sprout className="h-5 w-5" />
-                                        </div>
-                                        <div>
-                                            <p className="text-xl font-extrabold text-slate-900 dark:text-white">
-                                                {totalFarmArea.toFixed(2)} ha
-                                            </p>
-                                            <p className="text-[11px] font-medium text-slate-500">Total Farm Area</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Sub-Grid Row 1: Program Allocations + Points & Tier */}
-                            <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
-                                {/* Program Allocations (7 cols) */}
-                                <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs md:col-span-7 dark:border-slate-800 dark:bg-card">
-                                    <CardHeading
-                                        icon={Gift}
-                                        title="Program Allocations"
-                                        actionLabel="View All"
-                                        onAction={() => setActiveTab('allocations')}
-                                    />
-
-                                    <div className="my-auto space-y-2.5">
-                                        {programPreviewItems.map((prog) => (
-                                            <div
-                                                key={prog.id}
-                                                className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900/40"
+                                    {/* Classification Pills */}
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                        {(profile.sex || farmer.sex) && (
+                                            <Badge variant="secondary" className="rounded-md text-[11px] font-semibold">
+                                                {capWords(profile.sex || farmer.sex)}
+                                            </Badge>
+                                        )}
+                                        {(profile.civil_status || farmer.civil_status) && (
+                                            <Badge variant="secondary" className="rounded-md text-[11px] font-semibold">
+                                                {capWords(profile.civil_status || farmer.civil_status)}
+                                            </Badge>
+                                        )}
+                                        {specialClassifications.map((cls) => (
+                                            <Badge
+                                                key={cls}
+                                                variant="outline"
+                                                className="rounded-md border-primary/25 bg-primary/5 text-[11px] font-semibold text-primary"
                                             >
-                                                <div className="flex items-center gap-2 min-w-0">
-                                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                                                        <Package className="h-3 w-3" />
-                                                    </span>
-                                                    <span className="truncate font-semibold text-slate-800 dark:text-slate-200">
-                                                        {prog.name}
-                                                    </span>
-                                                </div>
-                                                <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                                                    {prog.status}
-                                                </span>
-                                            </div>
+                                                {cls}
+                                            </Badge>
                                         ))}
                                     </div>
                                 </div>
+                            </div>
+                        </div>
 
-                                {/* Points & Tier (5 cols) */}
-                                <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs md:col-span-5 dark:border-slate-800 dark:bg-card">
-                                    <CardHeading
-                                        icon={Star}
-                                        title="Points & Tier"
-                                        actionLabel="History"
-                                        onAction={() => setActiveTab('points_history')}
-                                    />
+                        {/* Interactive 4-Column Bento KPI Strip */}
+                        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border/60 pt-5 lg:grid-cols-4">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('farms_parcels')}
+                                className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                            >
+                                <div>
+                                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                        Farms &amp; Parcels
+                                    </p>
+                                    <p className="mt-1 text-xl font-bold tabular-nums text-foreground sm:text-2xl">
+                                        {totalFarms}{' '}
+                                        <span className="text-xs font-medium text-muted-foreground">
+                                            / {totalParcels} {totalParcels === 1 ? 'parcel' : 'parcels'}
+                                        </span>
+                                    </p>
+                                </div>
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                    <Sprout className="h-5 w-5" aria-hidden="true" />
+                                </div>
+                            </button>
 
-                                    <div className="my-auto grid grid-cols-2 gap-2.5">
-                                        <div className="flex flex-col items-center justify-center rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-center dark:border-slate-800 dark:bg-slate-900/50">
-                                            <span className="text-[11px] font-medium text-slate-500">Total Points</span>
-                                            <span className="mt-1 text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">
-                                                {totalPoints.toLocaleString()}
-                                            </span>
-                                        </div>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('farms_parcels')}
+                                className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                            >
+                                <div>
+                                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                        Total Land Area
+                                    </p>
+                                    <p className="mt-1 text-xl font-bold tabular-nums text-emerald-700 sm:text-2xl dark:text-emerald-400">
+                                        {totalFarmArea.toFixed(2)}{' '}
+                                        <span className="text-xs font-medium text-muted-foreground">ha</span>
+                                    </p>
+                                </div>
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                    <Leaf className="h-5 w-5" aria-hidden="true" />
+                                </div>
+                            </button>
 
-                                        <div className="flex flex-col items-center justify-center rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-center dark:border-slate-800 dark:bg-slate-900/50">
-                                            <span className="text-[11px] font-medium text-slate-500">Current Tier</span>
-                                            <div className="mt-1.5 flex items-center gap-1 text-sm font-extrabold text-slate-900 dark:text-white">
-                                                <span>{tier.emoji}</span>
-                                                <span>{tier.label}</span>
-                                            </div>
-                                        </div>
-                                    </div>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('documents')}
+                                className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                            >
+                                <div>
+                                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                        Stored Documents
+                                    </p>
+                                    <p className="mt-1 text-xl font-bold tabular-nums text-foreground sm:text-2xl">
+                                        {documentsCount}{' '}
+                                        <span className="text-xs font-medium text-muted-foreground">
+                                            {documentsCount === 1 ? 'file' : 'files'}
+                                        </span>
+                                    </p>
+                                </div>
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                                    <FileText className="h-5 w-5" aria-hidden="true" />
+                                </div>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('points_history')}
+                                className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                            >
+                                <div>
+                                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                        Reward Points
+                                    </p>
+                                    <p className="mt-1 text-xl font-bold tabular-nums text-amber-600 sm:text-2xl dark:text-amber-400">
+                                        {totalPoints.toLocaleString()}{' '}
+                                        <span className="text-xs font-medium text-muted-foreground">pts</span>
+                                    </p>
+                                </div>
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                                    <Star className="h-5 w-5" aria-hidden="true" />
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* ─── 2. Integrated Navigation Tabs Bar ─── */}
+                    <div
+                        role="tablist"
+                        aria-label="Farmer profile sections"
+                        className="flex items-center gap-1 overflow-x-auto border-t border-border/70 bg-muted/20 px-4 py-2"
+                    >
+                        {PROFILE_TABS.map((tab) => {
+                            const Icon = tab.icon;
+                            const isActive = activeTab === tab.id;
+                            const count = tabCounts[tab.id];
+                            return (
+                                <button
+                                    key={tab.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={isActive}
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={cn(
+                                        'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-all',
+                                        isActive
+                                            ? 'bg-primary text-primary-foreground shadow-2xs'
+                                            : 'text-muted-foreground hover:bg-background/80 hover:text-foreground',
+                                    )}
+                                >
+                                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>{tab.label}</span>
+                                    {typeof count === 'number' && count > 0 && (
+                                        <span
+                                            className={cn(
+                                                'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                                                isActive
+                                                    ? 'bg-primary-foreground/20 text-primary-foreground'
+                                                    : 'bg-muted text-muted-foreground',
+                                            )}
+                                        >
+                                            {count}
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* ─── 4. OVERVIEW TAB (Concise Numbers, Summaries & Interactive Parcels Map) ─── */}
+                {activeTab === 'overview' && (
+                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                        {/* ══ LEFT COLUMN (7 cols): Numbers Summary + Concise Profile Snapshot ══ */}
+                        <div className="flex flex-col gap-5 lg:col-span-7">
+                            {/* Concise Numbers Overview Card */}
+                            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-2xs">
+                                <CardHeading icon={BarChart3} title="At-a-Glance Summary" />
+
+                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('farms_parcels')}
+                                        className="rounded-xl border border-border/70 bg-muted/25 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                                    >
+                                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Farms
+                                        </p>
+                                        <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{totalFarms}</p>
+                                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                            {totalParcels} {totalParcels === 1 ? 'parcel' : 'parcels'}
+                                        </p>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('farms_parcels')}
+                                        className="rounded-xl border border-border/70 bg-muted/25 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                                    >
+                                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Total Area
+                                        </p>
+                                        <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                            {totalFarmArea.toFixed(2)}
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] text-muted-foreground">hectares</p>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('allocations')}
+                                        className="rounded-xl border border-border/70 bg-muted/25 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                                    >
+                                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Allocations
+                                        </p>
+                                        <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                                            {allocationHistory.length}
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] text-muted-foreground">program records</p>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('crop_monitoring')}
+                                        className="rounded-xl border border-border/70 bg-muted/25 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                                    >
+                                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Monitoring
+                                        </p>
+                                        <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                                            {cropMonitoringReports.length}
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] text-muted-foreground">field reports</p>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('crop_damage')}
+                                        className="rounded-xl border border-border/70 bg-muted/25 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                                    >
+                                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Crop Damage
+                                        </p>
+                                        <p className="mt-1 text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">
+                                            {cropDamageHistory.length}
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] text-muted-foreground">logged incidents</p>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('documents')}
+                                        className="rounded-xl border border-border/70 bg-muted/25 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                                    >
+                                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Documents
+                                        </p>
+                                        <p className="mt-1 text-2xl font-bold tabular-nums text-sky-600 dark:text-sky-400">
+                                            {documentsCount}
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] text-muted-foreground">stored files</p>
+                                    </button>
                                 </div>
                             </div>
 
-                            {/* Sub-Grid Row 2: Household Information + (Education & Livelihood stacked) */}
-                            <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
-                                {/* Household Information (6 cols) */}
-                                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs md:col-span-6 dark:border-slate-800 dark:bg-card">
-                                    <CardHeading icon={Home} title="Household Information" />
+                            {/* Concise Farmer, Household & Livelihood Summary */}
+                            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-2xs">
+                                <CardHeading icon={User} title="Profile & Household Summary" />
 
-                                    <div className="mb-3 grid grid-cols-3 gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-center dark:border-slate-800 dark:bg-slate-900/50">
-                                        <div className="flex flex-col items-center">
-                                            <Users className="mb-1 h-4 w-4 text-slate-400" />
-                                            <span className="text-lg font-extrabold text-slate-900 dark:text-white">
-                                                {household.no_living_household_members ?? farmer.no_living_household_members ?? 0}
-                                            </span>
-                                            <span className="text-[10px] font-medium text-slate-500">Total Members</span>
-                                        </div>
-                                        <div className="flex flex-col items-center border-x border-slate-200/70 px-1 dark:border-slate-800">
-                                            <User className="mb-1 h-4 w-4 text-slate-400" />
-                                            <span className="text-lg font-extrabold text-slate-900 dark:text-white">
-                                                {household.no_male_household_members ?? farmer.no_male_household_members ?? 0}
-                                            </span>
-                                            <span className="text-[10px] font-medium text-slate-500">Male</span>
-                                        </div>
-                                        <div className="flex flex-col items-center">
-                                            <User className="mb-1 h-4 w-4 text-slate-400" />
-                                            <span className="text-lg font-extrabold text-slate-900 dark:text-white">
-                                                {household.no_female_household_members ?? farmer.no_female_household_members ?? 0}
-                                            </span>
-                                            <span className="text-[10px] font-medium text-slate-500">Female</span>
-                                        </div>
-                                    </div>
-
+                                <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
                                     <div>
+                                        <KvRow label="Mobile Number" value={contact.mobile_number || farmer.contact_number} />
+                                        <KvRow label="Address" value={barangayCity} />
+                                        <KvRow
+                                            label="Main Livelihood"
+                                            value={capWords(
+                                                mainLivelihood.main_livelihood || (farmer as any).main_livelihood_type,
+                                            )}
+                                        />
+                                        <KvRow
+                                            label="Highest Education"
+                                            value={capWords(
+                                                education.highest_formal_education || farmer.highest_formal_education,
+                                            )}
+                                        />
+                                    </div>
+                                    <div>
+                                        <KvRow
+                                            label="Household Size"
+                                            value={`${household.no_living_household_members ?? farmer.no_living_household_members ?? 0} (${household.no_male_household_members ?? farmer.no_male_household_members ?? 0}M / ${household.no_female_household_members ?? farmer.no_female_household_members ?? 0}F)`}
+                                        />
                                         <KvRow
                                             label="Household Head"
                                             value={household.is_household_head || farmer.is_household_head ? 'Yes' : 'No'}
                                         />
                                         <KvRow
-                                            label="Head of Household"
-                                            value={
-                                                [
-                                                    household.household_head_first_name,
-                                                    household.household_head_middle_name,
-                                                    household.household_head_surname,
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(' ') || '—'
-                                            }
+                                            label="Farming Income"
+                                            value={peso(income.farming_income || (farmer as any).gross_annual_income_farming)}
                                         />
                                         <KvRow
-                                            label="Relationship"
-                                            value={household.relationship_to_household_head || '—'}
+                                            label="Points & Tier"
+                                            value={`${totalPoints.toLocaleString()} pts (${tier.label})`}
                                         />
-                                    </div>
-                                </div>
-
-                                {/* Education & Special Fields + Livelihood & Income Stacked (6 cols) */}
-                                <div className="flex flex-col gap-5 md:col-span-6">
-                                    {/* Education & Special Fields */}
-                                    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
-                                        <CardHeading icon={GraduationCap} title="Education & Special Fields" />
-                                        <div>
-                                            <KvRow
-                                                label="Highest Education"
-                                                value={capWords(
-                                                    education.highest_formal_education || farmer.highest_formal_education,
-                                                )}
-                                            />
-                                            <KvRow
-                                                label="Special Classifications"
-                                                value={
-                                                    specialClassifications.length > 0
-                                                        ? specialClassifications.join(', ')
-                                                        : 'None'
-                                                }
-                                            />
-                                        </div>
-                                    </div>
-
-                                    {/* Livelihood & Income */}
-                                    <div className="flex-1 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
-                                        <CardHeading icon={Briefcase} title="Livelihood & Income" />
-                                        <div>
-                                            <KvRow
-                                                label="Main Livelihood"
-                                                value={capWords(mainLivelihood.main_livelihood)}
-                                            />
-                                            {(income.farming_income || income.non_farming_income) && (
-                                                <>
-                                                    <KvRow label="Farming Income" value={peso(income.farming_income)} />
-                                                    <KvRow
-                                                        label="Non-Farming Income"
-                                                        value={peso(income.non_farming_income)}
-                                                    />
-                                                </>
-                                            )}
-                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        {/* ══ RIGHT COLUMN (4 cols): Farm Location Satellite + Crop Monitoring + Crop Damage + Recent Activities ══ */}
-                        <div className="flex flex-col gap-5 lg:col-span-4">
-                            {/* 1. Farm Location Satellite Preview Card */}
-                            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
+                        {/* ══ RIGHT COLUMN (5 cols): Farm Location Map + Latest Status Highlights ══ */}
+                        <div className="flex flex-col gap-5 lg:col-span-5">
+                            {/* Interactive Farm Location Map Card */}
+                            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-2xs">
                                 <CardHeading
                                     icon={MapPin}
                                     title="Farm Location"
-                                    actionLabel="View on Map"
+                                    actionLabel="View Farms"
                                     onAction={() => setActiveTab('farms_parcels')}
                                 />
 
-                                <div className="relative h-44 w-full overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
-                                    {/* Aerial Farm Field Background */}
-                                    <div
-                                        className="absolute inset-0 bg-cover bg-center"
-                                        style={{
-                                            backgroundImage:
-                                                'linear-gradient(135deg, rgba(20,83,45,0.55) 0%, rgba(22,101,52,0.35) 50%, rgba(6,78,59,0.65) 100%), url("https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=800&q=80")',
-                                        }}
-                                    />
-
-                                    {/* Subtle Field Grid Lines & Highlighted Parcel Polygon */}
-                                    <svg className="absolute inset-0 h-full w-full" viewBox="0 0 400 180" preserveAspectRatio="none">
-                                        {/* Neighboring field lines */}
-                                        <line x1="0" y1="40" x2="400" y2="120" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
-                                        <line x1="110" y1="0" x2="70" y2="180" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
-                                        <line x1="295" y1="0" x2="335" y2="180" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
-
-                                        {/* Highlighted Parcel Polygon (Yellow/Lime like reference image) */}
-                                        <polygon
-                                            points="135,45 245,35 280,125 160,140"
-                                            fill="rgba(234, 179, 8, 0.48)"
-                                            stroke="#fde047"
-                                            strokeWidth="2.5"
-                                        />
-                                    </svg>
-
-                                    {/* Center Green Map Pin Marker */}
-                                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                                        <div className="flex flex-col items-center">
-                                            <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-white shadow-lg">
-                                                <MapPin className="h-5 w-5" />
-                                            </div>
-                                            <div className="mt-1 rounded-md bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
-                                                {barangayCity || 'Digos City'}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Left Zoom Controls (+ / -) */}
-                                    <div className="absolute left-2.5 top-2.5 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white/95 shadow-sm dark:border-slate-700 dark:bg-slate-900/95">
-                                        <button
-                                            type="button"
-                                            onClick={() => setActiveTab('farms_parcels')}
-                                            className="flex h-7 w-7 items-center justify-center border-b border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
-                                            title="Zoom in"
-                                        >
-                                            <Plus className="h-3.5 w-3.5" />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setActiveTab('farms_parcels')}
-                                            className="flex h-7 w-7 items-center justify-center text-slate-700 hover:bg-slate-100 dark:text-slate-200"
-                                            title="Zoom out"
-                                        >
-                                            <Minus className="h-3.5 w-3.5" />
-                                        </button>
-                                    </div>
-
-                                    {/* Right Expand Button */}
-                                    <button
-                                        type="button"
-                                        onClick={() => setActiveTab('farms_parcels')}
-                                        className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white/95 text-slate-700 shadow-sm hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200"
-                                        title="Expand view"
-                                    >
-                                        <Maximize2 className="h-3.5 w-3.5" />
-                                    </button>
-                                </div>
+                                <FarmerParcelsMap farms={farms} heightClassName="h-[340px]" />
                             </div>
 
-                            {/* 2. Crop Monitoring (Latest) Card */}
-                            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
+                            {/* Latest Activity Highlights (Compact) */}
+                            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-2xs">
                                 <CardHeading
-                                    icon={Sprout}
-                                    title="Crop Monitoring (Latest)"
-                                    actionLabel="View Details"
-                                    onAction={() => setActiveTab('crop_monitoring')}
-                                />
-
-                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-3 text-xs dark:border-slate-800 dark:bg-slate-900/50">
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-base">🌽</span>
-                                        <span className="font-bold text-slate-900 dark:text-white">
-                                            {latestMonitoring.crop}
-                                        </span>
-                                    </div>
-
-                                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                                        {latestMonitoring.stage}
-                                    </span>
-
-                                    <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                                        <Calendar className="h-3.5 w-3.5" />
-                                        <span className="font-medium">{latestMonitoring.date}</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* 3. Crop Damage Reports Card */}
-                            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
-                                <CardHeading
-                                    icon={AlertTriangle}
-                                    title="Crop Damage Reports"
-                                    actionLabel="View All"
-                                    onAction={() => setActiveTab('crop_damage')}
-                                />
-
-                                {cropDamageHistory.length === 0 ? (
-                                    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-6 text-center dark:border-slate-800 dark:bg-slate-900/30">
-                                        <Sprout className="mb-1.5 h-6 w-6 text-slate-400" />
-                                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                                            No crop damage records found.
-                                        </p>
-                                    </div>
-                                ) : (
-                                    <div className="space-y-2">
-                                        {cropDamageHistory.slice(0, 2).map((d: any) => (
-                                            <div
-                                                key={d.id}
-                                                className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900/50"
-                                            >
-                                                <div>
-                                                    <p className="font-bold text-slate-900 dark:text-white">
-                                                        {d.commodity_name} — {d.damage_type}
-                                                    </p>
-                                                    <p className="text-[11px] text-slate-500">
-                                                        {fmtShort(d.date_reported)}
-                                                    </p>
-                                                </div>
-                                                <StatusPill status={d.status} />
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* 4. Recent Activities Card */}
-                            <div className="flex-1 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-card">
-                                <CardHeading
-                                    icon={History}
-                                    title="Recent Activities"
-                                    actionLabel="View All"
+                                    icon={Activity}
+                                    title="Latest Highlights"
+                                    actionLabel="Activity Log"
                                     onAction={() => setActiveTab('activity_log')}
                                 />
 
-                                <div className="relative space-y-3.5 pl-1">
-                                    {recentActivitiesFeed.map((act) => {
-                                        const Icon =
-                                            act.type === 'parcel'
-                                                ? Sprout
-                                                : act.type === 'allocation'
-                                                  ? Package
-                                                  : CheckCircle2;
+                                <div className="space-y-2.5 text-xs">
+                                    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5">
+                                        <span className="inline-flex items-center gap-2 font-medium text-muted-foreground">
+                                            <Sprout className="h-4 w-4 text-primary" aria-hidden="true" />
+                                            Latest Monitoring
+                                        </span>
+                                        <span className="font-semibold text-foreground">
+                                            {cropMonitoringReports.length > 0
+                                                ? `${latestMonitoring.crop} (${latestMonitoring.stage})`
+                                                : 'None yet'}
+                                        </span>
+                                    </div>
 
-                                        return (
-                                            <div key={act.id} className="flex items-start justify-between gap-2">
-                                                <div className="flex items-start gap-2.5 min-w-0">
-                                                    <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
-                                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
-                                                        <Icon className="h-4 w-4" />
-                                                    </div>
-                                                    <div className="min-w-0">
-                                                        <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                                                            {act.title}
-                                                        </p>
-                                                        <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                                            {act.subtitle}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <span className="shrink-0 text-[11px] font-medium text-slate-400">
-                                                    {act.date}
-                                                </span>
-                                            </div>
-                                        );
-                                    })}
+                                    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5">
+                                        <span className="inline-flex items-center gap-2 font-medium text-muted-foreground">
+                                            <Package className="h-4 w-4 text-primary" aria-hidden="true" />
+                                            Latest Allocation
+                                        </span>
+                                        <span className="truncate font-semibold text-foreground">
+                                            {allocationHistory.length > 0
+                                                ? allocationHistory[0].allocation_type ||
+                                                  allocationHistory[0].distribution_name ||
+                                                  'Received'
+                                                : 'None yet'}
+                                        </span>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5">
+                                        <span className="inline-flex items-center gap-2 font-medium text-muted-foreground">
+                                            <AlertTriangle className="h-4 w-4 text-rose-500" aria-hidden="true" />
+                                            Crop Damage Cases
+                                        </span>
+                                        <span className="font-semibold text-foreground">
+                                            {cropDamageHistory.length > 0
+                                                ? `${cropDamageHistory.length} reported`
+                                                : 'No damage reported'}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -1218,103 +1011,13 @@ export default function FarmerProfile() {
 
                 {/* ─── TAB 2: FARMS & PARCELS ─── */}
                 {activeTab === 'farms_parcels' && (
-                    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-card">
-                        <CardHeading icon={Leaf} title={`Farms & Parcels (${farms.length})`} />
-                        {farms.length === 0 ? (
-                            <div className="py-12 text-center text-sm text-muted-foreground">
-                                No farm records registered for this farmer yet.
-                            </div>
-                        ) : (
-                            <div className="space-y-4">
-                                {farms.map((farm: any, fi: number) => {
-                                    const parcels = farm.farm_parcels || farm.farmParcels || [];
-                                    return (
-                                        <div
-                                            key={farm.id || fi}
-                                            className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800"
-                                        >
-                                            <div className="flex items-center justify-between border-b bg-emerald-50/60 px-4 py-3 dark:bg-emerald-950/30">
-                                                <div className="flex items-center gap-2">
-                                                    <TreePine className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-                                                    <span className="text-sm font-bold text-slate-900 dark:text-white">
-                                                        {farm.farm_name || `Farm #${fi + 1}`}
-                                                    </span>
-                                                    {farm.fid && (
-                                                        <Badge variant="outline" className="font-mono text-[11px]">
-                                                            {farm.fid}
-                                                        </Badge>
-                                                    )}
-                                                </div>
-                                                <Badge variant="secondary" className="text-xs">
-                                                    {parcels.length} parcel{parcels.length !== 1 ? 's' : ''}
-                                                </Badge>
-                                            </div>
-
-                                            {parcels.length === 0 ? (
-                                                <div className="p-4 text-xs text-slate-500">
-                                                    No parcels recorded for this farm.
-                                                </div>
-                                            ) : (
-                                                <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                                                    {parcels.map((parcel: any, pi: number) => (
-                                                        <div key={parcel.id || pi} className="p-4">
-                                                            <div className="mb-3 flex flex-wrap items-center gap-2">
-                                                                <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                                                                    Parcel #{parcel.parcel_number || pi + 1}
-                                                                </span>
-                                                                {parcel.fpid && (
-                                                                    <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                                                        {parcel.fpid}
-                                                                    </span>
-                                                                )}
-                                                                {parcel.farm_type && (
-                                                                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                                                        {capWords(parcel.farm_type)}
-                                                                    </span>
-                                                                )}
-                                                                {parcel.ownership_type && (
-                                                                    <span className="rounded bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-                                                                        {capWords(parcel.ownership_type)}
-                                                                    </span>
-                                                                )}
-                                                            </div>
-
-                                                            <div className="grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
-                                                                <div>
-                                                                    <span className="text-slate-500">Barangay:</span>
-                                                                    <p className="font-bold text-slate-900 dark:text-white">
-                                                                        {parcel.barangay || '—'}
-                                                                    </p>
-                                                                </div>
-                                                                <div>
-                                                                    <span className="text-slate-500">City / Municipality:</span>
-                                                                    <p className="font-bold text-slate-900 dark:text-white">
-                                                                        {parcel.city_municipality || 'Digos City'}
-                                                                    </p>
-                                                                </div>
-                                                                <div>
-                                                                    <span className="text-slate-500">Total Farm Area:</span>
-                                                                    <p className="font-bold text-slate-900 dark:text-white">
-                                                                        {parcel.total_farm_area ? `${parcel.total_farm_area} ha` : '—'}
-                                                                    </p>
-                                                                </div>
-                                                                <div>
-                                                                    <span className="text-slate-500">Parcel Size:</span>
-                                                                    <p className="font-bold text-slate-900 dark:text-white">
-                                                                        {parcel.parcel_size ? `${parcel.parcel_size} ha` : '—'}
-                                                                    </p>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </div>
+                    <FarmerFarmsParcelsTab
+                        farmerId={farmer.id}
+                        farmerName={fullName}
+                        defaultBarangay={address.barangay || farmer.barangay || ''}
+                        defaultMunicipality={address.municipality_city || farmer.municipality_city || 'Digos City'}
+                        farms={farms}
+                    />
                 )}
 
                 {/* ─── TAB 3: ALLOCATIONS ─── */}

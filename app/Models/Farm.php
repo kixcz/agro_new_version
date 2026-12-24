@@ -14,6 +14,15 @@ class Farm extends Model
         'farm_name',
         'fid',
         'qr_code',
+        'photo_path',
+        'location',
+        'latitude',
+        'longitude',
+    ];
+
+    protected $casts = [
+        'latitude' => 'float',
+        'longitude' => 'float',
     ];
 
     public function farmer()

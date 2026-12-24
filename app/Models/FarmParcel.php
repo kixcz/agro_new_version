@@ -29,6 +29,10 @@ class FarmParcel extends Model
         'remarks',
         'fpid',
         'qr_code',
+        'photo_path',
+        'location',
+        'latitude',
+        'longitude',
     ];
 
     protected $casts = [
@@ -37,6 +41,8 @@ class FarmParcel extends Model
         'is_organic_practitioner' => 'boolean',
         'total_farm_area' => 'decimal:2',
         'parcel_size' => 'decimal:2',
+        'latitude' => 'float',
+        'longitude' => 'float',
     ];
 
     public function farm()

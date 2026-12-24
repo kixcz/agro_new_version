@@ -10,6 +10,7 @@ use App\Models\Farmer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Inertia\Inertia;
 
@@ -198,17 +199,44 @@ class FarmController extends Controller
     }
 
     /**
-     * Update farm details and record exact field-level changes in AuditLog.
+     * Update farm details (photo, location, optional lat/lng) and record changes in AuditLog.
      */
     public function update(Request $request, Farm $farm): RedirectResponse
     {
         $validated = $request->validate([
-            'farm_name' => 'required|string|max:255',
+            'farm_name' => 'nullable|string|max:255',
+            'location' => 'nullable|string|max:255',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'remove_photo' => 'nullable|boolean',
         ]);
+
+        $updateData = [];
+        foreach (['farm_name', 'location', 'latitude', 'longitude'] as $field) {
+            if ($request->has($field)) {
+                $val = $validated[$field] ?? null;
+                $updateData[$field] = ($val === '' || $val === null) ? null : $val;
+            }
+        }
+
+        if ($request->boolean('remove_photo') && $farm->photo_path) {
+            if (Storage::disk('public')->exists($farm->photo_path)) {
+                Storage::disk('public')->delete($farm->photo_path);
+            }
+            $updateData['photo_path'] = null;
+        }
+
+        if ($request->hasFile('photo')) {
+            if ($farm->photo_path && Storage::disk('public')->exists($farm->photo_path)) {
+                Storage::disk('public')->delete($farm->photo_path);
+            }
+            $updateData['photo_path'] = $request->file('photo')->store("farms/{$farm->id}", 'public');
+        }
 
         $oldValues = [];
         $newValues = [];
-        foreach ($validated as $key => $val) {
+        foreach ($updateData as $key => $val) {
             $prev = $farm->{$key};
             if ((string) ($prev ?? '') !== (string) ($val ?? '')) {
                 $oldValues[$key] = $prev ?? '';
@@ -216,7 +244,9 @@ class FarmController extends Controller
             }
         }
 
-        $farm->update($validated);
+        if (!empty($updateData)) {
+            $farm->update($updateData);
+        }
 
         if (!empty($newValues)) {
             $user = $request->user();
@@ -234,11 +264,304 @@ class FarmController extends Controller
                 'new_values' => $newValues,
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
-                'description' => "{$userName} updated farm #{$farm->id} ({$fields})",
+                'description' => "{$userName} updated farm " . ($farm->fid ?: "#{$farm->id}") . " ({$fields})",
             ]);
         }
 
-        return back()->with('success', 'Farm details updated and change recorded.');
+        return back()->with('success', 'Farm details updated.');
+    }
+
+    /**
+     * Create a new farm for a farmer (FID-based, with optional photo, location, and lat/lng).
+     */
+    public function store(Request $request, Farmer $farmer): RedirectResponse
+    {
+        $validated = $request->validate([
+            'location' => 'nullable|string|max:255',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+        ]);
+
+        $farm = Farm::create([
+            'farmer_id' => $farmer->id,
+            'farm_name' => 'FARM-' . ($farmer->farms()->count() + 1),
+            'location' => ($validated['location'] ?? '') !== '' ? $validated['location'] : null,
+            'latitude' => ($validated['latitude'] ?? '') !== '' ? $validated['latitude'] : null,
+            'longitude' => ($validated['longitude'] ?? '') !== '' ? $validated['longitude'] : null,
+        ]);
+
+        if ($farm->fid && $farm->farm_name !== $farm->fid) {
+            $farm->update(['farm_name' => $farm->fid]);
+        }
+
+        if ($request->hasFile('photo')) {
+            $path = $request->file('photo')->store("farms/{$farm->id}", 'public');
+            $farm->update(['photo_path' => $path]);
+        }
+
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+
+        AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => 'created',
+            'module' => 'farms',
+            'model_type' => Farm::class,
+            'model_id' => $farm->id,
+            'old_values' => null,
+            'new_values' => [
+                'fid' => $farm->fid,
+                'location' => $farm->location,
+                'latitude' => $farm->latitude,
+                'longitude' => $farm->longitude,
+            ],
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} added farm " . ($farm->fid ?: "#{$farm->id}") . " for farmer #{$farmer->id}",
+        ]);
+
+        return back()->with('success', 'Farm added successfully.');
+    }
+
+    /**
+     * Delete a farm and its parcels.
+     */
+    public function destroy(Request $request, Farm $farm): RedirectResponse
+    {
+        $fid = $farm->fid ?: "#{$farm->id}";
+
+        if ($farm->photo_path && Storage::disk('public')->exists($farm->photo_path)) {
+            Storage::disk('public')->delete($farm->photo_path);
+        }
+
+        foreach ($farm->farmParcels as $parcel) {
+            if ($parcel->photo_path && Storage::disk('public')->exists($parcel->photo_path)) {
+                Storage::disk('public')->delete($parcel->photo_path);
+            }
+        }
+
+        $farmId = $farm->id;
+        $farm->delete();
+
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+
+        AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => 'deleted',
+            'module' => 'farms',
+            'model_type' => Farm::class,
+            'model_id' => $farmId,
+            'old_values' => ['fid' => $fid],
+            'new_values' => null,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} deleted farm {$fid}",
+        ]);
+
+        return back()->with('success', 'Farm deleted successfully.');
+    }
+
+    /**
+     * Create a new parcel under a farm (with optional photo, location, and lat/lng).
+     */
+    public function storeParcel(Request $request, Farm $farm): RedirectResponse
+    {
+        $validated = $request->validate([
+            'parcel_number' => 'nullable|string|max:100',
+            'location' => 'nullable|string|max:255',
+            'barangay' => 'nullable|string|max:255',
+            'city_municipality' => 'nullable|string|max:255',
+            'total_farm_area' => 'nullable|numeric|min:0',
+            'farm_type' => 'nullable|string|max:100',
+            'ownership_type' => 'nullable|string|max:100',
+            'ownership_document_type' => 'nullable|string|max:120',
+            'is_organic_practitioner' => 'nullable|boolean',
+            'within_ancestral_domain' => 'nullable|boolean',
+            'is_agrarian_reform_beneficiary' => 'nullable|boolean',
+            'remarks' => 'nullable|string|max:1000',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+        ]);
+
+        $nextNum = $farm->farmParcels()->count() + 1;
+        $area = isset($validated['total_farm_area']) && $validated['total_farm_area'] !== ''
+            ? (float) $validated['total_farm_area']
+            : 0;
+
+        $parcel = FarmParcel::create([
+            'farm_id' => $farm->id,
+            'parcel_number' => !empty($validated['parcel_number']) ? $validated['parcel_number'] : "Parcel {$nextNum}",
+            'location' => ($validated['location'] ?? '') !== '' ? $validated['location'] : null,
+            'barangay' => ($validated['barangay'] ?? '') !== '' ? $validated['barangay'] : ($farm->farmer?->barangay ?: null),
+            'city_municipality' => ($validated['city_municipality'] ?? '') !== '' ? $validated['city_municipality'] : ($farm->farmer?->municipality_city ?: 'Digos City'),
+            'total_farm_area' => $area,
+            'parcel_size' => $area,
+            'farm_type' => ($validated['farm_type'] ?? '') !== '' ? $validated['farm_type'] : 'irrigated',
+            'ownership_type' => ($validated['ownership_type'] ?? '') !== '' ? $validated['ownership_type'] : 'registered_owner',
+            'ownership_document_type' => ($validated['ownership_document_type'] ?? '') !== '' ? $validated['ownership_document_type'] : null,
+            'is_organic_practitioner' => $request->boolean('is_organic_practitioner'),
+            'within_ancestral_domain' => $request->boolean('within_ancestral_domain'),
+            'is_agrarian_reform_beneficiary' => $request->boolean('is_agrarian_reform_beneficiary'),
+            'remarks' => ($validated['remarks'] ?? '') !== '' ? $validated['remarks'] : null,
+            'latitude' => ($validated['latitude'] ?? '') !== '' ? $validated['latitude'] : null,
+            'longitude' => ($validated['longitude'] ?? '') !== '' ? $validated['longitude'] : null,
+        ]);
+
+        if ($request->hasFile('photo')) {
+            $path = $request->file('photo')->store("farm-parcels/{$parcel->id}", 'public');
+            $parcel->update(['photo_path' => $path]);
+        }
+
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+
+        AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => 'created',
+            'module' => 'farms',
+            'model_type' => Farm::class,
+            'model_id' => $farm->id,
+            'old_values' => null,
+            'new_values' => [
+                'parcel_id' => $parcel->id,
+                'fpid' => $parcel->fpid,
+                'location' => $parcel->location,
+                'latitude' => $parcel->latitude,
+                'longitude' => $parcel->longitude,
+            ],
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} added parcel " . ($parcel->fpid ?: "#{$parcel->id}") . " to farm " . ($farm->fid ?: "#{$farm->id}"),
+        ]);
+
+        return back()->with('success', 'Farm parcel added successfully.');
+    }
+
+    /**
+     * Update a farm parcel's details, photo, location, and optional lat/lng coordinates.
+     */
+    public function updateParcel(Request $request, Farm $farm, FarmParcel $parcel): RedirectResponse
+    {
+        if ((int) $parcel->farm_id !== (int) $farm->id) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'parcel_number' => 'nullable|string|max:100',
+            'location' => 'nullable|string|max:255',
+            'barangay' => 'nullable|string|max:255',
+            'city_municipality' => 'nullable|string|max:255',
+            'total_farm_area' => 'nullable|numeric|min:0',
+            'farm_type' => 'nullable|string|max:100',
+            'ownership_type' => 'nullable|string|max:100',
+            'ownership_document_type' => 'nullable|string|max:120',
+            'is_organic_practitioner' => 'nullable|boolean',
+            'within_ancestral_domain' => 'nullable|boolean',
+            'is_agrarian_reform_beneficiary' => 'nullable|boolean',
+            'remarks' => 'nullable|string|max:1000',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'remove_photo' => 'nullable|boolean',
+        ]);
+
+        $updateData = [];
+        foreach (['parcel_number', 'location', 'barangay', 'city_municipality', 'total_farm_area', 'farm_type', 'ownership_type', 'ownership_document_type', 'remarks', 'latitude', 'longitude'] as $field) {
+            if ($request->has($field)) {
+                $val = $validated[$field] ?? null;
+                $updateData[$field] = ($val === '' || $val === null) ? null : $val;
+            }
+        }
+        if (array_key_exists('total_farm_area', $updateData) && $updateData['total_farm_area'] !== null) {
+            $updateData['parcel_size'] = $updateData['total_farm_area'];
+        }
+        foreach (['is_organic_practitioner', 'within_ancestral_domain', 'is_agrarian_reform_beneficiary'] as $boolField) {
+            if ($request->has($boolField)) {
+                $updateData[$boolField] = $request->boolean($boolField);
+            }
+        }
+
+        if ($request->boolean('remove_photo') && $parcel->photo_path) {
+            if (Storage::disk('public')->exists($parcel->photo_path)) {
+                Storage::disk('public')->delete($parcel->photo_path);
+            }
+            $updateData['photo_path'] = null;
+        }
+
+        if ($request->hasFile('photo')) {
+            if ($parcel->photo_path && Storage::disk('public')->exists($parcel->photo_path)) {
+                Storage::disk('public')->delete($parcel->photo_path);
+            }
+            $updateData['photo_path'] = $request->file('photo')->store("farm-parcels/{$parcel->id}", 'public');
+        }
+
+        if (!empty($updateData)) {
+            $parcel->update($updateData);
+
+            $user = $request->user();
+            $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+            $fields = implode(', ', array_keys($updateData));
+
+            AuditLog::create([
+                'user_id' => $user?->id,
+                'user_type' => $user?->role?->name ?? 'admin',
+                'event' => 'updated',
+                'module' => 'farms',
+                'model_type' => Farm::class,
+                'model_id' => $farm->id,
+                'old_values' => null,
+                'new_values' => array_merge(['parcel_id' => $parcel->id], $updateData),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'description' => "{$userName} updated parcel " . ($parcel->fpid ?: "#{$parcel->id}") . " ({$fields})",
+            ]);
+        }
+
+        return back()->with('success', 'Farm parcel updated.');
+    }
+
+    /**
+     * Delete a farm parcel.
+     */
+    public function destroyParcel(Request $request, Farm $farm, FarmParcel $parcel): RedirectResponse
+    {
+        if ((int) $parcel->farm_id !== (int) $farm->id) {
+            abort(404);
+        }
+
+        $fpid = $parcel->fpid ?: "#{$parcel->id}";
+
+        if ($parcel->photo_path && Storage::disk('public')->exists($parcel->photo_path)) {
+            Storage::disk('public')->delete($parcel->photo_path);
+        }
+
+        $parcelId = $parcel->id;
+        $parcel->delete();
+
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+
+        AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => 'deleted',
+            'module' => 'farms',
+            'model_type' => Farm::class,
+            'model_id' => $farm->id,
+            'old_values' => ['parcel_id' => $parcelId, 'fpid' => $fpid],
+            'new_values' => null,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} deleted parcel {$fpid} from farm " . ($farm->fid ?: "#{$farm->id}"),
+        ]);
+
+        return back()->with('success', 'Farm parcel deleted.');
     }
 
     /**
