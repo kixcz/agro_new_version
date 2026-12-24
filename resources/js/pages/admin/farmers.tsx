@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Commodity, type Farmer, type Organization, type Program, type Variety } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
-import { ArrowUpDown, MoreHorizontal, Pencil, Search, Trash2, User, List, LayoutGrid, QrCode, Users, UserCheck, UserX, Clock, BarChart3, PieChart as PieChartIcon, FileText, History, Calendar, Info } from 'lucide-react';
+import { ArrowUpDown, MoreVertical, Pencil, Plus, Search, Trash2, User, List, LayoutGrid, QrCode, Users, UserCheck, UserX, Clock, BarChart3, FileText, History, Calendar, Info, MapPin, Phone, Check } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { FarmersReportModal } from '@/components/farmers-report-modal';
@@ -732,39 +732,115 @@ export default function Farmers() {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Farmers" />
-            <div className="flex h-full flex-1 flex-col gap-5 rounded-xl p-4 md:p-6">
-                {/* Page Header */}
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Farmers</h1>
-                        <p className="text-sm text-muted-foreground">Manage farmer registry and information</p>
+            <div className="flex h-full flex-1 flex-col gap-6 rounded-xl p-4 md:p-6">
+                {/* Elevated Page Header */}
+                <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-2xs md:p-6">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="flex items-start gap-3.5">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+                                <Users className="h-6 w-6" />
+                            </div>
+                            <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                    <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-2xl">
+                                        Farmers Registry
+                                    </h1>
+                                    <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                                        {kpiCounts.total.toLocaleString()} Registered
+                                    </span>
+                                </div>
+                                <p className="text-sm text-muted-foreground">
+                                    Manage farmer profiles, RSBSA enrollment records, audit history, and formal reports.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <ExportButtons onExportCsv={handleExportCsv} onExportPdf={exportToPdf} />
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setFormalReportTab('history');
+                                    setIsFormalReportOpen(true);
+                                }}
+                                className="h-9 gap-1.5 rounded-lg"
+                            >
+                                <History className="h-4 w-4" />
+                                <span className="hidden sm:inline">Audit History</span>
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setFormalReportTab('config');
+                                    setIsFormalReportOpen(true);
+                                }}
+                                className="h-9 gap-1.5 rounded-lg border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+                            >
+                                <FileText className="h-4 w-4" />
+                                Formal Report
+                            </Button>
+                            <Button
+                                size="sm"
+                                onClick={() => setIsCreateModalOpen(true)}
+                                className="h-9 gap-1.5 rounded-lg font-semibold shadow-2xs"
+                            >
+                                <Plus className="h-4 w-4" />
+                                Add Farmer
+                            </Button>
+                        </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <ExportButtons onExportCsv={handleExportCsv} onExportPdf={exportToPdf} />
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setFormalReportTab('history');
-                                setIsFormalReportOpen(true);
-                            }}
-                            className="gap-1.5"
-                        >
-                            <History className="h-4 w-4" />
-                            Audit History
-                        </Button>
-                        <Button
-                            onClick={() => {
-                                setFormalReportTab('config');
-                                setIsFormalReportOpen(true);
-                            }}
-                            className="gap-1.5 bg-[#003725] text-white hover:bg-[#004d34]"
-                        >
-                            <FileText className="h-4 w-4" />
-                            Formal Report
-                        </Button>
-                        <Button onClick={() => setIsCreateModalOpen(true)}>
-                            Add Farmer
-                        </Button>
+
+                    {/* Compact Bento KPI Strip */}
+                    <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border/60 pt-5 lg:grid-cols-4">
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Total Farmers</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{kpiCounts.total.toLocaleString()}</p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                <Users className="h-5 w-5" />
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Verified</p>
+                                <div className="mt-1 flex items-baseline gap-2">
+                                    <p className="text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                        {kpiCounts.verified.toLocaleString()}
+                                    </p>
+                                    <span className="text-[11px] font-medium text-muted-foreground">
+                                        ({Math.round((kpiCounts.verified / Math.max(kpiCounts.total, 1)) * 100)}%)
+                                    </span>
+                                </div>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                <UserCheck className="h-5 w-5" />
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Pending Review</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
+                                    {kpiCounts.pending.toLocaleString()}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                                <Clock className="h-5 w-5" />
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Rejected</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">
+                                    {kpiCounts.rejected.toLocaleString()}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                                <UserX className="h-5 w-5" />
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -784,34 +860,42 @@ export default function Farmers() {
                     }}
                 />
 
-                {/* KPI Cards */}
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                    <KpiCard label="Total Farmers" value={kpiCounts.total} icon={Users} />
-                    <KpiCard label="Verified" value={kpiCounts.verified} icon={UserCheck} />
-                    <KpiCard label="Pending" value={kpiCounts.pending} icon={Clock} />
-                    <KpiCard label="Rejected" value={kpiCounts.rejected} icon={UserX} />
-                </div>
-
                 {/* Tabs */}
-                <Tabs defaultValue="farmers" className="flex flex-col gap-4">
-                    <TabsList className="glass-surface w-fit">
-                        <TabsTrigger value="farmers" className="gap-2"><Users className="h-4 w-4" />Farmers</TabsTrigger>
-                        <TabsTrigger value="analytics" className="gap-2"><BarChart3 className="h-4 w-4" />Reports & Analytics</TabsTrigger>
+                <Tabs defaultValue="farmers" className="flex flex-col gap-5">
+                    <TabsList className="h-auto w-fit gap-1 rounded-xl border border-border/80 bg-muted/40 p-1">
+                        <TabsTrigger
+                            value="farmers"
+                            className="gap-2 rounded-lg px-4 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+                        >
+                            <Users className="h-4 w-4" />
+                            Farmers Directory
+                            <span className="rounded-full bg-background/20 px-1.5 py-0.5 text-[10px]">
+                                {filteredFarmers.length}
+                            </span>
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="analytics"
+                            className="gap-2 rounded-lg px-4 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+                        >
+                            <BarChart3 className="h-4 w-4" />
+                            Reports & Analytics
+                        </TabsTrigger>
                     </TabsList>
 
                     {/* Farmers Tab */}
                     <TabsContent value="farmers" className="flex flex-col gap-5">
-                <div className="glass-card rounded-2xl">
-                    <div className="space-y-3 border-b p-4">
+                <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">
+                    {/* Unified Filter & View Toolbar */}
+                    <div className="space-y-3 border-b border-border/70 bg-muted/20 p-4">
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                            <div className="flex flex-wrap items-center gap-2 flex-1">
-                                <div className="relative min-w-[220px] max-w-xs flex-1">
-                                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                            <div className="flex flex-1 flex-wrap items-center gap-2">
+                                <div className="relative min-w-[230px] max-w-sm flex-1">
+                                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                     <Input
-                                        placeholder="Search name, LFID, RSBSA..."
+                                        placeholder="Search name, LFID, RSBSA, barangay..."
                                         value={searchTerm}
                                         onChange={(e) => setSearchTerm(e.target.value)}
-                                        className="h-9 pl-9"
+                                        className="h-9 rounded-lg bg-background pl-9 text-xs"
                                     />
                                 </div>
 
@@ -825,17 +909,13 @@ export default function Farmers() {
                                         setDraftDateTo(customDateTo);
                                         setIsDateFilterModalOpen(true);
                                     }}
-                                    className={`h-9 gap-1.5 text-xs ${
-                                        customDateFrom || customDateTo
-                                            ? 'bg-[#003725] text-white hover:bg-[#004d34]'
-                                            : ''
-                                    }`}
+                                    className="h-9 gap-1.5 rounded-lg text-xs"
                                 >
                                     <Calendar className="h-3.5 w-3.5" />
                                     <span>
                                         {customDateFrom || customDateTo
                                             ? `${customDateFrom || '...'} → ${customDateTo || '...'}`
-                                            : 'Filter Date'}
+                                            : 'Date Range'}
                                     </span>
                                 </Button>
 
@@ -844,7 +924,7 @@ export default function Farmers() {
                                     <DialogContent className="sm:max-w-sm">
                                         <DialogHeader>
                                             <DialogTitle className="flex items-center gap-2 text-base">
-                                                <Calendar className="h-4 w-4 text-[#003725]" />
+                                                <Calendar className="h-4 w-4 text-primary" />
                                                 Filter by Date Range
                                             </DialogTitle>
                                             <DialogDescription className="text-xs">
@@ -906,7 +986,7 @@ export default function Farmers() {
                                                 <Button
                                                     type="button"
                                                     size="sm"
-                                                    className="bg-[#003725] text-xs text-white hover:bg-[#004d34]"
+                                                    className="text-xs"
                                                     onClick={() => {
                                                         setCustomDateFrom(draftDateFrom);
                                                         setCustomDateTo(draftDateTo);
@@ -934,7 +1014,7 @@ export default function Farmers() {
                                         }
                                     }}
                                 >
-                                    <SelectTrigger className="h-9 w-[160px] text-xs">
+                                    <SelectTrigger className="h-9 w-[155px] rounded-lg bg-background text-xs">
                                         <SelectValue placeholder="Sort by" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -948,7 +1028,7 @@ export default function Farmers() {
                                 </Select>
 
                                 {/* Select All (Filtered) Checkbox */}
-                                <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-xs font-medium hover:bg-muted/50">
+                                <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-background px-3 text-xs font-medium transition-colors hover:bg-muted/50">
                                     <Checkbox
                                         checked={allFilteredSelected}
                                         onCheckedChange={toggleSelectAllFiltered}
@@ -956,31 +1036,47 @@ export default function Farmers() {
                                     <span>Select All ({filteredFarmers.length})</span>
                                 </label>
                             </div>
-                            <div className="flex items-center gap-2">
-                                <Button
-                                    variant={viewMode === 'card' ? 'default' : 'outline'}
-                                    size="sm"
+
+                            {/* Segmented Grid / List View Switcher */}
+                            <div className="inline-flex w-fit items-center rounded-lg border border-border bg-background p-0.5">
+                                <button
+                                    type="button"
                                     onClick={() => { setViewMode('card'); setCurrentPage(1); localStorage.setItem('farmerViewMode', 'card'); }}
-                                    className="h-9 w-9 p-0"
+                                    className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                                        viewMode === 'card'
+                                            ? 'bg-primary text-primary-foreground shadow-2xs'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    }`}
+                                    aria-label="Grid View"
                                 >
-                                    <LayoutGrid className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                    variant={viewMode === 'list' ? 'default' : 'outline'}
-                                    size="sm"
+                                    <LayoutGrid className="h-3.5 w-3.5" />
+                                    <span>Grid</span>
+                                </button>
+                                <button
+                                    type="button"
                                     onClick={() => { setViewMode('list'); setCurrentPage(1); localStorage.setItem('farmerViewMode', 'list'); }}
-                                    className="h-9 w-9 p-0"
+                                    className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                                        viewMode === 'list'
+                                            ? 'bg-primary text-primary-foreground shadow-2xs'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    }`}
+                                    aria-label="List View"
                                 >
-                                    <List className="h-4 w-4" />
-                                </Button>
+                                    <List className="h-3.5 w-3.5" />
+                                    <span>List</span>
+                                </button>
                             </div>
                         </div>
+
                         {/* Bulk Actions Bar when 1+ farmers are selected */}
                         {selectedFarmerIds.length > 0 && (
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs dark:border-emerald-900 dark:bg-emerald-950/40">
-                                <span className="font-bold text-emerald-900 dark:text-emerald-200">
-                                    {selectedFarmerIds.length} farmer(s) selected
-                                </span>
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2 text-xs">
+                                <div className="flex items-center gap-2 font-semibold text-foreground">
+                                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                                        {selectedFarmerIds.length}
+                                    </span>
+                                    <span>farmer{selectedFarmerIds.length === 1 ? '' : 's'} selected</span>
+                                </div>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <Button
                                         size="sm"
@@ -988,7 +1084,7 @@ export default function Farmers() {
                                             setFormalReportTab('config');
                                             setIsFormalReportOpen(true);
                                         }}
-                                        className="h-8 gap-1.5 bg-[#003725] text-xs text-white hover:bg-[#004d34]"
+                                        className="h-8 gap-1.5 rounded-lg text-xs"
                                     >
                                         <FileText className="h-3.5 w-3.5" />
                                         Download Report ({selectedFarmerIds.length})
@@ -997,7 +1093,7 @@ export default function Farmers() {
                                         size="sm"
                                         variant="outline"
                                         onClick={handleBulkExportCsv}
-                                        className="h-8 text-xs"
+                                        className="h-8 rounded-lg bg-background text-xs"
                                     >
                                         Export CSV
                                     </Button>
@@ -1006,7 +1102,7 @@ export default function Farmers() {
                                         variant="destructive"
                                         disabled={bulkDeleting}
                                         onClick={handleBulkDelete}
-                                        className="h-8 gap-1.5 text-xs"
+                                        className="h-8 gap-1.5 rounded-lg text-xs"
                                     >
                                         <Trash2 className="h-3.5 w-3.5" />
                                         {bulkDeleting ? 'Deleting...' : `Delete (${selectedFarmerIds.length})`}
@@ -1015,7 +1111,7 @@ export default function Farmers() {
                                         size="sm"
                                         variant="ghost"
                                         onClick={() => setSelectedFarmerIds([])}
-                                        className="h-8 text-xs"
+                                        className="h-8 rounded-lg text-xs"
                                     >
                                         Clear
                                     </Button>
@@ -1024,151 +1120,184 @@ export default function Farmers() {
                         )}
                     </div>
 
-                        {/* Card View */}
+                        {/* Card View (Grid Mode — 12 per page, Card-as-Checkbox) */}
                         {viewMode === 'card' && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-4">
-                                {paginatedFarmers.map((farmer) => (
-                                    <div
-                                        key={farmer.lfid || farmer.id}
-                                        role="checkbox"
-                                        aria-checked={selectedFarmerIds.includes(farmer.id)}
-                                        onClick={() => toggleSelectFarmer(farmer.id)}
-                                        className={`glass-surface group relative cursor-pointer select-none overflow-hidden rounded-xl transition-all hover:shadow-lg hover:border-primary/50 ${
-                                            selectedFarmerIds.includes(farmer.id)
-                                                ? '!border-2 !border-primary !bg-primary/10 ring-2 ring-primary/30 shadow-md dark:!bg-primary/20'
-                                                : ''
-                                        }`}
-                                    >
-                                        {selectedFarmerIds.includes(farmer.id) && (
-                                            <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow-xs">
-                                                Selected
-                                            </div>
-                                        )}
-                                        <div className="absolute inset-0 bg-primary/[0.02] dark:bg-primary/[0.05]" />
-                                        <div className="relative p-4 space-y-4">
-                                            {/* Header with Photo and Actions */}
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div className="flex items-center gap-3 flex-1 min-w-0">
-                                                    <div className="relative h-16 w-16 rounded-xl overflow-hidden bg-muted border-2 border-muted group-hover:border-primary/30 transition-colors">
-                                                        {farmer.picture_id ? (
-                                                            <img 
-                                                                src={farmer.picture_id} 
-                                                                alt={`${farmer.first_name} ${farmer.last_name}`}
-                                                                className="h-full w-full object-cover"
-                                                            />
-                                                        ) : (
-                                                            <div className="h-full w-full flex items-center justify-center">
-                                                                <User className="h-8 w-8 text-muted-foreground" />
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                    <div className="flex-1 min-w-0">
-                                                        <h3 className="font-semibold text-base truncate group-hover:text-primary transition-colors">{farmer.last_name}, {farmer.first_name}</h3>
-                                                        <p className="text-xs text-muted-foreground truncate">{farmer.lfid}</p>
-                                                    </div>
-                                                </div>
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                                            <MoreHorizontal className="h-4 w-4" />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.get(`/admin/farmers/${farmer.id}`); }}>
-                                                            <User className="mr-2 h-4 w-4" />
-                                                            View Profile
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPropertiesFarmerId(farmer.id); }}>
-                                                            <Info className="mr-2 h-4 w-4" />
-                                                            Properties
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); openEditModal(farmer); }}>
-                                                            <Pencil className="mr-2 h-4 w-4" />
-                                                            Edit
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem 
-                                                            onClick={(e) => { e.stopPropagation(); openDeleteModal(farmer); }}
-                                                            className="text-destructive focus:text-destructive"
-                                                        >
-                                                            <Trash2 className="mr-2 h-4 w-4" />
-                                                            Delete
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                            </div>
+                            paginatedFarmers.length === 0 ? (
+                                <div className="flex flex-col items-center justify-center p-12 text-center">
+                                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                                        <Users className="h-6 w-6" />
+                                    </div>
+                                    <h3 className="mt-3 text-sm font-semibold text-foreground">No farmers found</h3>
+                                    <p className="mt-1 text-xs text-muted-foreground">
+                                        Try adjusting your search or date range, or register a new farmer.
+                                    </p>
+                                    <Button size="sm" className="mt-4 gap-1.5" onClick={() => setIsCreateModalOpen(true)}>
+                                        <Plus className="h-3.5 w-3.5" />
+                                        Add Farmer
+                                    </Button>
+                                </div>
+                            ) : (
+                            <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                                {paginatedFarmers.map((farmer) => {
+                                    const isSelected = selectedFarmerIds.includes(farmer.id);
+                                    const statusStyle =
+                                        farmer.registration_status === 'verified'
+                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                            : farmer.registration_status === 'rejected'
+                                              ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
+                                              : farmer.registration_status === 'for_submission' || farmer.registration_status === 'submitted_to_da'
+                                                ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                                                : 'border-border bg-muted/60 text-muted-foreground';
 
-                                            {/* Information Grid */}
-                                            <div className="space-y-2 text-sm">
-                                                <div className="grid grid-cols-2 gap-2">
-                                                    <div>
-                                                        <span className="text-xs text-muted-foreground">RSBSA No</span>
-                                                        <p className="font-medium text-xs truncate">{farmer.rsbsa_number || '-'}</p>
-                                                    </div>
-                                                    <div>
-                                                        <span className="text-xs text-muted-foreground">Sex</span>
-                                                        <div className="mt-0.5">
-                                                            <Badge variant="outline" className="text-xs">{farmer.sex}</Badge>
+                                    return (
+                                        <div
+                                            key={farmer.lfid || farmer.id}
+                                            role="checkbox"
+                                            aria-checked={isSelected}
+                                            onClick={() => toggleSelectFarmer(farmer.id)}
+                                            className={`group relative flex cursor-pointer select-none flex-col justify-between overflow-hidden rounded-2xl border bg-card transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md ${
+                                                isSelected
+                                                    ? 'border-2 border-primary bg-primary/10 ring-2 ring-primary/25 shadow-sm dark:bg-primary/15'
+                                                    : 'border-border/80 hover:border-primary/40'
+                                            }`}
+                                        >
+                                            {isSelected && (
+                                                <div className="pointer-events-none absolute right-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow-xs">
+                                                    <Check className="h-2.5 w-2.5" />
+                                                    Selected
+                                                </div>
+                                            )}
+
+                                            <div className="p-4">
+                                                {/* Card Header: Avatar + Name + Ellipsis Menu */}
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                                                        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-border bg-muted">
+                                                            {farmer.picture_id ? (
+                                                                <img
+                                                                    src={farmer.picture_id}
+                                                                    alt={`${farmer.first_name} ${farmer.last_name}`}
+                                                                    className="h-full w-full object-cover"
+                                                                />
+                                                            ) : (
+                                                                <div className="flex h-full w-full items-center justify-center bg-primary/5 text-primary/60">
+                                                                    <User className="h-6 w-6" />
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                        <div className="min-w-0 flex-1">
+                                                            <h3 className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-primary">
+                                                                {farmer.last_name}, {farmer.first_name}
+                                                            </h3>
+                                                            <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                                                                {farmer.lfid || 'No LFID'}
+                                                            </p>
+                                                            <span className={`mt-1.5 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${statusStyle}`}>
+                                                                {farmer.registration_status?.replace(/_/g, ' ') || 'not registered'}
+                                                            </span>
                                                         </div>
                                                     </div>
-                                                </div>
-                                                
-                                                <div className="grid grid-cols-2 gap-2">
-                                                    <div>
-                                                        <span className="text-xs text-muted-foreground">Contact</span>
-                                                        <p className="font-medium text-xs truncate">{farmer.contact_number || '-'}</p>
-                                                    </div>
-                                                    <div>
-                                                        <span className="text-xs text-muted-foreground">Civil Status</span>
-                                                        <p className="font-medium text-xs capitalize truncate">{farmer.civil_status || '-'}</p>
-                                                    </div>
+
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                className={`h-7 w-7 shrink-0 rounded-lg p-0 text-muted-foreground hover:text-foreground ${isSelected ? 'mt-5' : ''}`}
+                                                            >
+                                                                <MoreVertical className="h-4 w-4" />
+                                                            </Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end">
+                                                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.get(`/admin/farmers/${farmer.id}`); }}>
+                                                                <User className="mr-2 h-4 w-4" />
+                                                                View Profile
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPropertiesFarmerId(farmer.id); }}>
+                                                                <Info className="mr-2 h-4 w-4" />
+                                                                Properties
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); openEditModal(farmer); }}>
+                                                                <Pencil className="mr-2 h-4 w-4" />
+                                                                Edit
+                                                            </DropdownMenuItem>
+                                                            {farmer.lfid && (
+                                                                <DropdownMenuItem
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setSelectedFarmer(farmer);
+                                                                        setIsQrModalOpen(true);
+                                                                    }}
+                                                                >
+                                                                    <QrCode className="mr-2 h-4 w-4" />
+                                                                    View QR Code
+                                                                </DropdownMenuItem>
+                                                            )}
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem
+                                                                onClick={(e) => { e.stopPropagation(); openDeleteModal(farmer); }}
+                                                                className="text-destructive focus:text-destructive"
+                                                            >
+                                                                <Trash2 className="mr-2 h-4 w-4" />
+                                                                Delete
+                                                            </DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
                                                 </div>
 
-                                                <div className="pt-2 border-t">
-                                                    <div className="flex items-center justify-between">
-                                                        <span className="text-xs text-muted-foreground">Registration Status</span>
-                                                        <Badge 
-                                                            variant={
-                                                                farmer.registration_status === 'verified' ? 'default' :
-                                                                farmer.registration_status === 'for_submission' ? 'secondary' :
-                                                                farmer.registration_status === 'submitted_to_da' ? 'outline' :
-                                                                farmer.registration_status === 'rejected' ? 'destructive' :
-                                                                'outline'
-                                                            }
-                                                            className="text-xs"
-                                                        >
-                                                            {farmer.registration_status?.replace('_', ' ') || 'not registered'}
-                                                        </Badge>
+                                                {/* Structured Details Grid */}
+                                                <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-xl border border-border/60 bg-muted/25 p-3 text-xs">
+                                                    <div className="min-w-0">
+                                                        <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">RSBSA No.</span>
+                                                        <p className="mt-0.5 truncate font-semibold text-foreground">{farmer.rsbsa_number || '—'}</p>
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Sex</span>
+                                                        <p className="mt-0.5 truncate font-semibold text-foreground">{farmer.sex || '—'}</p>
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                            <MapPin className="h-2.5 w-2.5" /> Barangay
+                                                        </span>
+                                                        <p className="mt-0.5 truncate font-medium text-foreground">{farmer.barangay || '—'}</p>
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                            <Phone className="h-2.5 w-2.5" /> Contact
+                                                        </span>
+                                                        <p className="mt-0.5 truncate font-medium text-foreground">{farmer.contact_number || '—'}</p>
                                                     </div>
                                                 </div>
                                             </div>
 
-                                            {/* Action Buttons */}
-                                            <div className="flex gap-2 pt-2 border-t">
-                                                <Button 
-                                                    size="sm" 
+                                            {/* Card Action Footer */}
+                                            <div className="flex items-center gap-2 border-t border-border/60 bg-muted/15 px-4 py-3">
+                                                <Button
+                                                    size="sm"
                                                     variant="default"
-                                                    className="flex-1 text-xs font-semibold"
+                                                    className="h-8 flex-1 gap-1.5 rounded-lg text-xs font-semibold"
                                                     onClick={(e) => { e.stopPropagation(); router.get(`/admin/farmers/${farmer.id}`); }}
                                                 >
-                                                    <User className="h-3 w-3 mr-1" />
+                                                    <User className="h-3.5 w-3.5" />
                                                     View Farmer
                                                 </Button>
-                                                <Button 
-                                                    size="sm" 
-                                                    variant="secondary" 
-                                                    className="flex-1 text-xs"
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-8 gap-1 rounded-lg bg-background px-2.5 text-xs"
                                                     onClick={(e) => { e.stopPropagation(); openEditModal(farmer); }}
                                                 >
-                                                    <Pencil className="h-3 w-3 mr-1" />
+                                                    <Pencil className="h-3.5 w-3.5" />
                                                     Edit
                                                 </Button>
-                                                <Button 
-                                                    size="sm" 
-                                                    variant="outline" 
-                                                    className="text-xs"
-                                                    onClick={(e) => { 
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-8 w-8 rounded-lg bg-background p-0"
+                                                    title="View QR Code"
+                                                    onClick={(e) => {
                                                         e.stopPropagation();
                                                         if (farmer.lfid) {
                                                             setSelectedFarmer(farmer);
@@ -1176,140 +1305,197 @@ export default function Farmers() {
                                                         }
                                                     }}
                                                 >
-                                                    <QrCode className="h-3 w-3" />
+                                                    <QrCode className="h-3.5 w-3.5" />
                                                 </Button>
                                             </div>
                                         </div>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
+                            )
                         )}
 
-                        {/* Table View (List) */}
+                        {/* Table View (List Mode — 10 per page) */}
                         {viewMode === 'list' && (
-                        <div className="rounded-md border">
+                        <div className="overflow-x-auto">
                             <Table>
                                 <TableHeader>
-                                    <TableRow>
-                                        <TableHead className="w-10">
+                                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                                        <TableHead className="w-11 pl-4">
                                             <Checkbox
                                                 checked={allFilteredSelected}
                                                 onCheckedChange={toggleSelectAllFiltered}
                                                 aria-label="Select all farmers"
                                             />
                                         </TableHead>
-                                        <TableHead>LFID</TableHead>
-                                          <TableHead>Picture</TableHead>
-                                        <TableHead>RSBSA No.</TableHead>
                                         <TableHead>
-                                            <Button variant="ghost" onClick={() => handleSort('last_name')} className="-ml-4">
-                                                Last Name
-                                                <ArrowUpDown className="ml-2 h-4 w-4" />
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => handleSort('last_name')}
+                                                className="-ml-3 h-8 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                                            >
+                                                Farmer
+                                                <ArrowUpDown className="ml-1.5 h-3.5 w-3.5" />
                                             </Button>
                                         </TableHead>
-                                        <TableHead>
-                                            <Button variant="ghost" onClick={() => handleSort('first_name')} className="-ml-4">
-                                                First Name
-                                                <ArrowUpDown className="ml-2 h-4 w-4" />
-                                            </Button>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            RSBSA No.
                                         </TableHead>
-                                        <TableHead>Middle Name</TableHead>
-                                        <TableHead>Sex</TableHead>
-                                        <TableHead>Registration Status</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Barangay
+                                        </TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Contact
+                                        </TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Sex
+                                        </TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Status
+                                        </TableHead>
+                                        <TableHead className="pr-4 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                            Actions
+                                        </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {paginatedFarmers.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={10} className="h-24 text-center">
-                                                No farmers found. Click "Add Farmer" to create one.
+                                            <TableCell colSpan={8} className="h-36 text-center">
+                                                <div className="flex flex-col items-center justify-center">
+                                                    <Users className="h-7 w-7 text-muted-foreground/50" />
+                                                    <p className="mt-2 text-sm font-semibold text-foreground">No farmers found</p>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        Try adjusting your filters or click "Add Farmer" to register one.
+                                                    </p>
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     ) : (
-                                        paginatedFarmers.map((farmer) => (
-                                            <TableRow 
-                                                key={farmer.id}
-                                                className={`cursor-pointer hover:bg-muted/50 ${selectedFarmerIds.includes(farmer.id) ? 'bg-emerald-50/60 dark:bg-emerald-950/30' : ''}`}
-                                                onClick={() => router.visit(`/admin/farmers/${farmer.id}`)}
-                                            >
-                                                <TableCell onClick={(e) => e.stopPropagation()}>
-                                                    <Checkbox
-                                                        checked={selectedFarmerIds.includes(farmer.id)}
-                                                        onCheckedChange={() => toggleSelectFarmer(farmer.id)}
-                                                        aria-label={`Select ${farmer.first_name} ${farmer.last_name}`}
-                                                    />
-                                                </TableCell>
-                                                <TableCell className="font-[12px]">{farmer.lfid || 'Not generated'}</TableCell>
-                                                <TableCell>
-                                                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-muted overflow-hidden border border-muted">
-                                                        {farmer.picture_id ? (
-                                                            <img 
-                                                                src={farmer.picture_id} 
-                                                                alt={`${farmer.first_name} ${farmer.last_name}`}
-                                                                className="h-full w-full object-cover"
-                                                            />
-                                                        ) : (
-                                                            <User className="h-6 w-6 text-muted-foreground" />
-                                                        )}
-                                                    </div>
-                                                </TableCell>
-                                               
-                                                <TableCell>{farmer.rsbsa_number || '-'}</TableCell>
-                                                <TableCell className="font-medium">{farmer.last_name}</TableCell>
-                                                <TableCell>{farmer.first_name}</TableCell>
-                                                <TableCell>{farmer.middle_name || '-'}</TableCell>
-                                                <TableCell>
-                                                    <Badge variant="outline">{farmer.sex}</Badge>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Badge 
-                                                        variant={
-                                                            farmer.registration_status === 'verified' ? 'default' :
-                                                            farmer.registration_status === 'for_submission' ? 'secondary' :
-                                                            farmer.registration_status === 'submitted_to_da' ? 'outline' :
-                                                            farmer.registration_status === 'rejected' ? 'destructive' :
-                                                            'outline'
-                                                        }
-                                                    >
-                                                        {farmer.registration_status?.replace('_', ' ') || 'not registered'}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground/60 hover:text-foreground hover:bg-muted">
-                                                                <MoreHorizontal className="h-4 w-4" />
-                                                            </Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end">
-                                                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                            <DropdownMenuSeparator />
-                                                            <DropdownMenuItem onClick={() => openEditModal(farmer)}>
-                                                                <Pencil className="mr-2 h-4 w-4" />
-                                                                <span>Edit</span>
-                                                            </DropdownMenuItem>
-                                                            {farmer.lfid && (
-                                                                <DropdownMenuItem onClick={() => {
-                                                                    setSelectedFarmer(farmer);
-                                                                    setIsQrModalOpen(true);
-                                                                }}>
-                                                                    <QrCode className="mr-2 h-4 w-4" />
-                                                                    <span>View QR</span>
-                                                                </DropdownMenuItem>
-                                                            )}
-                                                            <DropdownMenuItem 
-                                                                onClick={() => openDeleteModal(farmer)}
-                                                                className="text-destructive focus:text-destructive"
+                                        paginatedFarmers.map((farmer) => {
+                                            const isSelected = selectedFarmerIds.includes(farmer.id);
+                                            const statusStyle =
+                                                farmer.registration_status === 'verified'
+                                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                                    : farmer.registration_status === 'rejected'
+                                                      ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
+                                                      : farmer.registration_status === 'for_submission' || farmer.registration_status === 'submitted_to_da'
+                                                        ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                                                        : 'border-border bg-muted/60 text-muted-foreground';
+
+                                            return (
+                                                <TableRow
+                                                    key={farmer.id}
+                                                    className={`group cursor-pointer transition-colors hover:bg-muted/40 ${
+                                                        isSelected ? 'bg-primary/10 hover:bg-primary/15' : ''
+                                                    }`}
+                                                    onClick={() => router.visit(`/admin/farmers/${farmer.id}`)}
+                                                >
+                                                    <TableCell className="pl-4" onClick={(e) => e.stopPropagation()}>
+                                                        <Checkbox
+                                                            checked={isSelected}
+                                                            onCheckedChange={() => toggleSelectFarmer(farmer.id)}
+                                                            aria-label={`Select ${farmer.first_name} ${farmer.last_name}`}
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
+                                                                {farmer.picture_id ? (
+                                                                    <img
+                                                                        src={farmer.picture_id}
+                                                                        alt={`${farmer.first_name} ${farmer.last_name}`}
+                                                                        className="h-full w-full object-cover"
+                                                                    />
+                                                                ) : (
+                                                                    <User className="h-4 w-4 text-muted-foreground" />
+                                                                )}
+                                                            </div>
+                                                            <div className="min-w-0">
+                                                                <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
+                                                                    {farmer.last_name}, {farmer.first_name} {farmer.middle_name || ''}
+                                                                </p>
+                                                                <p className="truncate font-mono text-[11px] text-muted-foreground">
+                                                                    {farmer.lfid || 'No LFID'}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="font-mono text-xs font-medium">
+                                                        {farmer.rsbsa_number || '—'}
+                                                    </TableCell>
+                                                    <TableCell className="text-xs text-muted-foreground">
+                                                        {farmer.barangay || '—'}
+                                                    </TableCell>
+                                                    <TableCell className="text-xs text-muted-foreground">
+                                                        {farmer.contact_number || '—'}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge variant="outline" className="rounded-full text-[11px] font-medium">
+                                                            {farmer.sex || '—'}
+                                                        </Badge>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${statusStyle}`}>
+                                                            {farmer.registration_status?.replace(/_/g, ' ') || 'not registered'}
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell className="pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                                        <div className="inline-flex items-center justify-end gap-1">
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                className="h-8 px-2.5 text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary"
+                                                                onClick={() => router.visit(`/admin/farmers/${farmer.id}`)}
                                                             >
-                                                                <Trash2 className="mr-2 h-4 w-4" />
-                                                                <span>Delete</span>
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
+                                                                View
+                                                            </Button>
+                                                            <DropdownMenu>
+                                                                <DropdownMenuTrigger asChild>
+                                                                    <Button variant="ghost" size="sm" className="h-8 w-8 rounded-lg p-0 text-muted-foreground hover:bg-muted hover:text-foreground">
+                                                                        <MoreVertical className="h-4 w-4" />
+                                                                    </Button>
+                                                                </DropdownMenuTrigger>
+                                                                <DropdownMenuContent align="end">
+                                                                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                                    <DropdownMenuSeparator />
+                                                                    <DropdownMenuItem onClick={() => router.visit(`/admin/farmers/${farmer.id}`)}>
+                                                                        <User className="mr-2 h-4 w-4" />
+                                                                        <span>View Profile</span>
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem onClick={() => setPropertiesFarmerId(farmer.id)}>
+                                                                        <Info className="mr-2 h-4 w-4" />
+                                                                        <span>Properties</span>
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem onClick={() => openEditModal(farmer)}>
+                                                                        <Pencil className="mr-2 h-4 w-4" />
+                                                                        <span>Edit</span>
+                                                                    </DropdownMenuItem>
+                                                                    {farmer.lfid && (
+                                                                        <DropdownMenuItem onClick={() => {
+                                                                            setSelectedFarmer(farmer);
+                                                                            setIsQrModalOpen(true);
+                                                                        }}>
+                                                                            <QrCode className="mr-2 h-4 w-4" />
+                                                                            <span>View QR</span>
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                    <DropdownMenuSeparator />
+                                                                    <DropdownMenuItem
+                                                                        onClick={() => openDeleteModal(farmer)}
+                                                                        className="text-destructive focus:text-destructive"
+                                                                    >
+                                                                        <Trash2 className="mr-2 h-4 w-4" />
+                                                                        <span>Delete</span>
+                                                                    </DropdownMenuItem>
+                                                                </DropdownMenuContent>
+                                                            </DropdownMenu>
+                                                        </div>
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })
                                     )}
                                 </TableBody>
                             </Table>

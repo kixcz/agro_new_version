@@ -1,17 +1,15 @@
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type CropDamageRecord, type CropDamageRecordItem } from '@/types';
-import { Head, router } from '@inertiajs/react';
+import { type BreadcrumbItem, type CropDamageRecord, type CropDamageRecordItem, type DamageType, type Farm } from '@/types';
+import { Head, router, usePage } from '@inertiajs/react';
 import { 
     ArrowLeft, 
     Calendar, 
-    Edit2, 
     FileText, 
     Image as ImageIcon, 
     Trash2,
     Plus,
     MoreHorizontal,
     Search,
-    Filter,
     Eye,
     Pencil,
     X,
@@ -22,9 +20,14 @@ import {
     Sprout,
     AlertCircle,
     History,
+    Loader2,
+    MapPin,
+    ShieldAlert,
+    User,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CropDamageReportModal } from '@/components/crop-damage-report-modal';
+import { FarmFidSelector } from '@/components/farm-fid-selector';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -66,9 +69,17 @@ const breadcrumbs: BreadcrumbItem[] = [
 interface CropDamageRecordDetailProps {
     cropDamageRecord: CropDamageRecord;
     cropDamageRecordItems: CropDamageRecordItem[];
+    farms?: Farm[];
+    damageTypes?: DamageType[];
 }
 
-export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRecordItems }: CropDamageRecordDetailProps) {
+export default function CropDamageRecordDetail({
+    cropDamageRecord,
+    cropDamageRecordItems,
+    farms = [],
+    damageTypes = [],
+}: CropDamageRecordDetailProps) {
+    const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const [searchTerm, setSearchTerm] = useState('');
     const [filterSeverity, setFilterSeverity] = useState<string>('all');
     const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -80,6 +91,8 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
     const [isFormalReportOpen, setIsFormalReportOpen] = useState(false);
     const [formalReportTab, setFormalReportTab] = useState<'config' | 'history'>('config');
     const [selectedItem, setSelectedItem] = useState<CropDamageRecordItem | null>(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
     const [itemFormData, setItemFormData] = useState({
         photo: null as File | null,
         farm_id: '',
@@ -91,11 +104,46 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
         notes: '',
     });
 
+    useEffect(() => {
+        if (!itemFormData.photo) {
+            setPhotoPreviewUrl(null);
+            return;
+        }
+        const objectUrl = URL.createObjectURL(itemFormData.photo);
+        setPhotoPreviewUrl(objectUrl);
+        return () => URL.revokeObjectURL(objectUrl);
+    }, [itemFormData.photo]);
+
+    const resetFormData = () => {
+        setItemFormData({
+            photo: null,
+            farm_id: '',
+            commodity_name: '',
+            variety_name: '',
+            damage_type_id: '',
+            damage_severity: 'low',
+            status: 'pending',
+            notes: '',
+        });
+    };
+
+    const getLoggedByName = (item: CropDamageRecordItem | null) => {
+        if (!item?.logged_by_user) return '—';
+        const fullName = `${item.logged_by_user.first_name ?? ''} ${item.logged_by_user.last_name ?? ''}`.trim();
+        return fullName || item.logged_by_user.email || '—';
+    };
+
     const filteredItems = cropDamageRecordItems.filter((item) => {
+        const term = searchTerm.toLowerCase();
+        const loggedByName = getLoggedByName(item).toLowerCase();
         const matchesSearch = searchTerm === '' || 
-            item.commodity_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            item.variety_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            item.notes?.toLowerCase().includes(searchTerm.toLowerCase());
+            item.commodity_name.toLowerCase().includes(term) ||
+            item.variety_name.toLowerCase().includes(term) ||
+            item.farm?.fid?.toLowerCase().includes(term) ||
+            item.farm?.farm_name?.toLowerCase().includes(term) ||
+            item.damage_type?.damage_type_name?.toLowerCase().includes(term) ||
+            loggedByName.includes(term) ||
+            item.notes?.toLowerCase().includes(term);
         
         const matchesSeverity = filterSeverity === 'all' || item.damage_severity === filterSeverity;
         const matchesStatus = filterStatus === 'all' || item.status === filterStatus;
@@ -107,24 +155,17 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
         const formDataObj = new FormData();
         Object.entries(itemFormData).forEach(([key, value]) => {
             if (value !== null && value !== '') {
-                formDataObj.append(key, value as string);
+                formDataObj.append(key, value as string | Blob);
             }
         });
 
+        setIsSubmitting(true);
         router.post(route('admin.crop-damage-record-items.store', cropDamageRecord.crop_damage_record_id), formDataObj, {
             onSuccess: () => {
                 setIsCreateItemModalOpen(false);
-                setItemFormData({
-                    photo: null,
-                    farm_id: '',
-                    commodity_name: '',
-                    variety_name: '',
-                    damage_type_id: '',
-                    damage_severity: 'low',
-                    status: 'pending',
-                    notes: '',
-                });
+                resetFormData();
             },
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
@@ -132,27 +173,21 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
         if (!selectedItem) return;
         
         const formDataObj = new FormData();
+        formDataObj.append('_method', 'PUT');
         Object.entries(itemFormData).forEach(([key, value]) => {
             if (value !== null && value !== '') {
-                formDataObj.append(key, value as string);
+                formDataObj.append(key, value as string | Blob);
             }
         });
 
-        router.put(route('admin.crop-damage-record-items.update', selectedItem.crop_damage_record_item_id), formDataObj, {
+        setIsSubmitting(true);
+        router.post(route('admin.crop-damage-record-items.update', selectedItem.crop_damage_record_item_id), formDataObj, {
             onSuccess: () => {
                 setIsEditItemModalOpen(false);
                 setSelectedItem(null);
-                setItemFormData({
-                    photo: null,
-                    farm_id: '',
-                    commodity_name: '',
-                    variety_name: '',
-                    damage_type_id: '',
-                    damage_severity: 'low',
-                    status: 'pending',
-                    notes: '',
-                });
+                resetFormData();
             },
+            onFinish: () => setIsSubmitting(false),
         });
     };
 
@@ -237,7 +272,13 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
                                 <FileText className="h-4 w-4" />
                                 Formal Report
                             </Button>
-                            <Button size="sm" onClick={() => setIsCreateItemModalOpen(true)}>
+                            <Button
+                                size="sm"
+                                onClick={() => {
+                                    resetFormData();
+                                    setIsCreateItemModalOpen(true);
+                                }}
+                            >
                                 <Plus className="mr-2 h-4 w-4" />
                                 Add Item
                             </Button>
@@ -388,7 +429,11 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
                                         {item.commodity_name} - {item.variety_name}
                                     </h3>
                                     <p className="text-sm text-muted-foreground line-clamp-2">
-                                        Farm ID: {item.farm_id} • Damage Type ID: {item.damage_type_id}
+                                        FID: {item.farm?.fid || 'No FID'} • {item.damage_type?.damage_type_name || `Type #${item.damage_type_id}`}
+                                    </p>
+                                    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                                        <User className="h-3.5 w-3.5 shrink-0" />
+                                        <span className="truncate">Logged by: {getLoggedByName(item)}</span>
                                     </p>
                                     <div className="mt-3 flex items-center justify-between">
                                         <Badge 
@@ -439,12 +484,13 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Photo</TableHead>
-                                        <TableHead>Farm</TableHead>
+                                        <TableHead>Farm (FID)</TableHead>
                                         <TableHead>Commodity</TableHead>
                                         <TableHead>Variety</TableHead>
                                         <TableHead>Damage Type</TableHead>
                                         <TableHead>Severity</TableHead>
                                         <TableHead>Status</TableHead>
+                                        <TableHead>Logged By</TableHead>
                                         <TableHead>Notes</TableHead>
                                         <TableHead className="w-[100px]">Actions</TableHead>
                                     </TableRow>
@@ -452,7 +498,7 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
                                 <TableBody>
                                     {filteredItems.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={9} className="h-24 text-center">
+                                            <TableCell colSpan={10} className="h-24 text-center">
                                                 No items found. Add your first item to this crop damage record.
                                             </TableCell>
                                         </TableRow>
@@ -479,13 +525,22 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
                                                     )}
                                                 </TableCell>
                                                 <TableCell className="font-medium">
-                                                    Farm ID: {item.farm_id}
+                                                    <div className="flex flex-col">
+                                                        <span className="font-mono text-xs font-semibold text-foreground">
+                                                            {item.farm?.fid || 'No FID'}
+                                                        </span>
+                                                        {item.farm?.farm_name && (
+                                                            <span className="text-xs text-muted-foreground">
+                                                                {item.farm.farm_name}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </TableCell>
                                                 <TableCell>{item.commodity_name}</TableCell>
                                                 <TableCell>{item.variety_name}</TableCell>
                                                 <TableCell>
                                                     <Badge variant="outline">
-                                                        Type ID: {item.damage_type_id}
+                                                        {item.damage_type?.damage_type_name || `Type #${item.damage_type_id}`}
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell>
@@ -515,6 +570,12 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
                                                     >
                                                         {item.status}
                                                     </Badge>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-1.5 text-xs text-foreground">
+                                                        <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                                        <span className="max-w-[140px] truncate">{getLoggedByName(item)}</span>
+                                                    </div>
                                                 </TableCell>
                                                 <TableCell className="max-w-xs truncate">
                                                     {item.notes || '-'}
@@ -560,117 +621,246 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
 
             {/* Create Item Modal */}
             <Dialog open={isCreateItemModalOpen} onOpenChange={setIsCreateItemModalOpen}>
-                <DialogContent className="max-w-2xl">
-                    <DialogHeader>
-                        <DialogTitle>Add Crop Damage Record Item</DialogTitle>
-                        <DialogDescription>
-                            Add a new crop damage incident to this folder.
-                        </DialogDescription>
+                <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+                    {/* Branded Header */}
+                    <DialogHeader className="border-b border-border/70 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent px-6 py-4 text-left">
+                        <div className="flex items-center gap-3.5">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-white p-1.5 shadow-2xs dark:bg-slate-900">
+                                <img
+                                    src="/agroprofiler_logo.png"
+                                    alt="AgroProfiler"
+                                    className="h-full w-full object-contain"
+                                />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <DialogTitle className="text-lg font-bold tracking-tight">
+                                    Add Crop Damage Record Item
+                                </DialogTitle>
+                                <DialogDescription className="truncate text-xs text-muted-foreground">
+                                    Log a new crop damage incident under <span className="font-medium text-foreground">{cropDamageRecord.name}</span>
+                                </DialogDescription>
+                            </div>
+                        </div>
                     </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="photo">Photo/Proof</Label>
-                            <div className="flex items-center gap-4">
+
+                    {/* Scrollable Form Body */}
+                    <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                        {/* Photo Evidence Section */}
+                        <div className="space-y-2.5">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                <ImageIcon className="h-3.5 w-3.5 text-primary" />
+                                <span>Photo Evidence</span>
+                            </div>
+                            <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 p-4 transition-colors hover:border-primary/40">
+                                {photoPreviewUrl ? (
+                                    <div className="relative overflow-hidden rounded-lg border border-border/60 bg-background">
+                                        <img
+                                            src={photoPreviewUrl}
+                                            alt="Selected damage proof"
+                                            className="mx-auto max-h-48 w-full object-contain"
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="destructive"
+                                            size="icon"
+                                            className="absolute right-2 top-2 h-7 w-7 rounded-full shadow-sm"
+                                            onClick={() => setItemFormData({ ...itemFormData, photo: null })}
+                                        >
+                                            <X className="h-3.5 w-3.5" />
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <label
+                                        htmlFor="photo"
+                                        className="flex cursor-pointer flex-col items-center justify-center gap-2 py-3 text-center"
+                                    >
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                            <Upload className="h-5 w-5" />
+                                        </div>
+                                        <div className="space-y-0.5">
+                                            <p className="text-sm font-medium text-foreground">Click to upload photo proof</p>
+                                            <p className="text-xs text-muted-foreground">PNG, JPG, JPEG, or GIF up to 2MB</p>
+                                        </div>
+                                    </label>
+                                )}
                                 <Input
                                     id="photo"
                                     type="file"
                                     accept="image/*"
                                     onChange={(e) => setItemFormData({ ...itemFormData, photo: e.target.files?.[0] || null })}
-                                    className="flex-1"
+                                    className="sr-only"
                                 />
                             </div>
+                            {errors.photo && <p className="text-xs text-destructive">{errors.photo}</p>}
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="farm_id">Farm ID</Label>
-                            <Input
-                                id="farm_id"
-                                type="number"
-                                value={itemFormData.farm_id}
-                                onChange={(e) => setItemFormData({ ...itemFormData, farm_id: e.target.value })}
-                                placeholder="Enter farm ID"
-                            />
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="commodity_name">Commodity</Label>
-                                <Input
-                                    id="commodity_name"
-                                    value={itemFormData.commodity_name}
-                                    onChange={(e) => setItemFormData({ ...itemFormData, commodity_name: e.target.value })}
-                                    placeholder="e.g., Rice"
-                                />
+
+                        <Separator />
+
+                        {/* Farm & Crop Section */}
+                        <div className="space-y-3.5">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                <MapPin className="h-3.5 w-3.5 text-primary" />
+                                <span>Farm &amp; Crop Details</span>
                             </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="variety_name">Variety</Label>
-                                <Input
-                                    id="variety_name"
-                                    value={itemFormData.variety_name}
-                                    onChange={(e) => setItemFormData({ ...itemFormData, variety_name: e.target.value })}
-                                    placeholder="e.g., PSB Rc82"
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="farm_id" className="text-xs font-medium">
+                                    Farm (FID) <span className="text-destructive">*</span>
+                                </Label>
+                                <FarmFidSelector
+                                    id="farm_id"
+                                    farms={farms}
+                                    value={itemFormData.farm_id}
+                                    onChange={(val) => setItemFormData({ ...itemFormData, farm_id: val })}
+                                    placeholder="Select farm by FID..."
                                 />
+                                {errors.farm_id && <p className="text-xs text-destructive">{errors.farm_id}</p>}
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="commodity_name" className="text-xs font-medium">
+                                        Commodity <span className="text-destructive">*</span>
+                                    </Label>
+                                    <Input
+                                        id="commodity_name"
+                                        value={itemFormData.commodity_name}
+                                        onChange={(e) => setItemFormData({ ...itemFormData, commodity_name: e.target.value })}
+                                        placeholder="e.g., Rice, Corn, Banana"
+                                        className="h-10"
+                                    />
+                                    {errors.commodity_name && <p className="text-xs text-destructive">{errors.commodity_name}</p>}
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="variety_name" className="text-xs font-medium">
+                                        Variety <span className="text-destructive">*</span>
+                                    </Label>
+                                    <Input
+                                        id="variety_name"
+                                        value={itemFormData.variety_name}
+                                        onChange={(e) => setItemFormData({ ...itemFormData, variety_name: e.target.value })}
+                                        placeholder="e.g., PSB Rc82"
+                                        className="h-10"
+                                    />
+                                    {errors.variety_name && <p className="text-xs text-destructive">{errors.variety_name}</p>}
+                                </div>
                             </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="damage_type_id">Damage Type ID</Label>
-                                <Input
-                                    id="damage_type_id"
-                                    type="number"
+
+                        <Separator />
+
+                        {/* Damage Classification Section */}
+                        <div className="space-y-3.5">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                <ShieldAlert className="h-3.5 w-3.5 text-primary" />
+                                <span>Damage Classification</span>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="damage_type_id" className="text-xs font-medium">
+                                    Damage Type <span className="text-destructive">*</span>
+                                </Label>
+                                <Select
                                     value={itemFormData.damage_type_id}
-                                    onChange={(e) => setItemFormData({ ...itemFormData, damage_type_id: e.target.value })}
-                                    placeholder="Reference damage_types table"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="damage_severity">Damage Severity</Label>
-                                <Select 
-                                    value={itemFormData.damage_severity} 
-                                    onValueChange={(val) => setItemFormData({ ...itemFormData, damage_severity: val as 'low' | 'medium' | 'high' })}
+                                    onValueChange={(val) => setItemFormData({ ...itemFormData, damage_type_id: val })}
                                 >
-                                    <SelectTrigger>
-                                        <SelectValue />
+                                    <SelectTrigger id="damage_type_id" className="h-10">
+                                        <SelectValue placeholder="Select damage type..." />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="low">Low</SelectItem>
-                                        <SelectItem value="medium">Medium</SelectItem>
-                                        <SelectItem value="high">High</SelectItem>
+                                        {damageTypes.length === 0 ? (
+                                            <SelectItem value="__none" disabled>
+                                                No damage types available
+                                            </SelectItem>
+                                        ) : (
+                                            damageTypes.map((dt) => (
+                                                <SelectItem key={dt.damage_type_id} value={dt.damage_type_id.toString()}>
+                                                    {dt.damage_type_name}
+                                                    {dt.damage_category?.damage_category_name
+                                                        ? ` (${dt.damage_category.damage_category_name})`
+                                                        : ''}
+                                                </SelectItem>
+                                            ))
+                                        )}
                                     </SelectContent>
                                 </Select>
+                                {errors.damage_type_id && <p className="text-xs text-destructive">{errors.damage_type_id}</p>}
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="damage_severity" className="text-xs font-medium">
+                                        Damage Severity <span className="text-destructive">*</span>
+                                    </Label>
+                                    <Select
+                                        value={itemFormData.damage_severity}
+                                        onValueChange={(val) => setItemFormData({ ...itemFormData, damage_severity: val as 'low' | 'medium' | 'high' })}
+                                    >
+                                        <SelectTrigger id="damage_severity" className="h-10">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="low">Low</SelectItem>
+                                            <SelectItem value="medium">Medium</SelectItem>
+                                            <SelectItem value="high">High</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    {errors.damage_severity && <p className="text-xs text-destructive">{errors.damage_severity}</p>}
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="status" className="text-xs font-medium">
+                                        Status <span className="text-destructive">*</span>
+                                    </Label>
+                                    <Select
+                                        value={itemFormData.status}
+                                        onValueChange={(val) => setItemFormData({ ...itemFormData, status: val as 'pending' | 'verified' | 'closed' })}
+                                    >
+                                        <SelectTrigger id="status" className="h-10">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="pending">Pending</SelectItem>
+                                            <SelectItem value="verified">Verified</SelectItem>
+                                            <SelectItem value="closed">Closed</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    {errors.status && <p className="text-xs text-destructive">{errors.status}</p>}
+                                </div>
                             </div>
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="status">Status</Label>
-                            <Select 
-                                value={itemFormData.status} 
-                                onValueChange={(val) => setItemFormData({ ...itemFormData, status: val as 'pending' | 'verified' | 'closed' })}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="pending">Pending</SelectItem>
-                                    <SelectItem value="verified">Verified</SelectItem>
-                                    <SelectItem value="closed">Closed</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="notes">Notes/Remarks</Label>
+
+                        <Separator />
+
+                        {/* Notes Section */}
+                        <div className="space-y-1.5">
+                            <Label htmlFor="notes" className="text-xs font-medium">
+                                Notes &amp; Remarks
+                            </Label>
                             <Textarea
                                 id="notes"
                                 value={itemFormData.notes}
                                 onChange={(e) => setItemFormData({ ...itemFormData, notes: e.target.value })}
-                                placeholder="Detailed observations and remarks..."
-                                rows={4}
+                                placeholder="Detailed field observations, estimated affected area, or remarks..."
+                                rows={3}
+                                className="resize-none"
                             />
+                            {errors.notes && <p className="text-xs text-destructive">{errors.notes}</p>}
                         </div>
                     </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsCreateItemModalOpen(false)}>
+
+                    {/* Footer */}
+                    <DialogFooter className="border-t border-border/70 bg-muted/20 px-6 py-3.5">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setIsCreateItemModalOpen(false)}
+                            disabled={isSubmitting}
+                        >
                             Cancel
                         </Button>
-                        <Button onClick={handleCreateItem}>
-                            Add Item
+                        <Button type="button" onClick={handleCreateItem} disabled={isSubmitting} className="gap-2">
+                            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                            {isSubmitting ? 'Saving...' : 'Add Item'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -678,117 +868,266 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
 
             {/* Edit Item Modal */}
             <Dialog open={isEditItemModalOpen} onOpenChange={setIsEditItemModalOpen}>
-                <DialogContent className="max-w-2xl">
-                    <DialogHeader>
-                        <DialogTitle>Edit Crop Damage Record Item</DialogTitle>
-                        <DialogDescription>
-                            Update the crop damage incident details.
-                        </DialogDescription>
+                <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+                    {/* Branded Header */}
+                    <DialogHeader className="border-b border-border/70 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent px-6 py-4 text-left">
+                        <div className="flex items-center gap-3.5">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-white p-1.5 shadow-2xs dark:bg-slate-900">
+                                <img
+                                    src="/agroprofiler_logo.png"
+                                    alt="AgroProfiler"
+                                    className="h-full w-full object-contain"
+                                />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <DialogTitle className="text-lg font-bold tracking-tight">
+                                    Edit Crop Damage Record Item
+                                </DialogTitle>
+                                <DialogDescription className="truncate text-xs text-muted-foreground">
+                                    Update incident details for{' '}
+                                    <span className="font-mono font-medium text-foreground">
+                                        {selectedItem?.farm?.fid || 'Selected Farm'}
+                                    </span>
+                                </DialogDescription>
+                            </div>
+                        </div>
                     </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="edit-photo">Photo/Proof</Label>
-                            {selectedItem?.photo_path && (
-                                <div className="mb-2">
-                                    <img
-                                        src={`/storage/${selectedItem.photo_path}`}
-                                        alt="Current photo"
-                                        className="h-32 rounded-md object-cover"
+
+                    {/* Scrollable Form Body */}
+                    <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                        {/* Photo Evidence Section */}
+                        <div className="space-y-2.5">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                <ImageIcon className="h-3.5 w-3.5 text-primary" />
+                                <span>Photo Evidence</span>
+                            </div>
+                            <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 p-4 transition-colors hover:border-primary/40">
+                                {photoPreviewUrl ? (
+                                    <div className="relative overflow-hidden rounded-lg border border-border/60 bg-background">
+                                        <img
+                                            src={photoPreviewUrl}
+                                            alt="New damage proof preview"
+                                            className="mx-auto max-h-48 w-full object-contain"
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="destructive"
+                                            size="icon"
+                                            className="absolute right-2 top-2 h-7 w-7 rounded-full shadow-sm"
+                                            onClick={() => setItemFormData({ ...itemFormData, photo: null })}
+                                        >
+                                            <X className="h-3.5 w-3.5" />
+                                        </Button>
+                                    </div>
+                                ) : selectedItem?.photo_path ? (
+                                    <div className="space-y-3">
+                                        <div className="overflow-hidden rounded-lg border border-border/60 bg-background">
+                                            <img
+                                                src={`/storage/${selectedItem.photo_path}`}
+                                                alt="Current damage proof"
+                                                className="mx-auto max-h-44 w-full object-contain"
+                                            />
+                                        </div>
+                                        <div className="flex justify-center">
+                                            <label
+                                                htmlFor="edit-photo"
+                                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
+                                            >
+                                                <Upload className="h-3.5 w-3.5 text-primary" />
+                                                Replace Photo
+                                            </label>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <label
+                                        htmlFor="edit-photo"
+                                        className="flex cursor-pointer flex-col items-center justify-center gap-2 py-3 text-center"
+                                    >
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                            <Upload className="h-5 w-5" />
+                                        </div>
+                                        <div className="space-y-0.5">
+                                            <p className="text-sm font-medium text-foreground">Click to upload photo proof</p>
+                                            <p className="text-xs text-muted-foreground">PNG, JPG, JPEG, or GIF up to 2MB</p>
+                                        </div>
+                                    </label>
+                                )}
+                                <Input
+                                    id="edit-photo"
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => setItemFormData({ ...itemFormData, photo: e.target.files?.[0] || null })}
+                                    className="sr-only"
+                                />
+                            </div>
+                            {errors.photo && <p className="text-xs text-destructive">{errors.photo}</p>}
+                        </div>
+
+                        <Separator />
+
+                        {/* Farm & Crop Section */}
+                        <div className="space-y-3.5">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                <MapPin className="h-3.5 w-3.5 text-primary" />
+                                <span>Farm &amp; Crop Details</span>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit-farm_id" className="text-xs font-medium">
+                                    Farm (FID) <span className="text-destructive">*</span>
+                                </Label>
+                                <FarmFidSelector
+                                    id="edit-farm_id"
+                                    farms={farms}
+                                    value={itemFormData.farm_id}
+                                    onChange={(val) => setItemFormData({ ...itemFormData, farm_id: val })}
+                                    placeholder="Select farm by FID..."
+                                />
+                                {errors.farm_id && <p className="text-xs text-destructive">{errors.farm_id}</p>}
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="edit-commodity_name" className="text-xs font-medium">
+                                        Commodity <span className="text-destructive">*</span>
+                                    </Label>
+                                    <Input
+                                        id="edit-commodity_name"
+                                        value={itemFormData.commodity_name}
+                                        onChange={(e) => setItemFormData({ ...itemFormData, commodity_name: e.target.value })}
+                                        className="h-10"
                                     />
+                                    {errors.commodity_name && <p className="text-xs text-destructive">{errors.commodity_name}</p>}
                                 </div>
-                            )}
-                            <Input
-                                id="edit-photo"
-                                type="file"
-                                accept="image/*"
-                                onChange={(e) => setItemFormData({ ...itemFormData, photo: e.target.files?.[0] || null })}
-                                className="flex-1"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="edit-farm_id">Farm ID</Label>
-                            <Input
-                                id="edit-farm_id"
-                                value={itemFormData.farm_id}
-                                onChange={(e) => setItemFormData({ ...itemFormData, farm_id: e.target.value })}
-                            />
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="edit-commodity_name">Commodity</Label>
-                                <Input
-                                    id="edit-commodity_name"
-                                    value={itemFormData.commodity_name}
-                                    onChange={(e) => setItemFormData({ ...itemFormData, commodity_name: e.target.value })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="edit-variety_name">Variety</Label>
-                                <Input
-                                    id="edit-variety_name"
-                                    value={itemFormData.variety_name}
-                                    onChange={(e) => setItemFormData({ ...itemFormData, variety_name: e.target.value })}
-                                />
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="edit-variety_name" className="text-xs font-medium">
+                                        Variety <span className="text-destructive">*</span>
+                                    </Label>
+                                    <Input
+                                        id="edit-variety_name"
+                                        value={itemFormData.variety_name}
+                                        onChange={(e) => setItemFormData({ ...itemFormData, variety_name: e.target.value })}
+                                        className="h-10"
+                                    />
+                                    {errors.variety_name && <p className="text-xs text-destructive">{errors.variety_name}</p>}
+                                </div>
                             </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="edit-damage_type_id">Damage Type ID</Label>
-                                <Input
-                                    id="edit-damage_type_id"
+
+                        <Separator />
+
+                        {/* Damage Classification Section */}
+                        <div className="space-y-3.5">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                <ShieldAlert className="h-3.5 w-3.5 text-primary" />
+                                <span>Damage Classification</span>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit-damage_type_id" className="text-xs font-medium">
+                                    Damage Type <span className="text-destructive">*</span>
+                                </Label>
+                                <Select
                                     value={itemFormData.damage_type_id}
-                                    onChange={(e) => setItemFormData({ ...itemFormData, damage_type_id: e.target.value })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="edit-damage_severity">Damage Severity</Label>
-                                <Select 
-                                    value={itemFormData.damage_severity} 
-                                    onValueChange={(val) => setItemFormData({ ...itemFormData, damage_severity: val as 'low' | 'medium' | 'high' })}
+                                    onValueChange={(val) => setItemFormData({ ...itemFormData, damage_type_id: val })}
                                 >
-                                    <SelectTrigger>
-                                        <SelectValue />
+                                    <SelectTrigger id="edit-damage_type_id" className="h-10">
+                                        <SelectValue placeholder="Select damage type..." />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="low">Low</SelectItem>
-                                        <SelectItem value="medium">Medium</SelectItem>
-                                        <SelectItem value="high">High</SelectItem>
+                                        {damageTypes.length === 0 ? (
+                                            <SelectItem value="__none" disabled>
+                                                No damage types available
+                                            </SelectItem>
+                                        ) : (
+                                            damageTypes.map((dt) => (
+                                                <SelectItem key={dt.damage_type_id} value={dt.damage_type_id.toString()}>
+                                                    {dt.damage_type_name}
+                                                    {dt.damage_category?.damage_category_name
+                                                        ? ` (${dt.damage_category.damage_category_name})`
+                                                        : ''}
+                                                </SelectItem>
+                                            ))
+                                        )}
                                     </SelectContent>
                                 </Select>
+                                {errors.damage_type_id && <p className="text-xs text-destructive">{errors.damage_type_id}</p>}
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="edit-damage_severity" className="text-xs font-medium">
+                                        Damage Severity <span className="text-destructive">*</span>
+                                    </Label>
+                                    <Select
+                                        value={itemFormData.damage_severity}
+                                        onValueChange={(val) => setItemFormData({ ...itemFormData, damage_severity: val as 'low' | 'medium' | 'high' })}
+                                    >
+                                        <SelectTrigger id="edit-damage_severity" className="h-10">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="low">Low</SelectItem>
+                                            <SelectItem value="medium">Medium</SelectItem>
+                                            <SelectItem value="high">High</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    {errors.damage_severity && <p className="text-xs text-destructive">{errors.damage_severity}</p>}
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="edit-status" className="text-xs font-medium">
+                                        Status <span className="text-destructive">*</span>
+                                    </Label>
+                                    <Select
+                                        value={itemFormData.status}
+                                        onValueChange={(val) => setItemFormData({ ...itemFormData, status: val as 'pending' | 'verified' | 'closed' })}
+                                    >
+                                        <SelectTrigger id="edit-status" className="h-10">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="pending">Pending</SelectItem>
+                                            <SelectItem value="verified">Verified</SelectItem>
+                                            <SelectItem value="closed">Closed</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    {errors.status && <p className="text-xs text-destructive">{errors.status}</p>}
+                                </div>
                             </div>
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="edit-status">Status</Label>
-                            <Select 
-                                value={itemFormData.status} 
-                                onValueChange={(val) => setItemFormData({ ...itemFormData, status: val as 'pending' | 'verified' | 'closed' })}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="pending">Pending</SelectItem>
-                                    <SelectItem value="verified">Verified</SelectItem>
-                                    <SelectItem value="closed">Closed</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="edit-notes">Notes/Remarks</Label>
+
+                        <Separator />
+
+                        {/* Notes Section */}
+                        <div className="space-y-1.5">
+                            <Label htmlFor="edit-notes" className="text-xs font-medium">
+                                Notes &amp; Remarks
+                            </Label>
                             <Textarea
                                 id="edit-notes"
                                 value={itemFormData.notes}
                                 onChange={(e) => setItemFormData({ ...itemFormData, notes: e.target.value })}
-                                rows={4}
+                                placeholder="Detailed field observations, estimated affected area, or remarks..."
+                                rows={3}
+                                className="resize-none"
                             />
+                            {errors.notes && <p className="text-xs text-destructive">{errors.notes}</p>}
                         </div>
                     </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsEditItemModalOpen(false)}>
+
+                    {/* Footer */}
+                    <DialogFooter className="border-t border-border/70 bg-muted/20 px-6 py-3.5">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setIsEditItemModalOpen(false)}
+                            disabled={isSubmitting}
+                        >
                             Cancel
                         </Button>
-                        <Button onClick={handleEditItem}>
-                            Save Changes
+                        <Button type="button" onClick={handleEditItem} disabled={isSubmitting} className="gap-2">
+                            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Pencil className="h-4 w-4" />}
+                            {isSubmitting ? 'Saving...' : 'Save Changes'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -851,14 +1190,19 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
                                 </div>
                                 <div className="p-4 pt-0 space-y-4">
                                     <div>
-                                        <Label className="text-xs text-muted-foreground uppercase tracking-wide">Farm Owner</Label>
-                                        <div className="mt-1 p-3 rounded-xl glass-surface">
-                                            <p className="font-semibold text-sm">
-                                                {selectedItem?.farm?.farmer?.lfid || 'N/A'}
+                                        <Label className="text-xs text-muted-foreground uppercase tracking-wide">Farm &amp; FID</Label>
+                                        <div className="mt-1 p-3 rounded-xl glass-surface space-y-1">
+                                            <p className="font-mono font-semibold text-sm text-primary">
+                                                {selectedItem?.farm?.fid || 'No FID'}
                                             </p>
-                                            <p className="text-sm text-muted-foreground mt-1">
-                                                {selectedItem?.farm?.farm_name || `Farm ID: ${selectedItem?.farm_id}`}
+                                            <p className="text-sm font-medium text-foreground">
+                                                {selectedItem?.farm?.farm_name || 'Unnamed Farm'}
                                             </p>
+                                            {selectedItem?.farm?.farmer?.lfid && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    Farmer LFID: {selectedItem.farm.farmer.lfid}
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
                                     
@@ -968,7 +1312,14 @@ export default function CropDamageRecordDetail({ cropDamageRecord, cropDamageRec
                                 </div>
                             </div>
                             <div className="p-4 pt-0">
-                                <div className="grid grid-cols-3 gap-4">
+                                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                                    <div>
+                                        <Label className="text-xs text-muted-foreground uppercase tracking-wide">Logged By</Label>
+                                        <p className="font-medium mt-1 text-sm flex items-center gap-1.5">
+                                            <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                            <span>{getLoggedByName(selectedItem)}</span>
+                                        </p>
+                                    </div>
                                     <div>
                                         <Label className="text-xs text-muted-foreground uppercase tracking-wide">Recorded</Label>
                                         <p className="font-medium mt-1 text-sm">

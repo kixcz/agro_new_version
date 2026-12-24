@@ -8,6 +8,7 @@ import {
     PanelLeftOpen,
 } from 'lucide-react';
 import { NavMain } from '@/components/nav-main';
+import { AlternatingBrandLogo } from '@/components/alternating-brand-logo';
 import { NavUser } from '@/components/nav-user';
 import OfflineStatusIndicator from '@/components/offline-status-indicator';
 import {
@@ -145,11 +146,7 @@ export function FarmerSidebar() {
                                     className="relative group h-10 w-10 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground mx-auto flex items-center justify-center rounded-lg"
                                     aria-label="Expand sidebar"
                                 >
-                                    <img
-                                        src="/agroprofiler_logo.png"
-                                        alt="AgroProfiler"
-                                        className="h-7 w-7 rounded-md object-contain transition-opacity group-hover:opacity-0"
-                                    />
+                                    <AlternatingBrandLogo className="h-7 w-7 rounded-md transition-opacity group-hover:opacity-0" />
                                     <PanelLeftOpen className="h-5 w-5 absolute opacity-0 transition-opacity group-hover:opacity-100 text-primary" />
                                 </Button>
                             </TooltipTrigger>
@@ -159,11 +156,7 @@ export function FarmerSidebar() {
                 ) : (
                     <div className="flex w-full items-center justify-between gap-2 min-w-0 px-1">
                         <Link href="/dashboard" prefetch className="flex items-center gap-3 min-w-0">
-                            <img
-                                src="/agroprofiler_logo.png"
-                                alt="AgroProfiler"
-                                className="h-8 w-8 shrink-0 rounded-lg object-contain shadow-xs"
-                            />
+                            <AlternatingBrandLogo className="h-8 w-8 rounded-lg shadow-xs" />
                             <div className="flex flex-col min-w-0">
                                 <span className="text-sm font-bold tracking-tight text-foreground truncate">
                                     AgroProfiler

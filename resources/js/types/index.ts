@@ -417,6 +417,7 @@ export interface CropDamageRecord {
 export interface CropDamageRecordItem {
     crop_damage_record_item_id: number;
     crop_damage_record_id: number;
+    logged_by?: number | null;
     photo_path?: string | null;
     farm_id: number;
     commodity_name: string;
@@ -430,6 +431,12 @@ export interface CropDamageRecordItem {
     farm?: Farm | null;
     damage_type?: DamageType | null;
     crop_damage_record?: CropDamageRecord | null;
+    logged_by_user?: {
+        id: number;
+        first_name: string;
+        last_name: string;
+        email?: string;
+    } | null;
 }
 
 export interface CropMonitoringCategory {

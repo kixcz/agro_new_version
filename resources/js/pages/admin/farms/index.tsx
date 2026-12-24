@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Farmer, type Farm } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowUpDown, MoreHorizontal, Pencil, Plus, Search, Filter, Trash2, Eye, QrCode, MapPin, LandPlot, Users, CalendarDays, BarChart3, PieChartIcon, Ruler, Leaf, Shield, FileText, History, Info, LayoutGrid, List } from 'lucide-react';
+import { ArrowUpDown, MoreVertical, Pencil, Plus, Search, Filter, Trash2, Eye, QrCode, MapPin, LandPlot, Users, CalendarDays, BarChart3, PieChartIcon, Ruler, Leaf, Shield, FileText, History, Info, LayoutGrid, List, Check } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { FarmReportModal } from '@/components/farm-report-modal';
 import { RecordPropertiesModal } from '@/components/record-properties-modal';
@@ -251,40 +251,107 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Farms" />
-            <div className="flex h-full flex-1 flex-col gap-5 rounded-xl p-4 md:p-6">
-                {/* Page Header */}
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Farms</h1>
-                        <p className="text-sm text-muted-foreground">Manage farm profiles and land parcels</p>
+            <div className="flex h-full flex-1 flex-col gap-6 rounded-xl p-4 md:p-6">
+                {/* Elevated Page Header & Bento KPI Strip */}
+                <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-2xs md:p-6">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="flex items-start gap-3.5">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+                                <LandPlot className="h-6 w-6" />
+                            </div>
+                            <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                    <h1 className="text-2xl font-bold tracking-tight text-foreground">Farms Registry</h1>
+                                    <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                                        {(farms.total || farmsArray.length).toLocaleString()} Registered
+                                    </span>
+                                </div>
+                                <p className="text-sm text-muted-foreground">
+                                    Manage farm profiles, land parcels, ownership records, and formal reports.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <ExportButtons onExportCsv={handleExportCsv} onExportPdf={exportToPdf} />
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setReportModalTab('history');
+                                    setIsReportModalOpen(true);
+                                }}
+                                className="h-9 gap-1.5 rounded-lg"
+                            >
+                                <History className="h-4 w-4" />
+                                <span className="hidden sm:inline">Audit History</span>
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setReportModalTab('config');
+                                    setIsReportModalOpen(true);
+                                }}
+                                className="h-9 gap-1.5 rounded-lg border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+                            >
+                                <FileText className="h-4 w-4" />
+                                Formal Report
+                            </Button>
+                            <Button
+                                size="sm"
+                                onClick={() => router.visit('/admin/farmers')}
+                                className="h-9 gap-1.5 rounded-lg font-semibold shadow-2xs"
+                            >
+                                <Plus className="h-4 w-4" />
+                                Add Farm via Farmer
+                            </Button>
+                        </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <ExportButtons onExportCsv={handleExportCsv} onExportPdf={exportToPdf} />
-                        <Button onClick={() => router.visit('/admin/farmers')}>
-                            <Plus className="mr-2 h-4 w-4" />
-                            Add Farm via Farmer
-                        </Button>
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setReportModalTab('history');
-                                setIsReportModalOpen(true);
-                            }}
-                            className="gap-2"
-                        >
-                            <History className="h-4 w-4" />
-                            Audit History
-                        </Button>
-                        <Button
-                            onClick={() => {
-                                setReportModalTab('config');
-                                setIsReportModalOpen(true);
-                            }}
-                            className="gap-2 bg-[#003725] text-white hover:bg-[#004d34]"
-                        >
-                            <FileText className="h-4 w-4" />
-                            Formal Report
-                        </Button>
+
+                    <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border/60 pt-5 lg:grid-cols-4">
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Total Farms</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{(farms.total || farmsArray.length).toLocaleString()}</p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                <MapPin className="h-5 w-5" />
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Total Parcels</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                    {(analytics.total_parcels ?? totalParcels).toLocaleString()}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                <LandPlot className="h-5 w-5" />
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Unique Farmers</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                                    {(analytics.unique_farmers ?? uniqueFarmers.length).toLocaleString()}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                                <Users className="h-5 w-5" />
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+                            <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Total Area</p>
+                                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                                    {Number(analytics.total_area || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })} <span className="text-xs font-medium text-muted-foreground">ha</span>
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                                <Ruler className="h-5 w-5" />
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -304,39 +371,46 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                 />
 
                 {/* Tabs */}
-                <Tabs defaultValue="farms" className="flex flex-col gap-4">
-                    <TabsList className="glass-surface w-fit">
-                        <TabsTrigger value="farms" className="gap-2"><MapPin className="h-4 w-4" />Farms</TabsTrigger>
-                        <TabsTrigger value="analytics" className="gap-2"><BarChart3 className="h-4 w-4" />Reports & Analytics</TabsTrigger>
+                <Tabs defaultValue="farms" className="flex flex-col gap-5">
+                    <TabsList className="h-auto w-fit gap-1 rounded-xl border border-border/80 bg-muted/40 p-1">
+                        <TabsTrigger
+                            value="farms"
+                            className="gap-2 rounded-lg px-4 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+                        >
+                            <MapPin className="h-4 w-4" />
+                            Farms Directory
+                            <span className="rounded-full bg-background/20 px-1.5 py-0.5 text-[10px]">
+                                {farms.total || farmsArray.length}
+                            </span>
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="analytics"
+                            className="gap-2 rounded-lg px-4 py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+                        >
+                            <BarChart3 className="h-4 w-4" />
+                            Reports & Analytics
+                        </TabsTrigger>
                     </TabsList>
 
                     {/* ─── Farms Tab ─────────────────────────────────────── */}
                     <TabsContent value="farms" className="flex flex-col gap-5">
-                {/* KPI Cards */}
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                    <KpiCard label="Total Farms" value={farms.total || farmsArray.length} icon={MapPin} />
-                    <KpiCard label="Total Parcels" value={totalParcels} icon={LandPlot} />
-                    <KpiCard label="Unique Farmers" value={uniqueFarmers.length} icon={Users} />
-                    <KpiCard label="This Page" value={farmsArray.length} icon={CalendarDays} />
-                </div>
-
                 {/* Main Table Card */}
-                <div className="glass-card rounded-2xl">
-                    <div className="space-y-3 border-b p-4">
+                <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">
+                    <div className="space-y-3 border-b border-border/70 bg-muted/20 p-4">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div className="relative max-w-sm flex-1">
-                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                 <Input
-                                    placeholder="Search farms or farmers..."
+                                    placeholder="Search farm name, FID, or farmer..."
                                     value={searchTerm}
                                     onChange={(e) => handleSearch(e.target.value)}
-                                    className="h-9 pl-9"
+                                    className="h-9 rounded-lg bg-background pl-9 text-xs"
                                 />
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <Select value={filterFarmer} onValueChange={handleFarmerFilter}>
-                                    <SelectTrigger className="w-[220px]">
-                                        <Filter className="mr-2 h-4 w-4" />
+                                    <SelectTrigger className="h-9 w-[210px] rounded-lg bg-background text-xs">
+                                        <Filter className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
                                         <SelectValue placeholder="Filter by farmer" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -350,46 +424,55 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                 </Select>
 
                                 {(searchTerm || filterFarmer !== 'all') && (
-                                    <Button variant="ghost" size="sm" onClick={resetFilters}>
+                                    <Button variant="ghost" size="sm" onClick={resetFilters} className="h-9 rounded-lg text-xs">
                                         Clear
                                     </Button>
                                 )}
 
-                                <div className="flex items-center gap-1 rounded-lg border p-0.5">
-                                    <Button
+                                <div className="inline-flex items-center rounded-lg border border-border bg-background p-0.5">
+                                    <button
                                         type="button"
-                                        variant={viewMode === 'card' ? 'default' : 'ghost'}
-                                        size="sm"
                                         onClick={() => switchViewMode('card')}
-                                        className="h-8 w-8 p-0"
+                                        className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                                            viewMode === 'card'
+                                                ? 'bg-primary text-primary-foreground shadow-2xs'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        }`}
                                         title="Grid view (12 per page)"
                                     >
-                                        <LayoutGrid className="h-4 w-4" />
-                                    </Button>
-                                    <Button
+                                        <LayoutGrid className="h-3.5 w-3.5" />
+                                        <span>Grid</span>
+                                    </button>
+                                    <button
                                         type="button"
-                                        variant={viewMode === 'list' ? 'default' : 'ghost'}
-                                        size="sm"
                                         onClick={() => switchViewMode('list')}
-                                        className="h-8 w-8 p-0"
+                                        className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                                            viewMode === 'list'
+                                                ? 'bg-primary text-primary-foreground shadow-2xs'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        }`}
                                         title="List view (10 per page)"
                                     >
-                                        <List className="h-4 w-4" />
-                                    </Button>
+                                        <List className="h-3.5 w-3.5" />
+                                        <span>List</span>
+                                    </button>
                                 </div>
                             </div>
                         </div>
                         {selectedFarmIds.length > 0 && (
-                            <div className="flex items-center justify-between rounded-lg border border-[#003725]/30 bg-emerald-50/70 px-3 py-2 text-xs">
-                                <span className="font-semibold text-[#003725]">
-                                    {selectedFarmIds.length} farm(s) selected
-                                </span>
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2 text-xs">
+                                <div className="flex items-center gap-2 font-semibold text-foreground">
+                                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                                        {selectedFarmIds.length}
+                                    </span>
+                                    <span>farm{selectedFarmIds.length === 1 ? '' : 's'} selected</span>
+                                </div>
                                 <Button
                                     type="button"
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => setSelectedFarmIds([])}
-                                    className="h-7 text-xs text-rose-600 hover:bg-rose-50"
+                                    className="h-7 rounded-lg text-xs"
                                 >
                                     Clear Selection
                                 </Button>
@@ -398,11 +481,14 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                     </div>
 
                     {viewMode === 'card' && (
-                        <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                             {filteredFarms.length === 0 ? (
-                                <div className="col-span-full flex flex-col items-center gap-2 py-12 text-muted-foreground">
-                                    <MapPin className="h-8 w-8" />
-                                    <p>No farms found</p>
+                                <div className="col-span-full flex flex-col items-center justify-center py-12 text-center">
+                                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                                        <MapPin className="h-6 w-6" />
+                                    </div>
+                                    <h3 className="mt-3 text-sm font-semibold text-foreground">No farms found</h3>
+                                    <p className="mt-1 text-xs text-muted-foreground">Try adjusting your search or filter criteria.</p>
                                 </div>
                             ) : (
                                 filteredFarms.map((farm: any) => {
@@ -417,31 +503,41 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                             role="checkbox"
                                             aria-checked={isSelected}
                                             onClick={() => toggleSelectFarm(farm.id)}
-                                            className={`glass-surface group relative cursor-pointer select-none overflow-hidden rounded-xl transition-all hover:shadow-lg hover:border-primary/50 ${
+                                            className={`group relative flex cursor-pointer select-none flex-col justify-between overflow-hidden rounded-2xl border bg-card transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md ${
                                                 isSelected
-                                                    ? '!border-2 !border-primary !bg-primary/10 ring-2 ring-primary/30 shadow-md dark:!bg-primary/20'
-                                                    : ''
+                                                    ? 'border-2 border-primary bg-primary/10 ring-2 ring-primary/25 shadow-sm dark:bg-primary/15'
+                                                    : 'border-border/80 hover:border-primary/40'
                                             }`}
                                         >
                                             {isSelected && (
-                                                <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow-xs">
+                                                <div className="pointer-events-none absolute right-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow-xs">
+                                                    <Check className="h-2.5 w-2.5" />
                                                     Selected
                                                 </div>
                                             )}
-                                            <div className="relative space-y-3 p-4">
+                                            <div className="p-4">
                                                 <div className="flex items-start justify-between gap-2">
-                                                    <div className="min-w-0 flex-1">
-                                                        <h3 className="truncate text-base font-semibold group-hover:text-primary">
-                                                            {farm.farm_name}
-                                                        </h3>
-                                                        <p className="truncate text-xs text-muted-foreground">
-                                                            {farm.fid || `FARM-${farm.id}`}
-                                                        </p>
+                                                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                                                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                                            <LandPlot className="h-5 w-5" />
+                                                        </div>
+                                                        <div className="min-w-0 flex-1">
+                                                            <h3 className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-primary">
+                                                                {farm.farm_name}
+                                                            </h3>
+                                                            <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                                                                {farm.fid || `FARM-${farm.id}`}
+                                                            </p>
+                                                        </div>
                                                     </div>
                                                     <DropdownMenu>
                                                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                                                <MoreHorizontal className="h-4 w-4" />
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                className={`h-7 w-7 shrink-0 rounded-lg p-0 text-muted-foreground hover:text-foreground ${isSelected ? 'mt-5' : ''}`}
+                                                            >
+                                                                <MoreVertical className="h-4 w-4" />
                                                             </Button>
                                                         </DropdownMenuTrigger>
                                                         <DropdownMenuContent align="end">
@@ -459,6 +555,7 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                                                 <Pencil className="mr-2 h-4 w-4" />
                                                                 Edit
                                                             </DropdownMenuItem>
+                                                            <DropdownMenuSeparator />
                                                             <DropdownMenuItem
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
@@ -475,47 +572,54 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                                     </DropdownMenu>
                                                 </div>
 
-                                                <div className="grid grid-cols-2 gap-2 text-xs">
-                                                    <div>
-                                                        <span className="text-muted-foreground">Farmer</span>
-                                                        <p className="truncate font-medium">
+                                                <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-xl border border-border/60 bg-muted/25 p-3 text-xs">
+                                                    <div className="min-w-0">
+                                                        <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Farmer</span>
+                                                        <p className="mt-0.5 truncate font-semibold text-foreground">
                                                             {farm.farmer ? `${farm.farmer.first_name} ${farm.farmer.last_name}` : '—'}
                                                         </p>
                                                     </div>
-                                                    <div>
-                                                        <span className="text-muted-foreground">Parcels</span>
-                                                        <p className="font-semibold text-[#003725] dark:text-emerald-400">
+                                                    <div className="min-w-0">
+                                                        <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Parcels</span>
+                                                        <p className="mt-0.5 truncate font-semibold text-primary">
                                                             {farm.farm_parcels_count ?? 0} ({farmArea.toFixed(2)} ha)
                                                         </p>
                                                     </div>
+                                                    <div className="col-span-2 flex items-center justify-between border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
+                                                        <span className="inline-flex items-center gap-1">
+                                                            <CalendarDays className="h-3 w-3" />
+                                                            {new Date(farm.created_at).toLocaleDateString()}
+                                                        </span>
+                                                    </div>
                                                 </div>
+                                            </div>
 
-                                                <div className="flex gap-2 border-t pt-2.5">
-                                                    <Button
-                                                        size="sm"
-                                                        variant="default"
-                                                        className="flex-1 text-xs font-semibold"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            router.get(`/admin/farms/${farm.id}`);
-                                                        }}
-                                                    >
-                                                        <Eye className="mr-1 h-3 w-3" />
-                                                        View Farm
-                                                    </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        className="text-xs"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setSelectedFarm(farm);
-                                                            setIsQrModalOpen(true);
-                                                        }}
-                                                    >
-                                                        <QrCode className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                </div>
+                                            <div className="flex items-center gap-2 border-t border-border/60 bg-muted/15 px-4 py-3">
+                                                <Button
+                                                    size="sm"
+                                                    variant="default"
+                                                    className="h-8 flex-1 gap-1.5 rounded-lg text-xs font-semibold"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        router.get(`/admin/farms/${farm.id}`);
+                                                    }}
+                                                >
+                                                    <Eye className="h-3.5 w-3.5" />
+                                                    View Farm
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-8 w-8 rounded-lg bg-background p-0"
+                                                    title="View QR Code"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setSelectedFarm(farm);
+                                                        setIsQrModalOpen(true);
+                                                    }}
+                                                >
+                                                    <QrCode className="h-3.5 w-3.5" />
+                                                </Button>
                                             </div>
                                         </div>
                                     );
@@ -528,110 +632,128 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                     <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
-                                <TableRow className="hover:bg-transparent">
-                                    <TableHead>FID</TableHead>
-                                    <TableHead>
-                                        <Button variant="ghost" onClick={() => handleSort('farm_name')} className="-ml-4">
-                                            Farm Name
-                                            <ArrowUpDown className="ml-2 h-4 w-4" />
+                                <TableRow className="bg-muted/40 hover:bg-muted/40">
+                                    <TableHead className="pl-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                        <Button variant="ghost" size="sm" onClick={() => handleSort('farm_name')} className="-ml-3 h-8 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground">
+                                            Farm
+                                            <ArrowUpDown className="ml-1.5 h-3.5 w-3.5" />
                                         </Button>
                                     </TableHead>
                                     <TableHead>
-                                        <Button variant="ghost" onClick={() => handleSort('farmer_name')} className="-ml-4">
+                                        <Button variant="ghost" size="sm" onClick={() => handleSort('farmer_name')} className="-ml-3 h-8 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground">
                                             Farmer
-                                            <ArrowUpDown className="ml-2 h-4 w-4" />
+                                            <ArrowUpDown className="ml-1.5 h-3.5 w-3.5" />
                                         </Button>
                                     </TableHead>
                                     <TableHead>
-                                        <Button variant="ghost" onClick={() => handleSort('parcel_count')} className="-ml-4">
+                                        <Button variant="ghost" size="sm" onClick={() => handleSort('parcel_count')} className="-ml-3 h-8 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground">
                                             Parcels
-                                            <ArrowUpDown className="ml-2 h-4 w-4" />
+                                            <ArrowUpDown className="ml-1.5 h-3.5 w-3.5" />
                                         </Button>
                                     </TableHead>
-                                    <TableHead>Created</TableHead>
-                                    <TableHead className="text-right">Actions</TableHead>
+                                    <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Created</TableHead>
+                                    <TableHead className="pr-4 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {filteredFarms.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="h-32 text-center">
+                                        <TableCell colSpan={5} className="h-36 text-center">
                                             <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                                                <MapPin className="h-8 w-8" />
-                                                <p>No farms found</p>
+                                                <MapPin className="h-7 w-7 opacity-50" />
+                                                <p className="text-sm font-semibold text-foreground">No farms found</p>
                                             </div>
                                         </TableCell>
                                     </TableRow>
                                 ) : (
                                     filteredFarms.map((farm) => (
-                                        <TableRow 
-                                            key={farm.id} 
-                                            className="group cursor-pointer hover:bg-muted/50"
+                                        <TableRow
+                                            key={farm.id}
+                                            className="group cursor-pointer transition-colors hover:bg-muted/40"
                                             onClick={() => router.visit(`/admin/farms/${farm.id}`)}
                                         >
-                                            <TableCell className="font-mono text-xs text-muted-foreground">{farm.fid || 'N/A'}</TableCell>
-                                            <TableCell className="font-medium">{farm.farm_name}</TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2.5">
-                                                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">
-                                                        {farm.farmer.first_name[0]}{farm.farmer.last_name[0]}
+                                            <TableCell className="pl-4">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                                        <LandPlot className="h-4 w-4" />
                                                     </div>
-                                                    <span className="font-medium">{farm.farmer.first_name} {farm.farmer.last_name}</span>
+                                                    <div className="min-w-0">
+                                                        <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">{farm.farm_name}</p>
+                                                        <p className="truncate font-mono text-[11px] text-muted-foreground">{farm.fid || 'N/A'}</p>
+                                                    </div>
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant="outline">
+                                                <div className="flex items-center gap-2.5">
+                                                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">
+                                                        {farm.farmer.first_name[0]}{farm.farmer.last_name[0]}
+                                                    </div>
+                                                    <span className="text-xs font-medium text-foreground">{farm.farmer.first_name} {farm.farmer.last_name}</span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge variant="outline" className="rounded-full text-[11px] font-semibold">
                                                     {farm.farm_parcels_count || 0} parcel{(farm.farm_parcels_count || 0) !== 1 ? 's' : ''}
                                                 </Badge>
                                             </TableCell>
-                                            <TableCell className="text-sm text-muted-foreground">
+                                            <TableCell className="text-xs text-muted-foreground">
                                                 {new Date(farm.created_at).toLocaleDateString()}
                                             </TableCell>
-                                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button 
-                                                            variant="ghost" 
-                                                            size="sm" 
-                                                            className="h-8 w-8 p-0 text-muted-foreground/60 transition-colors hover:text-foreground hover:bg-muted"
-                                                        >
-                                                            <MoreHorizontal className="h-4 w-4" />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem onClick={() => router.visit(`/admin/farms/${farm.id}`)}>
-                                                            <Eye className="mr-2 h-4 w-4" />
-                                                            <span>View</span>
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem onClick={() => setPropertiesFarmId(farm.id)}>
-                                                            <Info className="mr-2 h-4 w-4" />
-                                                            <span>Properties</span>
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem onClick={() => router.visit(`/admin/farms/${farm.id}/edit`)}>
-                                                            <Pencil className="mr-2 h-4 w-4" />
-                                                            <span>Edit</span>
-                                                        </DropdownMenuItem>
-                                                        {farm.fid && (
-                                                            <DropdownMenuItem onClick={() => {
-                                                                setSelectedFarm(farm);
-                                                                setIsQrModalOpen(true);
-                                                            }}>
-                                                                <QrCode className="mr-2 h-4 w-4" />
-                                                                <span>View QR</span>
+                                            <TableCell className="pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                                <div className="inline-flex items-center justify-end gap-1">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-8 px-2.5 text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary"
+                                                        onClick={() => router.visit(`/admin/farms/${farm.id}`)}
+                                                    >
+                                                        View
+                                                    </Button>
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                className="h-8 w-8 rounded-lg p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                                            >
+                                                                <MoreVertical className="h-4 w-4" />
+                                                            </Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end">
+                                                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem onClick={() => router.visit(`/admin/farms/${farm.id}`)}>
+                                                                <Eye className="mr-2 h-4 w-4" />
+                                                                <span>View</span>
                                                             </DropdownMenuItem>
-                                                        )}
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem 
-                                                            onClick={() => handleDelete(farm.id)}
-                                                            className="text-destructive focus:text-destructive"
-                                                        >
-                                                            <Trash2 className="mr-2 h-4 w-4" />
-                                                            <span>Delete</span>
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
+                                                            <DropdownMenuItem onClick={() => setPropertiesFarmId(farm.id)}>
+                                                                <Info className="mr-2 h-4 w-4" />
+                                                                <span>Properties</span>
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={() => router.visit(`/admin/farms/${farm.id}/edit`)}>
+                                                                <Pencil className="mr-2 h-4 w-4" />
+                                                                <span>Edit</span>
+                                                            </DropdownMenuItem>
+                                                            {farm.fid && (
+                                                                <DropdownMenuItem onClick={() => {
+                                                                    setSelectedFarm(farm);
+                                                                    setIsQrModalOpen(true);
+                                                                }}>
+                                                                    <QrCode className="mr-2 h-4 w-4" />
+                                                                    <span>View QR</span>
+                                                                </DropdownMenuItem>
+                                                            )}
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem
+                                                                onClick={() => handleDelete(farm.id)}
+                                                                className="text-destructive focus:text-destructive"
+                                                            >
+                                                                <Trash2 className="mr-2 h-4 w-4" />
+                                                                <span>Delete</span>
+                                                            </DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     ))

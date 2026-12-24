@@ -68,6 +68,7 @@ class FarmerCropDamageController extends Controller
         }
 
         $damageReport = CropDamageRecordItem::create([
+            'logged_by' => $request->user()?->id,
             'farmer_id' => $farmer->id,
             'farm_id' => $validated['farm_id'],
             'damage_type_id' => $validated['damage_type_id'],

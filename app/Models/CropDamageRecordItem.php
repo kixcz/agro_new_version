@@ -11,6 +11,7 @@ class CropDamageRecordItem extends Model
 
     protected $fillable = [
         'crop_damage_record_id',
+        'logged_by',
         'farmer_id',
         'farm_id',
         'photo_path',
@@ -54,5 +55,10 @@ class CropDamageRecordItem extends Model
     public function farmer(): BelongsTo
     {
         return $this->belongsTo(Farmer::class);
+    }
+
+    public function loggedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'logged_by');
     }
 }

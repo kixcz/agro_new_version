@@ -255,11 +255,21 @@ class CropMonitoringItemController extends Controller
                 ? number_format((float) $item->latitude, 5) . ', ' . number_format((float) $item->longitude, 5)
                 : '—';
 
+            $isImage = !empty($item->media_path) && (bool) preg_match('/\.(jpg|jpeg|png|gif|webp)$/i', $item->media_path);
+            $photoUrl = $isImage ? '/storage/' . ltrim($item->media_path, '/') : null;
+            $localPhotoPath = $isImage ? storage_path('app/public/' . ltrim($item->media_path, '/')) : null;
+            if ($localPhotoPath && !file_exists($localPhotoPath)) {
+                $altPublicPath = public_path('storage/' . ltrim($item->media_path, '/'));
+                $localPhotoPath = file_exists($altPublicPath) ? $altPublicPath : null;
+            }
+
             return [
                 'id' => $item->crop_monitoring_item_id,
                 'observation_date' => $item->observation_date?->format('M d, Y') ?? '—',
                 'item_name' => $item->item_name ?? '—',
                 'description' => $item->description ?: '—',
+                'photo' => $photoUrl,
+                'photo_path' => $localPhotoPath,
                 'weather_condition' => $item->weather_condition ?: '—',
                 'temp_raw' => $item->temperature !== null ? (float) $item->temperature : null,
                 'temperature' => $item->temperature !== null ? number_format((float) $item->temperature, 1) . ' °C' : '—',

@@ -24,6 +24,7 @@ interface MonitoringReportRow {
     observation_date: string;
     item_name: string;
     description: string;
+    photo: string | null;
     weather_condition: string;
     temperature: string;
     humidity: string;
@@ -56,6 +57,7 @@ const ALL_COLUMNS: Array<{ key: keyof MonitoringReportRow; label: string }> = [
     { key: 'observation_date', label: 'Observation Date' },
     { key: 'item_name', label: 'Stage / Entry Title' },
     { key: 'description', label: 'Field Observation' },
+    { key: 'photo', label: 'Photo' },
     { key: 'weather_condition', label: 'Weather' },
     { key: 'temperature', label: 'Temp' },
     { key: 'humidity', label: 'Humidity' },
@@ -412,9 +414,22 @@ export function CropMonitoringReportModal({
                                                                     className={cn(
                                                                         'break-words border border-slate-200 px-1.5 py-1',
                                                                         colKey === 'item_name' && 'font-bold text-[#003725]',
+                                                                        colKey === 'photo' && 'text-center',
                                                                     )}
                                                                 >
-                                                                    {String(row[colKey] ?? '—')}
+                                                                    {colKey === 'photo' ? (
+                                                                        row.photo ? (
+                                                                            <img
+                                                                                src={row.photo}
+                                                                                alt={row.item_name}
+                                                                                className="mx-auto h-10 w-14 rounded border border-slate-200 object-cover"
+                                                                            />
+                                                                        ) : (
+                                                                            <span className="text-slate-400">—</span>
+                                                                        )
+                                                                    ) : (
+                                                                        String(row[colKey] ?? '—')
+                                                                    )}
                                                                 </td>
                                                             ))}
                                                         </tr>

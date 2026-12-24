@@ -34,11 +34,27 @@ class CropDamageRecordController extends Controller
      */
     public function show(CropDamageRecord $cropDamageRecord): Response
     {
-        $cropDamageRecord->load(['items.farm.farmer', 'items.damageType.damageCategory']);
+        $cropDamageRecord->load([
+            'items.farm.farmer',
+            'items.damageType.damageCategory',
+            'items.loggedByUser:id,first_name,last_name,email',
+        ]);
+
+        $farms = Farm::with('farmer:id,lfid')
+            ->select('id', 'fid', 'farm_name', 'farmer_id')
+            ->orderBy('fid')
+            ->get();
+
+        $damageTypes = DamageType::with('damageCategory:damage_category_id,damage_category_name')
+            ->select('damage_type_id', 'damage_type_name', 'damage_category_id')
+            ->orderBy('damage_type_name')
+            ->get();
 
         return Inertia::render('admin/crop-damage-record-detail', [
             'cropDamageRecord' => $cropDamageRecord,
             'cropDamageRecordItems' => $cropDamageRecord->items,
+            'farms' => $farms,
+            'damageTypes' => $damageTypes,
         ]);
     }
 

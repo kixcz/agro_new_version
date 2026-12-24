@@ -38,6 +38,7 @@ class CropDamageRecordItemController extends Controller
         }
 
         $validated['crop_damage_record_id'] = $cropDamageRecord->crop_damage_record_id;
+        $validated['logged_by'] = $request->user()?->id;
 
         $item = CropDamageRecordItem::create($validated);
 

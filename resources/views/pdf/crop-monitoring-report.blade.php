@@ -5,6 +5,7 @@
         'observation_date' => 'Observation Date',
         'item_name' => 'Stage / Entry Title',
         'description' => 'Field Observation',
+        'photo' => 'Photo',
         'weather_condition' => 'Weather',
         'temperature' => 'Temp',
         'humidity' => 'Humidity',
@@ -275,9 +276,22 @@
                     <tr>
                         <td style="text-align:center; font-weight:700; color:#4b5563;">{{ $idx + 1 }}</td>
                         @foreach ($cols as $col)
-                            <td style="{{ $col === 'item_name' ? 'font-weight:700; color:#003725;' : '' }}">
-                                {{ $row[$col] ?? '—' }}
-                            </td>
+                            @if ($col === 'photo')
+                                @php
+                                    $imgSrc = !empty($isPdf) ? ($row['photo_path'] ?? null) : ($row['photo'] ?? null);
+                                @endphp
+                                <td style="text-align:center; vertical-align:middle;">
+                                    @if ($imgSrc)
+                                        <img src="{{ $imgSrc }}" alt="Observation Photo" style="width:54px; height:40px; object-fit:cover; border:1px solid #d1d5db; border-radius:2px;">
+                                    @else
+                                        —
+                                    @endif
+                                </td>
+                            @else
+                                <td style="{{ $col === 'item_name' ? 'font-weight:700; color:#003725;' : '' }}">
+                                    {{ $row[$col] ?? '—' }}
+                                </td>
+                            @endif
                         @endforeach
                     </tr>
                 @empty
