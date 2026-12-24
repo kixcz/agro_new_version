@@ -2,7 +2,7 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Commodity, type Farmer, type Organization, type Program, type Variety } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
 import { ArrowUpDown, MoreHorizontal, Pencil, Search, Trash2, User, List, LayoutGrid, QrCode, Users, UserCheck, UserX, Clock, BarChart3, PieChart as PieChartIcon, FileText, History, Calendar, Info } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { FarmersReportModal } from '@/components/farmers-report-modal';
 import { RecordPropertiesModal } from '@/components/record-properties-modal';
@@ -76,7 +76,7 @@ export default function Farmers() {
     const [sortField, setSortField] = useState<SortField>('last_name');
     const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
     const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage] = useState(10);
+    const itemsPerPage = viewMode === 'card' ? 12 : 10;
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -508,6 +508,22 @@ export default function Farmers() {
         });
         setIsEditModalOpen(true);
     };
+
+    // Auto-open Edit Farmer modal when redirected from Farmer Profile (?edit=<id>)
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const params = new URLSearchParams(window.location.search);
+        const editId = params.get('edit');
+        if (!editId) return;
+        const target = farmers.find((f) => String(f.id) === editId);
+        if (target) {
+            openEditModal(target);
+            params.delete('edit');
+            const nextQuery = params.toString();
+            const cleanUrl = window.location.pathname + (nextQuery ? `?${nextQuery}` : '');
+            window.history.replaceState({}, '', cleanUrl);
+        }
+    }, [farmers]);
 
     const openDeleteModal = (farmer: Farmer) => {
         setSelectedFarmer(farmer);
@@ -944,7 +960,7 @@ export default function Farmers() {
                                 <Button
                                     variant={viewMode === 'card' ? 'default' : 'outline'}
                                     size="sm"
-                                    onClick={() => { setViewMode('card'); localStorage.setItem('farmerViewMode', 'card'); }}
+                                    onClick={() => { setViewMode('card'); setCurrentPage(1); localStorage.setItem('farmerViewMode', 'card'); }}
                                     className="h-9 w-9 p-0"
                                 >
                                     <LayoutGrid className="h-4 w-4" />
@@ -952,7 +968,7 @@ export default function Farmers() {
                                 <Button
                                     variant={viewMode === 'list' ? 'default' : 'outline'}
                                     size="sm"
-                                    onClick={() => { setViewMode('list'); localStorage.setItem('farmerViewMode', 'list'); }}
+                                    onClick={() => { setViewMode('list'); setCurrentPage(1); localStorage.setItem('farmerViewMode', 'list'); }}
                                     className="h-9 w-9 p-0"
                                 >
                                     <List className="h-4 w-4" />
@@ -1012,22 +1028,27 @@ export default function Farmers() {
                         {viewMode === 'card' && (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-4">
                                 {paginatedFarmers.map((farmer) => (
-                                    <div key={farmer.lfid || farmer.id} className={`glass-surface group relative cursor-pointer overflow-hidden rounded-xl transition-all hover:shadow-lg hover:border-primary/50 ${selectedFarmerIds.includes(farmer.id) ? 'ring-2 ring-[#003725] border-[#003725]' : ''}`}>
+                                    <div
+                                        key={farmer.lfid || farmer.id}
+                                        role="checkbox"
+                                        aria-checked={selectedFarmerIds.includes(farmer.id)}
+                                        onClick={() => toggleSelectFarmer(farmer.id)}
+                                        className={`glass-surface group relative cursor-pointer select-none overflow-hidden rounded-xl transition-all hover:shadow-lg hover:border-primary/50 ${
+                                            selectedFarmerIds.includes(farmer.id)
+                                                ? '!border-2 !border-primary !bg-primary/10 ring-2 ring-primary/30 shadow-md dark:!bg-primary/20'
+                                                : ''
+                                        }`}
+                                    >
+                                        {selectedFarmerIds.includes(farmer.id) && (
+                                            <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow-xs">
+                                                Selected
+                                            </div>
+                                        )}
                                         <div className="absolute inset-0 bg-primary/[0.02] dark:bg-primary/[0.05]" />
                                         <div className="relative p-4 space-y-4">
-                                            {/* Header with Checkbox, Photo and Actions */}
+                                            {/* Header with Photo and Actions */}
                                             <div className="flex items-start justify-between gap-2">
-                                                <div className="pt-1" onClick={(e) => e.stopPropagation()}>
-                                                    <Checkbox
-                                                        checked={selectedFarmerIds.includes(farmer.id)}
-                                                        onCheckedChange={() => toggleSelectFarmer(farmer.id)}
-                                                        aria-label={`Select ${farmer.first_name} ${farmer.last_name}`}
-                                                    />
-                                                </div>
-                                                <div 
-                                                    className="flex items-center gap-3 flex-1 cursor-pointer min-w-0"
-                                                    onClick={() => router.get(`/admin/farmers/${farmer.id}`)}
-                                                >
+                                                <div className="flex items-center gap-3 flex-1 min-w-0">
                                                     <div className="relative h-16 w-16 rounded-xl overflow-hidden bg-muted border-2 border-muted group-hover:border-primary/30 transition-colors">
                                                         {farmer.picture_id ? (
                                                             <img 
@@ -1127,12 +1148,12 @@ export default function Farmers() {
                                             <div className="flex gap-2 pt-2 border-t">
                                                 <Button 
                                                     size="sm" 
-                                                    variant="outline" 
-                                                    className="flex-1 text-xs"
+                                                    variant="default"
+                                                    className="flex-1 text-xs font-semibold"
                                                     onClick={(e) => { e.stopPropagation(); router.get(`/admin/farmers/${farmer.id}`); }}
                                                 >
                                                     <User className="h-3 w-3 mr-1" />
-                                                    View Profile
+                                                    View Farmer
                                                 </Button>
                                                 <Button 
                                                     size="sm" 

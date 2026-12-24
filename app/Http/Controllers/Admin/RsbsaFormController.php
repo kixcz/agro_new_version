@@ -237,10 +237,59 @@ class RsbsaFormController extends Controller
             'farmer' => $farmer,
             'form' => $formData,
             'isPdf' => true,
-        ])->setPaper([0, 0, 612, 936], 'portrait')->setOption('isRemoteEnabled', true);
+        ])->setPaper([0, 0, 612, 936], 'portrait')->setOption('isRemoteEnabled', false);
 
         $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '-', $farmerName);
-        return $pdf->download("RSBSA-Form-01-2024-{$safeName}.pdf");
+        $filename = "RSBSA-Form-01-2024-{$safeName}.pdf";
+
+        if ($request->boolean('preview')) {
+            return $pdf->stream($filename);
+        }
+
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Download the RSBSA Enrollment Form (01-2024) as a Word (.docx) document.
+     */
+    public function exportDocx(Request $request, Farmer $farmer)
+    {
+        $formData = $this->buildFormData($farmer);
+        $user = $request->user();
+        $userName = $user ? trim(($user->first_name ?? '') . ' ' . ($user->last_name ?? '')) : 'System';
+        $farmerName = $this->getFarmerDisplayName($farmer);
+
+        AuditLog::create([
+            'user_id' => $user?->id,
+            'event' => 'rsbsa_form_downloaded',
+            'auditable_type' => Farmer::class,
+            'auditable_id' => $farmer->id,
+            'old_values' => [],
+            'new_values' => ['action' => 'downloaded_rsbsa_01_2024_docx', 'farmer' => $farmerName],
+            'url' => $request->fullUrl(),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} downloaded RSBSA Enrollment Form (01-2024) DOCX for {$farmerName}",
+        ]);
+
+        $html = view('pdf.rsbsa-enrollment-form', [
+            'farmer' => $farmer,
+            'form' => $formData,
+            'isPdf' => true,
+        ])->render();
+
+        $wordHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
+            . '<head><meta charset="utf-8"><title>RSBSA Enrollment Form (01-2024)</title></head><body>'
+            . $html
+            . '</body></html>';
+
+        $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '-', $farmerName);
+        $filename = "RSBSA-Form-01-2024-{$safeName}.docx";
+
+        return response($wordHtml, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
     }
 
     /**

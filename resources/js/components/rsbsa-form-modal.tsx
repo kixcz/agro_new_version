@@ -7,6 +7,9 @@ import { Label } from '@/components/ui/label';
 import {
     FileText,
     Download,
+    Eye,
+    ExternalLink,
+    Maximize2,
     Save,
     History,
     User,
@@ -113,7 +116,7 @@ interface RsbsaFormModalProps {
     onOpenChange: (open: boolean) => void;
 }
 
-type ModalTab = 'personal' | 'parcels' | 'livelihood' | 'history';
+type ModalTab = 'personal' | 'parcels' | 'livelihood' | 'preview' | 'history';
 
 function formatFieldLabel(key: string): string {
     return key
@@ -124,6 +127,23 @@ function formatFieldLabel(key: string): string {
 
 export function RsbsaFormModal({ farmerId, open, onOpenChange }: RsbsaFormModalProps) {
     const [activeTab, setActiveTab] = useState<ModalTab>('personal');
+    const [previewVersion, setPreviewVersion] = useState(0);
+    const [isFullPreviewOpen, setIsFullPreviewOpen] = useState(false);
+
+    const handleDownloadDocx = async () => {
+        if (dirty) {
+            await saveChanges();
+        }
+        window.open(`/admin/farmers/${farmerId}/rsbsa-form/docx`, '_blank', 'noopener,noreferrer');
+    };
+
+    const handleOpenPreviewTab = async () => {
+        if (dirty) {
+            await saveChanges();
+        }
+        setPreviewVersion((v) => v + 1);
+        setActiveTab('preview');
+    };
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [farmerName, setFarmerName] = useState('');
@@ -219,6 +239,7 @@ export function RsbsaFormModal({ farmerId, open, onOpenChange }: RsbsaFormModalP
     };
 
     return (
+        <>
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogPortal>
                 <DialogOverlay className="bg-black/55 backdrop-blur-[1px]" />
@@ -252,6 +273,7 @@ export function RsbsaFormModal({ farmerId, open, onOpenChange }: RsbsaFormModalP
                             { id: 'personal' as ModalTab, label: 'Part 1: Personal Info', icon: User },
                             { id: 'parcels' as ModalTab, label: 'Part 3: Farm Parcels', icon: Tractor },
                             { id: 'livelihood' as ModalTab, label: 'Part 2 & 4: Livelihood & Signatories', icon: ClipboardCheck },
+                            { id: 'preview' as ModalTab, label: 'Preview Form', icon: Eye },
                             { id: 'history' as ModalTab, label: `Change History (${auditLogs.length})`, icon: History },
                         ].map((tab) => {
                             const Icon = tab.icon;
@@ -260,7 +282,7 @@ export function RsbsaFormModal({ farmerId, open, onOpenChange }: RsbsaFormModalP
                                 <button
                                     key={tab.id}
                                     type="button"
-                                    onClick={() => setActiveTab(tab.id)}
+                                    onClick={() => (tab.id === 'preview' ? handleOpenPreviewTab() : setActiveTab(tab.id))}
                                     className={cn(
                                         'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
                                         isActive
@@ -633,7 +655,7 @@ export function RsbsaFormModal({ farmerId, open, onOpenChange }: RsbsaFormModalP
                                     </div>
                                 </div>
                             </div>
-                        ) : (
+                        ) : activeTab === 'history' ? (
                             /* Change History (Audit Log) Tab */
                             <div className="space-y-3">
                                 {auditLogs.length === 0 ? (
@@ -691,7 +713,44 @@ export function RsbsaFormModal({ farmerId, open, onOpenChange }: RsbsaFormModalP
                                     ))
                                 )}
                             </div>
-                        )}
+                        ) : activeTab === 'preview' ? (
+                            <div className="flex h-[58vh] flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-800 dark:border-slate-800">
+                                <div className="flex items-center justify-between border-b border-slate-700 bg-slate-900 px-3.5 py-2 text-xs text-slate-200">
+                                    <span className="font-semibold">Live RSBSA Enrollment Form (01-2024) Preview</span>
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => setPreviewVersion((v) => v + 1)}
+                                            className="rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20"
+                                        >
+                                            Refresh
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsFullPreviewOpen(true)}
+                                            className="inline-flex items-center gap-1 rounded-md bg-[#82b03a] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#6f9a2f]"
+                                        >
+                                            <Maximize2 className="h-3 w-3" />
+                                            Full Preview
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => window.open(`/admin/farmers/${farmerId}/rsbsa-form/print?preview=1&v=${previewVersion}`, '_blank', 'noopener,noreferrer')}
+                                            className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20"
+                                        >
+                                            <ExternalLink className="h-3 w-3" />
+                                            New Tab
+                                        </button>
+                                    </div>
+                                </div>
+                                <iframe
+                                    key={previewVersion}
+                                    src={`/admin/farmers/${farmerId}/rsbsa-form/print?preview=1&v=${previewVersion}`}
+                                    title="RSBSA Enrollment Form Preview"
+                                    className="h-full w-full flex-1 border-0"
+                                />
+                            </div>
+                        ) : null}
                     </div>
 
                     {/* Footer Actions */}
@@ -705,7 +764,18 @@ export function RsbsaFormModal({ farmerId, open, onOpenChange }: RsbsaFormModalP
                                 <span>All parameters synced with farmer profile.</span>
                             )}
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={handleOpenPreviewTab}
+                                disabled={saving || loading}
+                                className="gap-1.5"
+                            >
+                                <Eye className="h-3.5 w-3.5" />
+                                Preview
+                            </Button>
                             <Button
                                 type="button"
                                 variant="outline"
@@ -719,18 +789,85 @@ export function RsbsaFormModal({ farmerId, open, onOpenChange }: RsbsaFormModalP
                             </Button>
                             <Button
                                 type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={handleDownloadDocx}
+                                disabled={saving || loading}
+                                className="gap-1.5 border-[#003725]/40 text-[#003725] hover:bg-emerald-50"
+                            >
+                                <FileText className="h-3.5 w-3.5" />
+                                Download DOCX
+                            </Button>
+                            <Button
+                                type="button"
                                 size="sm"
                                 onClick={handleDownload}
                                 disabled={saving || loading}
                                 className="gap-1.5 bg-[#003725] text-white hover:bg-[#004d34]"
                             >
                                 <Download className="h-3.5 w-3.5" />
-                                {dirty ? 'Save & Download RSBSA Form' : 'Download RSBSA Form'}
+                                {dirty ? 'Save & Download PDF' : 'Download PDF'}
                             </Button>
                         </div>
                     </div>
                 </DialogPrimitive.Content>
             </DialogPortal>
         </Dialog>
+
+        {/* Full-Screen RSBSA Form Preview Modal */}
+        <Dialog open={isFullPreviewOpen} onOpenChange={setIsFullPreviewOpen}>
+            <DialogPortal>
+                <DialogOverlay className="bg-black/75 backdrop-blur-xs" />
+                <DialogPrimitive.Content className="fixed inset-3 z-[70] flex flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#003725] px-5 py-3 text-white">
+                        <div className="flex items-center gap-2">
+                            <Eye className="h-4 w-4 text-[#b2da80]" />
+                            <DialogPrimitive.Title className="text-sm font-bold">
+                                Full Preview — RSBSA Enrollment Form (01-2024)
+                            </DialogPrimitive.Title>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={handleDownloadDocx}
+                                className="h-8 gap-1.5 bg-white/15 text-xs text-white hover:bg-white/25"
+                            >
+                                <FileText className="h-3.5 w-3.5" />
+                                Download DOCX
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={handleDownload}
+                                className="h-8 gap-1.5 bg-[#82b03a] text-xs font-semibold text-white hover:bg-[#6f9a2f]"
+                            >
+                                <Download className="h-3.5 w-3.5" />
+                                Download PDF
+                            </Button>
+                            <button
+                                type="button"
+                                onClick={() => setIsFullPreviewOpen(false)}
+                                className="ml-1 rounded-lg p-1.5 text-white/80 hover:bg-white/15"
+                                aria-label="Close full preview"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+                    </div>
+                    <div className="flex-1 bg-slate-800">
+                        {isFullPreviewOpen && (
+                            <iframe
+                                src={`/admin/farmers/${farmerId}/rsbsa-form/print?preview=1&v=${previewVersion}`}
+                                title="Full RSBSA Enrollment Form Preview"
+                                className="h-full w-full border-0"
+                            />
+                        )}
+                    </div>
+                </DialogPrimitive.Content>
+            </DialogPortal>
+        </Dialog>
+        </>
     );
 }

@@ -79,6 +79,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/farmers/{farmer}/rsbsa-form', [App\Http\Controllers\Admin\RsbsaFormController::class, 'data'])->name('admin.farmers.rsbsa-form.data');
         Route::post('/farmers/{farmer}/rsbsa-form', [App\Http\Controllers\Admin\RsbsaFormController::class, 'save'])->name('admin.farmers.rsbsa-form.save');
         Route::get('/farmers/{farmer}/rsbsa-form/print', [App\Http\Controllers\Admin\RsbsaFormController::class, 'printForm'])->name('admin.farmers.rsbsa-form.print');
+        Route::get('/farmers/{farmer}/rsbsa-form/docx', [App\Http\Controllers\Admin\RsbsaFormController::class, 'exportDocx'])->name('admin.farmers.rsbsa-form.docx');
 
         // Points Management Routes
         Route::get('/points-management', [App\Http\Controllers\Admin\PointsManagementController::class, 'index'])->name('admin.points-management');

@@ -217,19 +217,52 @@ export default function ComprehensiveFarmerForm({ formData, setFormData, errors,
                                     onChange={(e) => {
                                         const file = e.target.files?.[0];
                                         if (!file) return;
-                                        if (file.size > 5 * 1024 * 1024) {
-                                            alert('Photo must be less than 5MB.');
+                                        if (file.size > 15 * 1024 * 1024) {
+                                            alert('Photo must be less than 15MB.');
                                             return;
                                         }
-                                        const reader = new FileReader();
-                                        reader.onloadend = () => {
+                                        // Resize & compress 2x2 photo client-side to max 800x800 JPEG (~80KB)
+                                        // so it never exceeds PHP post_max_size
+                                        const img = new Image();
+                                        const objectUrl = URL.createObjectURL(file);
+                                        img.onload = () => {
+                                            URL.revokeObjectURL(objectUrl);
+                                            const maxDim = 800;
+                                            let { width, height } = img;
+                                            if (width > maxDim || height > maxDim) {
+                                                const scale = Math.min(maxDim / width, maxDim / height);
+                                                width = Math.round(width * scale);
+                                                height = Math.round(height * scale);
+                                            }
+                                            const canvas = document.createElement('canvas');
+                                            canvas.width = width;
+                                            canvas.height = height;
+                                            const ctx = canvas.getContext('2d');
+                                            ctx?.drawImage(img, 0, 0, width, height);
+                                            canvas.toBlob(
+                                                (blob) => {
+                                                    const finalFile = blob
+                                                        ? new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' })
+                                                        : file;
+                                                    setFormData({
+                                                        ...formData,
+                                                        profile_picture: finalFile,
+                                                        profile_picture_preview: URL.createObjectURL(finalFile),
+                                                    });
+                                                },
+                                                'image/jpeg',
+                                                0.85,
+                                            );
+                                        };
+                                        img.onerror = () => {
+                                            URL.revokeObjectURL(objectUrl);
                                             setFormData({
                                                 ...formData,
                                                 profile_picture: file,
-                                                profile_picture_preview: reader.result as string,
+                                                profile_picture_preview: URL.createObjectURL(file),
                                             });
                                         };
-                                        reader.readAsDataURL(file);
+                                        img.src = objectUrl;
                                     }}
                                 />
                                 {(formData.profile_picture_preview || formData.profile_picture) && (

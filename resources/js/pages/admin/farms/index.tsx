@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Farmer, type Farm } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowUpDown, MoreHorizontal, Pencil, Plus, Search, Filter, Trash2, Eye, QrCode, MapPin, LandPlot, Users, CalendarDays, BarChart3, PieChartIcon, Ruler, Leaf, Shield, FileText, History, Info } from 'lucide-react';
+import { ArrowUpDown, MoreHorizontal, Pencil, Plus, Search, Filter, Trash2, Eye, QrCode, MapPin, LandPlot, Users, CalendarDays, BarChart3, PieChartIcon, Ruler, Leaf, Shield, FileText, History, Info, LayoutGrid, List } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { FarmReportModal } from '@/components/farm-report-modal';
 import { RecordPropertiesModal } from '@/components/record-properties-modal';
@@ -82,6 +82,40 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
     const [propertiesFarmId, setPropertiesFarmId] = useState<number | null>(null);
     const [selectedFarm, setSelectedFarm] = useState<any>(null);
     const [currentPage, setCurrentPage] = useState(farms.current_page || 1);
+    const [selectedFarmIds, setSelectedFarmIds] = useState<number[]>([]);
+    const [viewMode, setViewMode] = useState<'list' | 'card'>(() => {
+        if (typeof window !== 'undefined') {
+            return (localStorage.getItem('farmViewMode') as 'list' | 'card') || 'list';
+        }
+        return 'list';
+    });
+
+    const toggleSelectFarm = (id: number) => {
+        setSelectedFarmIds((prev) =>
+            prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+        );
+    };
+
+    const switchViewMode = (mode: 'list' | 'card') => {
+        setViewMode(mode);
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('farmViewMode', mode);
+        }
+        const perPage = mode === 'card' ? 12 : 10;
+        router.get(
+            '/admin/farms',
+            {
+                page: 1,
+                per_page: perPage,
+                search: searchTerm || undefined,
+                farmer_id: filterFarmer !== 'all' ? filterFarmer : undefined,
+                sort: sortField,
+                order: sortOrder,
+                ...(dateRange ? { date_start: dateRange.start, date_end: dateRange.end } : {}),
+            },
+            { preserveState: true, preserveScroll: true },
+        );
+    };
 
     // Convert farms.data to array (Laravel pagination)
     const farmsArray = farms.data || [];
@@ -320,10 +354,177 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                         Clear
                                     </Button>
                                 )}
+
+                                <div className="flex items-center gap-1 rounded-lg border p-0.5">
+                                    <Button
+                                        type="button"
+                                        variant={viewMode === 'card' ? 'default' : 'ghost'}
+                                        size="sm"
+                                        onClick={() => switchViewMode('card')}
+                                        className="h-8 w-8 p-0"
+                                        title="Grid view (12 per page)"
+                                    >
+                                        <LayoutGrid className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant={viewMode === 'list' ? 'default' : 'ghost'}
+                                        size="sm"
+                                        onClick={() => switchViewMode('list')}
+                                        className="h-8 w-8 p-0"
+                                        title="List view (10 per page)"
+                                    >
+                                        <List className="h-4 w-4" />
+                                    </Button>
+                                </div>
                             </div>
                         </div>
+                        {selectedFarmIds.length > 0 && (
+                            <div className="flex items-center justify-between rounded-lg border border-[#003725]/30 bg-emerald-50/70 px-3 py-2 text-xs">
+                                <span className="font-semibold text-[#003725]">
+                                    {selectedFarmIds.length} farm(s) selected
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setSelectedFarmIds([])}
+                                    className="h-7 text-xs text-rose-600 hover:bg-rose-50"
+                                >
+                                    Clear Selection
+                                </Button>
+                            </div>
+                        )}
                     </div>
 
+                    {viewMode === 'card' && (
+                        <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            {filteredFarms.length === 0 ? (
+                                <div className="col-span-full flex flex-col items-center gap-2 py-12 text-muted-foreground">
+                                    <MapPin className="h-8 w-8" />
+                                    <p>No farms found</p>
+                                </div>
+                            ) : (
+                                filteredFarms.map((farm: any) => {
+                                    const isSelected = selectedFarmIds.includes(farm.id);
+                                    const farmArea = (farm.farm_parcels || farm.farmParcels || []).reduce(
+                                        (sum: number, p: any) => sum + Number(p.total_farm_area || 0),
+                                        0,
+                                    );
+                                    return (
+                                        <div
+                                            key={farm.id}
+                                            role="checkbox"
+                                            aria-checked={isSelected}
+                                            onClick={() => toggleSelectFarm(farm.id)}
+                                            className={`glass-surface group relative cursor-pointer select-none overflow-hidden rounded-xl transition-all hover:shadow-lg hover:border-primary/50 ${
+                                                isSelected
+                                                    ? '!border-2 !border-primary !bg-primary/10 ring-2 ring-primary/30 shadow-md dark:!bg-primary/20'
+                                                    : ''
+                                            }`}
+                                        >
+                                            {isSelected && (
+                                                <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow-xs">
+                                                    Selected
+                                                </div>
+                                            )}
+                                            <div className="relative space-y-3 p-4">
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div className="min-w-0 flex-1">
+                                                        <h3 className="truncate text-base font-semibold group-hover:text-primary">
+                                                            {farm.farm_name}
+                                                        </h3>
+                                                        <p className="truncate text-xs text-muted-foreground">
+                                                            {farm.fid || `FARM-${farm.id}`}
+                                                        </p>
+                                                    </div>
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                                                <MoreHorizontal className="h-4 w-4" />
+                                                            </Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end">
+                                                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.get(`/admin/farms/${farm.id}`); }}>
+                                                                <Eye className="mr-2 h-4 w-4" />
+                                                                View Farm
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPropertiesFarmId(farm.id); }}>
+                                                                <Info className="mr-2 h-4 w-4" />
+                                                                Properties
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.get(`/admin/farms/${farm.id}/edit`); }}>
+                                                                <Pencil className="mr-2 h-4 w-4" />
+                                                                Edit
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    if (confirm('Delete this farm?')) {
+                                                                        router.delete(`/admin/farms/${farm.id}`);
+                                                                    }
+                                                                }}
+                                                                className="text-destructive focus:text-destructive"
+                                                            >
+                                                                <Trash2 className="mr-2 h-4 w-4" />
+                                                                Delete
+                                                            </DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                </div>
+
+                                                <div className="grid grid-cols-2 gap-2 text-xs">
+                                                    <div>
+                                                        <span className="text-muted-foreground">Farmer</span>
+                                                        <p className="truncate font-medium">
+                                                            {farm.farmer ? `${farm.farmer.first_name} ${farm.farmer.last_name}` : '—'}
+                                                        </p>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-muted-foreground">Parcels</span>
+                                                        <p className="font-semibold text-[#003725] dark:text-emerald-400">
+                                                            {farm.farm_parcels_count ?? 0} ({farmArea.toFixed(2)} ha)
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex gap-2 border-t pt-2.5">
+                                                    <Button
+                                                        size="sm"
+                                                        variant="default"
+                                                        className="flex-1 text-xs font-semibold"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            router.get(`/admin/farms/${farm.id}`);
+                                                        }}
+                                                    >
+                                                        <Eye className="mr-1 h-3 w-3" />
+                                                        View Farm
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="text-xs"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setSelectedFarm(farm);
+                                                            setIsQrModalOpen(true);
+                                                        }}
+                                                    >
+                                                        <QrCode className="h-3.5 w-3.5" />
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })
+                            )}
+                        </div>
+                    )}
+
+                    {viewMode === 'list' && (
                     <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
@@ -438,6 +639,7 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                             </TableBody>
                         </Table>
                     </div>
+                    )}
 
                     {farms.last_page > 1 && (
                         <div className="border-t p-4">
@@ -445,10 +647,10 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
                                 currentPage={farms.current_page}
                                 lastPage={farms.last_page}
                                 total={farms.total}
-                                perPage={10}
+                                perPage={farms.per_page || (viewMode === 'card' ? 12 : 10)}
                                 onPageChange={(page) => {
                                     setCurrentPage(page);
-                                    router.get('/admin/farms', { page, search: searchTerm || undefined, farmer_id: filterFarmer !== 'all' ? filterFarmer : undefined, sort: sortField, order: sortOrder }, {
+                                    router.get('/admin/farms', { page, per_page: viewMode === 'card' ? 12 : 10, search: searchTerm || undefined, farmer_id: filterFarmer !== 'all' ? filterFarmer : undefined, sort: sortField, order: sortOrder }, {
                                         preserveState: true,
                                         preserveScroll: true,
                                     });

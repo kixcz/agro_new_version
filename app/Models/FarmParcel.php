@@ -78,6 +78,21 @@ class FarmParcel extends Model
         return $this->fpid;
     }
 
+    public function commodity()
+    {
+        return $this->belongsTo(\App\Models\Commodity::class, 'commodity_id');
+    }
+
+    public function variety()
+    {
+        return $this->belongsTo(\App\Models\Variety::class, 'variety_id');
+    }
+
+    public function category()
+    {
+        return $this->belongsTo(\App\Models\Category::class, 'commodity_category_id');
+    }
+
     /**
      * Boot the model and auto-generate FPID and QR code on creation
      */

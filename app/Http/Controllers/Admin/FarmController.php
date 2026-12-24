@@ -50,7 +50,11 @@ class FarmController extends Controller
                   ->select('farms.*');
         }
 
-        $farms = $query->paginate(10)->withQueryString();
+        $perPage = in_array((int) $request->get('per_page'), [10, 12, 24, 50], true)
+            ? (int) $request->get('per_page')
+            : 10;
+
+        $farms = $query->paginate($perPage)->withQueryString();
 
         // Add farm parcels count
         $farms->getCollection()->transform(function($farm) {

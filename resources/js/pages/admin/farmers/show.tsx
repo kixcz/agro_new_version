@@ -482,10 +482,11 @@ export default function FarmerProfile() {
                         </Link>
 
                         <div className="flex flex-wrap items-center gap-2">
-                            <Link href="/admin/farmers">
+                            <Link href={`/admin/farmers?edit=${farmer.id}`}>
                                 <Button
                                     size="sm"
-                                    className="h-8 gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
+                                    variant="default"
+                                    className="h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold"
                                 >
                                     <Pencil className="h-3.5 w-3.5" />
                                     <span>Edit Profile</span>
