@@ -21,7 +21,8 @@ class CropDamageRecordController extends Controller
      */
     public function index(): Response
     {
-        $cropDamageRecords = CropDamageRecord::withCount('items')
+        $cropDamageRecords = CropDamageRecord::with('damageType.damageCategory')
+            ->withCount('items')
             ->orderBy('recorded_date', 'desc')
             ->get();
 
@@ -72,8 +73,14 @@ class CropDamageRecordController extends Controller
             $record->setAttribute('edit_logs_count', $logs->count());
         });
 
+        $damageTypes = DamageType::with('damageCategory:damage_category_id,damage_category_name')
+            ->select('damage_type_id', 'damage_type_name', 'damage_category_id')
+            ->orderBy('damage_type_name')
+            ->get();
+
         return Inertia::render('admin/crop-damage-records', [
             'cropDamageRecords' => $cropDamageRecords,
+            'damageTypes' => $damageTypes,
         ]);
     }
 
@@ -83,12 +90,18 @@ class CropDamageRecordController extends Controller
     public function show(CropDamageRecord $cropDamageRecord): Response
     {
         $cropDamageRecord->load([
+            'damageType.damageCategory',
             'items.farm.farmer',
             'items.damageType.damageCategory',
             'items.loggedByUser:id,first_name,last_name,email',
         ]);
 
-        $farms = Farm::with('farmer:id,lfid')
+        $farms = Farm::with([
+                'farmer:id,lfid,rsbsa_number',
+                'farmParcels:id,farm_id,fpid,barangay,city_municipality,parcel_size,total_farm_area,farm_type,commodity_id,variety_id',
+                'farmParcels.commodity:id,name',
+                'farmParcels.variety:id,name',
+            ])
             ->select('id', 'fid', 'farm_name', 'farmer_id')
             ->orderBy('fid')
             ->get();
@@ -113,6 +126,7 @@ class CropDamageRecordController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'damage_type_id' => 'required|exists:damage_types,damage_type_id',
             'recorded_date' => 'required|date',
             'notes' => 'nullable|string|max:1000',
         ]);
@@ -145,13 +159,14 @@ class CropDamageRecordController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'damage_type_id' => 'nullable|exists:damage_types,damage_type_id',
             'recorded_date' => 'required|date',
             'notes' => 'nullable|string|max:1000',
         ]);
 
         $oldValues = [];
         $newValues = [];
-        foreach (['name', 'recorded_date', 'notes'] as $field) {
+        foreach (['name', 'damage_type_id', 'recorded_date', 'notes'] as $field) {
             $prev = $field === 'recorded_date' && $cropDamageRecord->recorded_date
                 ? $cropDamageRecord->recorded_date->format('Y-m-d')
                 : ($cropDamageRecord->{$field} ?? '');

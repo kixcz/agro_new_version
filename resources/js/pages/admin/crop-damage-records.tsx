@@ -1,6 +1,6 @@
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type CropDamageRecord } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
+import { type BreadcrumbItem, type CropDamageRecord, type DamageType } from '@/types';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Calendar,
     FileText,
@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { RecordPropertiesModal } from '@/components/record-properties-modal';
+import { DamageTypeSelector } from '@/components/damage-type-selector';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -61,9 +62,11 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 interface CropDamageRecordsProps {
     cropDamageRecords: CropDamageRecord[];
+    damageTypes?: DamageType[];
 }
 
-export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecordsProps) {
+export default function CropDamageRecords({ cropDamageRecords, damageTypes = [] }: CropDamageRecordsProps) {
+    const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const [searchTerm, setSearchTerm] = useState('');
     const [viewMode, setViewMode] = useState<'card' | 'list'>('card');
     const [sortField, setSortField] = useState<'name' | 'recorded_date'>('recorded_date');
@@ -77,6 +80,7 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
     const [selectedRecord, setSelectedRecord] = useState<CropDamageRecord | null>(null);
     const [formData, setFormData] = useState({
         name: '',
+        damage_type_id: '',
         recorded_date: new Date().toISOString().split('T')[0],
         notes: '',
     });
@@ -145,6 +149,7 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
                 setIsCreateModalOpen(false);
                 setFormData({
                     name: '',
+                    damage_type_id: '',
                     recorded_date: new Date().toISOString().split('T')[0],
                     notes: '',
                 });
@@ -160,6 +165,7 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
                 setSelectedRecord(null);
                 setFormData({
                     name: '',
+                    damage_type_id: '',
                     recorded_date: new Date().toISOString().split('T')[0],
                     notes: '',
                 });
@@ -181,6 +187,7 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
         setSelectedRecord(record);
         setFormData({
             name: record.name,
+            damage_type_id: record.damage_type_id ? record.damage_type_id.toString() : '',
             recorded_date: record.recorded_date,
             notes: record.notes || '',
         });
@@ -357,6 +364,13 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
                                                             <Calendar className="h-3 w-3" />
                                                             {new Date(record.recorded_date).toLocaleDateString()}
                                                         </p>
+                                                        {record.damage_type?.damage_type_name && (
+                                                            <div className="mt-1">
+                                                                <Badge variant="outline" className="text-[10px] font-medium">
+                                                                    {record.damage_type.damage_type_name}
+                                                                </Badge>
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
                                                 <DropdownMenu>
@@ -674,6 +688,20 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
                                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                                 placeholder="e.g., Rice Blast Outbreak 2024"
                             />
+                            {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="folder-damage-type">
+                                Crop Damage Type <span className="text-destructive">*</span>
+                            </Label>
+                            <DamageTypeSelector
+                                id="folder-damage-type"
+                                damageTypes={damageTypes}
+                                value={formData.damage_type_id}
+                                onChange={(val) => setFormData({ ...formData, damage_type_id: val })}
+                                placeholder="Select crop damage type for this folder..."
+                            />
+                            {errors.damage_type_id && <p className="text-xs text-destructive">{errors.damage_type_id}</p>}
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="recorded_date">Date Recorded</Label>
@@ -723,6 +751,18 @@ export default function CropDamageRecords({ cropDamageRecords }: CropDamageRecor
                                 value={formData.name}
                                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                             />
+                            {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="edit-folder-damage-type">Crop Damage Type</Label>
+                            <DamageTypeSelector
+                                id="edit-folder-damage-type"
+                                damageTypes={damageTypes}
+                                value={formData.damage_type_id}
+                                onChange={(val) => setFormData({ ...formData, damage_type_id: val })}
+                                placeholder="Select crop damage type for this folder..."
+                            />
+                            {errors.damage_type_id && <p className="text-xs text-destructive">{errors.damage_type_id}</p>}
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="edit-recorded_date">Date Recorded</Label>

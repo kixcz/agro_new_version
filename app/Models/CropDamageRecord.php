@@ -12,6 +12,7 @@ class CropDamageRecord extends Model
 
     protected $fillable = [
         'name',
+        'damage_type_id',
         'recorded_date',
         'notes',
     ];
@@ -23,5 +24,10 @@ class CropDamageRecord extends Model
     public function items(): HasMany
     {
         return $this->hasMany(CropDamageRecordItem::class, 'crop_damage_record_id', 'crop_damage_record_id');
+    }
+
+    public function damageType(): BelongsTo
+    {
+        return $this->belongsTo(DamageType::class, 'damage_type_id', 'damage_type_id');
     }
 }

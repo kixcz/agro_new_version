@@ -415,6 +415,8 @@ export interface CropDamageFolderEditor {
 export interface CropDamageRecord {
     crop_damage_record_id: number;
     name: string;
+    damage_type_id?: number | null;
+    damage_type?: DamageType | null;
     recorded_date: string;
     notes?: string | null;
     created_at: string;

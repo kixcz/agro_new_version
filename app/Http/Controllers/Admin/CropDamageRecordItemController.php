@@ -27,17 +27,26 @@ class CropDamageRecordItemController extends Controller
             'farm_id' => 'required|exists:farms,id',
             'commodity_name' => 'required|string|max:255',
             'variety_name' => 'required|string|max:255',
-            'damage_type_id' => 'required|exists:damage_types,damage_type_id',
+            'damage_type_id' => 'nullable|exists:damage_types,damage_type_id',
             'damage_severity' => 'required|in:low,medium,high',
-            'status' => 'required|in:pending,verified,closed',
+            'status' => 'nullable|in:pending,verified,closed',
             'notes' => 'nullable|string|max:1000',
         ]);
+
+        $damageTypeId = $validated['damage_type_id'] ?? $cropDamageRecord->damage_type_id;
+        if (!$damageTypeId) {
+            return redirect()->back()->withErrors([
+                'damage_type_id' => 'This folder does not have a crop damage type assigned yet. Please edit the folder to select a damage type first.',
+            ]);
+        }
 
         if ($request->hasFile('photo')) {
             $validated['photo_path'] = $request->file('photo')->store('crop-damage-item-photos', 'public');
         }
 
         $validated['crop_damage_record_id'] = $cropDamageRecord->crop_damage_record_id;
+        $validated['damage_type_id'] = $damageTypeId;
+        $validated['status'] = 'verified';
         $validated['logged_by'] = $request->user()?->id;
 
         $item = CropDamageRecordItem::create($validated);

@@ -99,9 +99,9 @@ export default function CropDamageRecordDetail({
         farm_id: '',
         commodity_name: '',
         variety_name: '',
-        damage_type_id: '',
+        damage_type_id: cropDamageRecord.damage_type_id ? cropDamageRecord.damage_type_id.toString() : '',
         damage_severity: 'low' as 'low' | 'medium' | 'high',
-        status: 'pending' as 'pending' | 'verified' | 'closed',
+        status: 'verified' as 'pending' | 'verified' | 'closed',
         notes: '',
     });
 
@@ -121,11 +121,31 @@ export default function CropDamageRecordDetail({
             farm_id: '',
             commodity_name: '',
             variety_name: '',
-            damage_type_id: '',
+            damage_type_id: cropDamageRecord.damage_type_id ? cropDamageRecord.damage_type_id.toString() : '',
             damage_severity: 'low',
-            status: 'pending',
+            status: 'verified',
             notes: '',
         });
+    };
+
+    const selectedFormFarm = farms.find((f) => f.id.toString() === itemFormData.farm_id) || null;
+
+    const handleFarmSelect = (farmId: string) => {
+        const farm = farms.find((f) => f.id.toString() === farmId);
+        const parcels = farm?.farm_parcels || [];
+        const primaryParcel =
+            parcels.find((p) => (p as unknown as { commodity?: { name?: string }; variety?: { name?: string } }).commodity?.name || (p as unknown as { variety?: { name?: string } }).variety?.name) ||
+            parcels[0];
+
+        const parcelCommodity = (primaryParcel as unknown as { commodity?: { name?: string } })?.commodity?.name || '';
+        const parcelVariety = (primaryParcel as unknown as { variety?: { name?: string } })?.variety?.name || '';
+
+        setItemFormData((prev) => ({
+            ...prev,
+            farm_id: farmId,
+            commodity_name: parcelCommodity || prev.commodity_name,
+            variety_name: parcelVariety || prev.variety_name,
+        }));
     };
 
     const getLoggedByName = (item: CropDamageRecordItem | null) => {
@@ -237,7 +257,14 @@ export default function CropDamageRecordDetail({
                 <div className="space-y-1">
                     <div className="flex items-center justify-between">
                         <div>
-                            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{cropDamageRecord.name}</h1>
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{cropDamageRecord.name}</h1>
+                                {cropDamageRecord.damage_type?.damage_type_name && (
+                                    <Badge variant="outline" className="text-xs font-semibold">
+                                        {cropDamageRecord.damage_type.damage_type_name}
+                                    </Badge>
+                                )}
+                            </div>
                             <p className="mt-1 text-sm text-muted-foreground">
                                 <span className="flex items-center gap-1">
                                     <Calendar className="h-4 w-4" />
@@ -712,11 +739,75 @@ export default function CropDamageRecordDetail({
                                     id="farm_id"
                                     farms={farms}
                                     value={itemFormData.farm_id}
-                                    onChange={(val) => setItemFormData({ ...itemFormData, farm_id: val })}
+                                    onChange={handleFarmSelect}
                                     placeholder="Select farm by FID..."
                                 />
                                 {errors.farm_id && <p className="text-xs text-destructive">{errors.farm_id}</p>}
                             </div>
+
+                            {selectedFormFarm && (
+                                <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs space-y-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="font-semibold text-foreground">
+                                            {selectedFormFarm.farm_name || 'Unnamed Farm'}
+                                        </span>
+                                        {selectedFormFarm.farmer?.lfid && (
+                                            <Badge variant="secondary" className="font-mono text-[10px]">
+                                                LFID: {selectedFormFarm.farmer.lfid}
+                                            </Badge>
+                                        )}
+                                    </div>
+                                    {selectedFormFarm.farm_parcels && selectedFormFarm.farm_parcels.length > 0 && (
+                                        <div className="space-y-1.5">
+                                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                                                {selectedFormFarm.farm_parcels[0].barangay && (
+                                                    <span>
+                                                        Location: {selectedFormFarm.farm_parcels[0].barangay}
+                                                        {selectedFormFarm.farm_parcels[0].city_municipality
+                                                            ? `, ${selectedFormFarm.farm_parcels[0].city_municipality}`
+                                                            : ''}
+                                                    </span>
+                                                )}
+                                                {selectedFormFarm.farm_parcels[0].total_farm_area && (
+                                                    <span>Area: {selectedFormFarm.farm_parcels[0].total_farm_area} ha</span>
+                                                )}
+                                                {selectedFormFarm.farm_parcels[0].farm_type && (
+                                                    <span>Type: {selectedFormFarm.farm_parcels[0].farm_type}</span>
+                                                )}
+                                            </div>
+                                            {selectedFormFarm.farm_parcels.length > 1 && (
+                                                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                                    <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                        Parcels:
+                                                    </span>
+                                                    {selectedFormFarm.farm_parcels.map((parcel, idx) => {
+                                                        const pCommodity = (parcel as unknown as { commodity?: { name?: string } }).commodity?.name || '';
+                                                        const pVariety = (parcel as unknown as { variety?: { name?: string } }).variety?.name || '';
+                                                        return (
+                                                            <button
+                                                                key={parcel.id}
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setItemFormData((prev) => ({
+                                                                        ...prev,
+                                                                        commodity_name: pCommodity || prev.commodity_name,
+                                                                        variety_name: pVariety || prev.variety_name,
+                                                                    }))
+                                                                }
+                                                                className="rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium transition-colors hover:border-primary/50 hover:bg-primary/10"
+                                                            >
+                                                                {parcel.fpid || `Parcel #${idx + 1}`}
+                                                                {pCommodity ? ` • ${pCommodity}` : ''}
+                                                                {pVariety ? ` (${pVariety})` : ''}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
                             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                                 <div className="space-y-1.5">
@@ -757,19 +848,22 @@ export default function CropDamageRecordDetail({
                                 <span>Damage Classification</span>
                             </div>
 
-                            <div className="space-y-1.5">
-                                <Label htmlFor="damage_type_id" className="text-xs font-medium">
-                                    Damage Type <span className="text-destructive">*</span>
-                                </Label>
-                                <DamageTypeSelector
-                                    id="damage_type_id"
-                                    damageTypes={damageTypes}
-                                    value={itemFormData.damage_type_id}
-                                    onChange={(val) => setItemFormData({ ...itemFormData, damage_type_id: val })}
-                                    placeholder="Select damage type..."
-                                />
-                                {errors.damage_type_id && <p className="text-xs text-destructive">{errors.damage_type_id}</p>}
-                            </div>
+                            {cropDamageRecord.damage_type?.damage_type_name ? (
+                                <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 text-xs">
+                                    <span className="text-muted-foreground">Folder Damage Type</span>
+                                    <Badge variant="secondary" className="font-semibold">
+                                        {cropDamageRecord.damage_type.damage_type_name}
+                                        {cropDamageRecord.damage_type.damage_category?.damage_category_name
+                                            ? ` (${cropDamageRecord.damage_type.damage_category.damage_category_name})`
+                                            : ''}
+                                    </Badge>
+                                </div>
+                            ) : (
+                                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+                                    No damage type is assigned to this folder yet. Edit the folder first to set its crop damage type.
+                                </p>
+                            )}
+                            {errors.damage_type_id && <p className="text-xs text-destructive">{errors.damage_type_id}</p>}
 
                             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                                 <div className="space-y-1.5">
@@ -792,23 +886,11 @@ export default function CropDamageRecordDetail({
                                     {errors.damage_severity && <p className="text-xs text-destructive">{errors.damage_severity}</p>}
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="status" className="text-xs font-medium">
-                                        Status <span className="text-destructive">*</span>
-                                    </Label>
-                                    <Select
-                                        value={itemFormData.status}
-                                        onValueChange={(val) => setItemFormData({ ...itemFormData, status: val as 'pending' | 'verified' | 'closed' })}
-                                    >
-                                        <SelectTrigger id="status" className="h-10">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="pending">Pending</SelectItem>
-                                            <SelectItem value="verified">Verified</SelectItem>
-                                            <SelectItem value="closed">Closed</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    {errors.status && <p className="text-xs text-destructive">{errors.status}</p>}
+                                    <Label className="text-xs font-medium">Status</Label>
+                                    <div className="flex h-10 items-center justify-between rounded-md border border-purple-200 bg-purple-50/70 px-3 text-xs font-medium text-purple-800 dark:border-purple-900/60 dark:bg-purple-950/30 dark:text-purple-300">
+                                        <span>Verified</span>
+                                        <span className="text-[10px] opacity-80">Auto-set by Admin</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -964,7 +1046,7 @@ export default function CropDamageRecordDetail({
                                     id="edit-farm_id"
                                     farms={farms}
                                     value={itemFormData.farm_id}
-                                    onChange={(val) => setItemFormData({ ...itemFormData, farm_id: val })}
+                                    onChange={handleFarmSelect}
                                     placeholder="Select farm by FID..."
                                 />
                                 {errors.farm_id && <p className="text-xs text-destructive">{errors.farm_id}</p>}
