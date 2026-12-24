@@ -105,8 +105,9 @@
     <div class="letterhead">
         <table style="width:100%; border-collapse:collapse;">
             <tr>
-                <td style="width:62px; vertical-align:middle;">
-                    <img src="{{ public_path('agroprofiler_logo.png') }}" alt="Logo" style="width:50px; height:50px;">
+                <td style="width:112px; vertical-align:middle; white-space:nowrap;">
+                    <img src="{{ public_path('da logo.jpg') }}" alt="DA Logo" style="width:48px; height:48px; vertical-align:middle; margin-right:6px;">
+                    <img src="{{ public_path('ocag logo.png') }}" alt="OCAG Logo" style="width:48px; height:48px; vertical-align:middle;">
                 </td>
                 <td style="vertical-align:middle;">
                     <div class="republic">Republic of the Philippines • Department of Agriculture</div>

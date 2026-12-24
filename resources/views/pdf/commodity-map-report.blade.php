@@ -181,8 +181,9 @@
     <div class="letterhead">
         <table style="width:100%; border-collapse:collapse;">
             <tr>
-                <td style="width:58px; vertical-align:middle;">
-                    <img src="{{ public_path('agroprofiler_logo.png') }}" alt="Logo" style="width:46px; height:46px;">
+                <td style="width:104px; vertical-align:middle; white-space:nowrap;">
+                    <img src="{{ public_path('da logo.jpg') }}" alt="DA Logo" style="width:44px; height:44px; vertical-align:middle; margin-right:6px;">
+                    <img src="{{ public_path('ocag logo.png') }}" alt="OCAG Logo" style="width:44px; height:44px; vertical-align:middle;">
                 </td>
                 <td style="vertical-align:middle;">
                     <div class="republic">Republic of the Philippines • Department of Agriculture</div>
@@ -327,8 +328,9 @@
     <div class="letterhead">
         <table style="width:100%; border-collapse:collapse;">
             <tr>
-                <td style="width:58px; vertical-align:middle;">
-                    <img src="{{ public_path('agroprofiler_logo.png') }}" alt="Logo" style="width:46px; height:46px;">
+                <td style="width:104px; vertical-align:middle; white-space:nowrap;">
+                    <img src="{{ public_path('da logo.jpg') }}" alt="DA Logo" style="width:44px; height:44px; vertical-align:middle; margin-right:6px;">
+                    <img src="{{ public_path('ocag logo.png') }}" alt="OCAG Logo" style="width:44px; height:44px; vertical-align:middle;">
                 </td>
                 <td style="vertical-align:middle;">
                     <div class="republic">Republic of the Philippines • Department of Agriculture</div>

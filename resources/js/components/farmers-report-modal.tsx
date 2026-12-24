@@ -362,38 +362,37 @@ export function FarmersReportModal({
 
                                     <div
                                         className={cn(
-                                            'mx-auto rounded-xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm transition-all duration-200',
-                                            orientation === 'portrait' ? 'max-w-[480px]' : 'w-full',
+                                            'mx-auto rounded-xl border border-slate-300 bg-white p-7 text-slate-900 shadow-sm transition-all duration-200',
+                                            orientation === 'portrait' ? 'max-w-[540px]' : 'w-full',
                                         )}
                                     >
-                                        <div className="mb-4 flex items-start justify-between border-b-2 border-[#003725] pb-3">
-                                            <div className="flex items-center gap-3">
-                                                <img src="/agroprofiler_logo.png" alt="Logo" className="h-10 w-10 object-contain" />
-                                                <div>
-                                                    <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
-                                                        Republic of the Philippines • Department of Agriculture
-                                                    </p>
-                                                    <p className="text-xs font-extrabold uppercase text-[#003725]">{agency}</p>
-                                                    <p className="text-sm font-extrabold text-slate-900">{title}</p>
-                                                    {subtitle && <p className="text-[10px] text-slate-500">{subtitle}</p>}
-                                                </div>
+                                        <div className="mb-3 flex items-center justify-between gap-3 border-b-2 border-[#003725] pb-3">
+                                            <img src="/da%20logo.jpg" alt="DA Logo" className="h-12 w-12 shrink-0 object-contain" />
+                                            <div className="flex-1 text-center">
+                                                <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
+                                                    Republic of the Philippines • Department of Agriculture
+                                                </p>
+                                                <p className="text-xs font-extrabold uppercase text-[#003725]">{agency}</p>
+                                                <p className="mt-0.5 text-sm font-extrabold uppercase text-slate-900">{title}</p>
+                                                {subtitle && <p className="text-[10px] text-slate-500">{subtitle}</p>}
                                             </div>
-                                            <div className="text-right text-[10px] text-slate-500">
-                                                <p><strong>Total Farmers:</strong> {summary.total_farmers}</p>
-                                                <p><strong>Verified:</strong> {summary.verified_count}</p>
-                                                <p><strong>Farms:</strong> {summary.total_farms}</p>
-                                            </div>
+                                            <img src="/ocag%20logo.png" alt="OCAG Logo" className="h-12 w-12 shrink-0 object-contain" />
+                                        </div>
+
+                                        <div className="mb-3 flex items-center justify-between text-[10px] text-slate-600">
+                                            <span><strong>Total Records:</strong> {rows.length} Farmer(s)</span>
+                                            <span><strong>Layout:</strong> {orientation === 'landscape' ? 'Landscape' : 'Portrait'}</span>
                                         </div>
 
                                         <div className="overflow-x-auto">
-                                            <table className="w-full border-collapse text-[10px]">
+                                            <table className={cn('w-full table-fixed border-collapse', orientation === 'portrait' ? 'text-[8.5px]' : 'text-[10px]')}>
                                                 <thead>
                                                     <tr className="bg-[#003725] text-white">
-                                                        <th className="border border-[#003725] px-2 py-1.5 text-center">#</th>
+                                                        <th className="w-7 border border-[#003725] px-1.5 py-1.5 text-center">#</th>
                                                         {selectedColumns.map((colKey) => {
                                                             const colDef = ALL_COLUMNS.find((c) => c.key === colKey);
                                                             return (
-                                                                <th key={colKey} className="border border-[#003725] px-2 py-1.5 text-left uppercase">
+                                                                <th key={colKey} className="break-words border border-[#003725] px-1.5 py-1.5 text-left uppercase">
                                                                     {colDef?.label}
                                                                 </th>
                                                             );
@@ -403,14 +402,14 @@ export function FarmersReportModal({
                                                 <tbody>
                                                     {rows.slice(0, 8).map((row, idx) => (
                                                         <tr key={row.id} className={idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}>
-                                                            <td className="border border-slate-200 px-2 py-1 text-center font-semibold">
+                                                            <td className="border border-slate-200 px-1.5 py-1 text-center font-semibold">
                                                                 {idx + 1}
                                                             </td>
                                                             {selectedColumns.map((colKey) => (
                                                                 <td
                                                                     key={colKey}
                                                                     className={cn(
-                                                                        'border border-slate-200 px-2 py-1',
+                                                                        'break-words border border-slate-200 px-1.5 py-1',
                                                                         colKey === 'full_name' && 'font-bold text-[#003725]',
                                                                     )}
                                                                 >
@@ -423,21 +422,21 @@ export function FarmersReportModal({
                                             </table>
                                         </div>
 
-                                        <div className="mt-5 grid grid-cols-3 gap-4 border-t border-slate-200 pt-3 text-[9.5px]">
-                                            <div>
-                                                <p className="text-slate-500">Prepared by:</p>
-                                                <p className="mt-3 border-b border-slate-900 font-bold uppercase">{preparedBy}</p>
-                                                <p className="text-slate-500">{preparedByTitle}</p>
+                                        <div className="mt-6 grid grid-cols-3 gap-5 border-t border-slate-200 pt-4 text-[9.5px]">
+                                            <div className="text-center">
+                                                <p className="text-left text-slate-500">Prepared by:</p>
+                                                <p className="mt-4 border-b border-slate-900 pb-0.5 font-bold uppercase">{preparedBy}</p>
+                                                <p className="mt-0.5 text-slate-500">{preparedByTitle}</p>
                                             </div>
-                                            <div>
-                                                <p className="text-slate-500">Reviewed / Verified by:</p>
-                                                <p className="mt-3 border-b border-slate-900 font-bold uppercase">{reviewedBy}</p>
-                                                <p className="text-slate-500">{reviewedByTitle}</p>
+                                            <div className="text-center">
+                                                <p className="text-left text-slate-500">Reviewed / Verified by:</p>
+                                                <p className="mt-4 border-b border-slate-900 pb-0.5 font-bold uppercase">{reviewedBy}</p>
+                                                <p className="mt-0.5 text-slate-500">{reviewedByTitle}</p>
                                             </div>
-                                            <div>
-                                                <p className="text-slate-500">Approved / Noted by:</p>
-                                                <p className="mt-3 border-b border-slate-900 font-bold uppercase">{approvedBy}</p>
-                                                <p className="text-slate-500">{approvedByTitle}</p>
+                                            <div className="text-center">
+                                                <p className="text-left text-slate-500">Approved / Noted by:</p>
+                                                <p className="mt-4 border-b border-slate-900 pb-0.5 font-bold uppercase">{approvedBy}</p>
+                                                <p className="mt-0.5 text-slate-500">{approvedByTitle}</p>
                                             </div>
                                         </div>
                                     </div>

@@ -71,9 +71,10 @@
     <div class="letterhead">
         <table style="width:100%; border-collapse:collapse;">
             <tr>
-                <td style="width:62px; vertical-align:middle;">
+                <td style="width:112px; vertical-align:middle; white-space:nowrap;">
                     @if (!empty($isPdf))
-                        <img src="{{ public_path('agroprofiler_logo.png') }}" alt="Logo" style="width:50px; height:50px;">
+                        <img src="{{ public_path('da logo.jpg') }}" alt="DA Logo" style="width:48px; height:48px; vertical-align:middle; margin-right:6px;">
+                        <img src="{{ public_path('ocag logo.png') }}" alt="OCAG Logo" style="width:48px; height:48px; vertical-align:middle;">
                     @endif
                 </td>
                 <td style="vertical-align:middle;">

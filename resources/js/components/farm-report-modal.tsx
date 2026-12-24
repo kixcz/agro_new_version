@@ -334,40 +334,39 @@ export function FarmReportModal({
 
                                     <div
                                         className={cn(
-                                            'mx-auto rounded-xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm transition-all duration-200',
-                                            orientation === 'portrait' ? 'max-w-[480px]' : 'w-full',
+                                            'mx-auto rounded-xl border border-slate-300 bg-white p-7 text-slate-900 shadow-sm transition-all duration-200',
+                                            orientation === 'portrait' ? 'max-w-[540px]' : 'w-full',
                                         )}
                                     >
-                                        {/* Preview Letterhead */}
-                                        <div className="flex items-start justify-between border-b-2 border-[#003725] pb-3 mb-4">
-                                            <div className="flex items-center gap-3">
-                                                <img src="/agroprofiler_logo.png" alt="Logo" className="h-10 w-10 object-contain" />
-                                                <div>
-                                                    <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
-                                                        Republic of the Philippines • Department of Agriculture
-                                                    </p>
-                                                    <p className="text-xs font-extrabold uppercase text-[#003725]">{agency}</p>
-                                                    <p className="text-sm font-extrabold text-slate-900">{title}</p>
-                                                    {subtitle && <p className="text-[10px] text-slate-500">{subtitle}</p>}
-                                                </div>
+                                        {/* Centered Official Letterhead */}
+                                        <div className="mb-3 flex items-center justify-between gap-3 border-b-2 border-[#003725] pb-3">
+                                            <img src="/da%20logo.jpg" alt="DA Logo" className="h-12 w-12 shrink-0 object-contain" />
+                                            <div className="flex-1 text-center">
+                                                <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
+                                                    Republic of the Philippines • Department of Agriculture
+                                                </p>
+                                                <p className="text-xs font-extrabold uppercase text-[#003725]">{agency}</p>
+                                                <p className="mt-0.5 text-sm font-extrabold uppercase text-slate-900">{title}</p>
+                                                {subtitle && <p className="text-[10px] text-slate-500">{subtitle}</p>}
                                             </div>
-                                            <div className="text-right text-[10px] text-slate-500">
-                                                <p><strong>Records:</strong> {summary.total_farms} Farm(s)</p>
-                                                <p><strong>Parcels:</strong> {summary.total_parcels}</p>
-                                                <p><strong>Area:</strong> {summary.total_area.toFixed(2)} ha</p>
-                                            </div>
+                                            <img src="/ocag%20logo.png" alt="OCAG Logo" className="h-12 w-12 shrink-0 object-contain" />
+                                        </div>
+
+                                        <div className="mb-3 flex items-center justify-between text-[10px] text-slate-600">
+                                            <span><strong>Total Records:</strong> {rows.length} Farm(s)</span>
+                                            <span><strong>Layout:</strong> {orientation === 'landscape' ? 'Landscape' : 'Portrait'}</span>
                                         </div>
 
                                         {/* Preview Table */}
                                         <div className="overflow-x-auto">
-                                            <table className="w-full border-collapse text-[10px]">
+                                            <table className={cn('w-full table-fixed border-collapse', orientation === 'portrait' ? 'text-[8.5px]' : 'text-[10px]')}>
                                                 <thead>
                                                     <tr className="bg-[#003725] text-white">
-                                                        <th className="border border-[#003725] px-2 py-1.5 text-center">#</th>
+                                                        <th className="w-7 border border-[#003725] px-1.5 py-1.5 text-center">#</th>
                                                         {selectedColumns.map((colKey) => {
                                                             const colDef = ALL_COLUMNS.find((c) => c.key === colKey);
                                                             return (
-                                                                <th key={colKey} className="border border-[#003725] px-2 py-1.5 text-left uppercase">
+                                                                <th key={colKey} className="break-words border border-[#003725] px-1.5 py-1.5 text-left uppercase">
                                                                     {colDef?.label}
                                                                 </th>
                                                             );
@@ -377,14 +376,14 @@ export function FarmReportModal({
                                                 <tbody>
                                                     {rows.slice(0, 8).map((row, idx) => (
                                                         <tr key={row.id} className={idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}>
-                                                            <td className="border border-slate-200 px-2 py-1 text-center font-semibold">
+                                                            <td className="border border-slate-200 px-1.5 py-1 text-center font-semibold">
                                                                 {idx + 1}
                                                             </td>
                                                             {selectedColumns.map((colKey) => (
                                                                 <td
                                                                     key={colKey}
                                                                     className={cn(
-                                                                        'border border-slate-200 px-2 py-1',
+                                                                        'break-words border border-slate-200 px-1.5 py-1',
                                                                         colKey === 'farm_name' && 'font-bold text-[#003725]',
                                                                     )}
                                                                 >
@@ -398,14 +397,16 @@ export function FarmReportModal({
                                         </div>
 
                                         {/* Preview Signatories */}
-                                        <div className="mt-5 grid grid-cols-2 gap-8 border-t border-slate-200 pt-3 text-[10px]">
-                                            <div>
-                                                <p className="text-slate-500">Prepared by:</p>
-                                                <p className="mt-3 inline-block border-b border-slate-900 font-bold uppercase">{preparedBy}</p>
+                                        <div className="mt-6 grid grid-cols-2 gap-8 border-t border-slate-200 pt-4 text-[10px]">
+                                            <div className="text-center">
+                                                <p className="text-left text-slate-500">Prepared by:</p>
+                                                <p className="mt-4 border-b border-slate-900 pb-0.5 font-bold uppercase">{preparedBy}</p>
+                                                <p className="mt-0.5 text-slate-500">Authorized Officer / System User</p>
                                             </div>
-                                            <div>
-                                                <p className="text-slate-500">Noted / Certified by:</p>
-                                                <p className="mt-3 inline-block border-b border-slate-900 font-bold uppercase">{notedBy}</p>
+                                            <div className="text-center">
+                                                <p className="text-left text-slate-500">Noted / Certified by:</p>
+                                                <p className="mt-4 border-b border-slate-900 pb-0.5 font-bold uppercase">{notedBy}</p>
+                                                <p className="mt-0.5 text-slate-500">Office of the City / Municipal Agriculturist</p>
                                             </div>
                                         </div>
                                     </div>

@@ -282,7 +282,10 @@ export function AuditLogsReportModal({ open, onOpenChange, filters }: AuditLogsR
                                     >
                                         <div className="mb-4 flex items-start justify-between border-b-2 border-[#003725] pb-3">
                                             <div className="flex items-center gap-3">
-                                                <img src="/agroprofiler_logo.png" alt="Logo" className="h-10 w-10 object-contain" />
+                                                <div className="flex shrink-0 items-center gap-1.5">
+                                                    <img src="/da%20logo.jpg" alt="DA Logo" className="h-10 w-10 object-contain" />
+                                                    <img src="/ocag%20logo.png" alt="OCAG Logo" className="h-10 w-10 object-contain" />
+                                                </div>
                                                 <div>
                                                     <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
                                                         Republic of the Philippines • Department of Agriculture
