@@ -83,6 +83,12 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'destroy'])->name('admin.farmers.destroy');
         Route::post('/farmers/{farmer}/documents', [App\Http\Controllers\Admin\FarmerController::class, 'storeDocument'])->name('admin.farmers.documents.store');
         Route::delete('/farmers/{farmer}/documents/{document}', [App\Http\Controllers\Admin\FarmerController::class, 'destroyDocument'])->name('admin.farmers.documents.destroy');
+        Route::post('/farmers/{farmer}/allocations', [App\Http\Controllers\Admin\FarmerController::class, 'storeAllocation'])->name('admin.farmers.allocations.store');
+        Route::put('/farmers/{farmer}/allocations/{itemId}', [App\Http\Controllers\Admin\FarmerController::class, 'updateAllocation'])->name('admin.farmers.allocations.update');
+        Route::post('/farmers/{farmer}/monitoring', [App\Http\Controllers\Admin\FarmerController::class, 'storeMonitoring'])->name('admin.farmers.monitoring.store');
+        Route::put('/farmers/{farmer}/monitoring/{itemId}', [App\Http\Controllers\Admin\FarmerController::class, 'updateMonitoring'])->name('admin.farmers.monitoring.update');
+        Route::post('/farmers/{farmer}/damage', [App\Http\Controllers\Admin\FarmerController::class, 'storeDamage'])->name('admin.farmers.damage.store');
+        Route::put('/farmers/{farmer}/damage/{itemId}', [App\Http\Controllers\Admin\FarmerController::class, 'updateDamage'])->name('admin.farmers.damage.update');
 
         // RSBSA Enrollment Form (01-2024) Routes
         Route::get('/farmers/{farmer}/rsbsa-form', [App\Http\Controllers\Admin\RsbsaFormController::class, 'data'])->name('admin.farmers.rsbsa-form.data');

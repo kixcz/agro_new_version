@@ -48,6 +48,12 @@ import { RsbsaFormModal } from '@/components/rsbsa-form-modal';
 import { FarmerDocumentsTab, type FarmerDocumentRecord } from '@/components/farmer-documents-tab';
 import { FarmerParcelsMap } from '@/components/farmer-parcels-map';
 import { FarmerFarmsParcelsTab } from '@/components/farmer-farms-parcels-tab';
+import {
+    FarmerAllocationsTab,
+    FarmerDamageTab,
+    FarmerMonitoringTab,
+    type ProfileLookups,
+} from '@/components/farmer-activity-tabs';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -249,7 +255,8 @@ const PROFILE_TABS: Array<{ id: ProfileTab; label: string; icon: React.ElementTy
 // ── MAIN COMPONENT ─────────────────────────────────────────────────────────
 
 export default function FarmerProfile() {
-    const { farmer } = usePage<{
+    const { farmer, profileLookups } = usePage<{
+        profileLookups?: ProfileLookups;
         farmer: Farmer & {
             profile?: any;
             address?: any;
@@ -1022,129 +1029,32 @@ export default function FarmerProfile() {
 
                 {/* ─── TAB 3: ALLOCATIONS ─── */}
                 {activeTab === 'allocations' && (
-                    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-card">
-                        <CardHeading icon={Package} title={`Allocation History (${allocationHistory.length})`} />
-                        {allocationHistory.length === 0 ? (
-                            <div className="py-12 text-center text-sm text-muted-foreground">
-                                No distribution items recorded for this farmer yet.
-                            </div>
-                        ) : (
-                            <div className="space-y-3">
-                                {allocationHistory.map((a: any) => (
-                                    <div
-                                        key={a.id}
-                                        className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center dark:border-slate-800"
-                                    >
-                                        <div>
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                                                    {a.distribution_name}
-                                                </h4>
-                                                <StatusPill status={a.status} />
-                                            </div>
-                                            <p className="mt-1 text-xs text-slate-500">
-                                                Program: <strong>{a.program_name}</strong> • Type:{' '}
-                                                <strong>{a.allocation_type}</strong>
-                                            </p>
-                                            <p className="mt-1 text-[11px] text-slate-400">
-                                                Release Date: {fmtShort(a.release_date)}
-                                                {a.received_at ? ` • Received: ${fmtShort(a.received_at)}` : ''}
-                                            </p>
-                                        </div>
-
-                                        <div className="text-right">
-                                            <span className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">
-                                                {parseFloat(a.quantity_allocated || 0).toLocaleString()}
-                                            </span>
-                                            <p className="text-xs text-slate-500">{a.unit}</p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                    <FarmerAllocationsTab
+                        farmerId={farmer.id}
+                        allocations={allocationHistory}
+                        distributionRecords={profileLookups?.distributionRecords || []}
+                    />
                 )}
 
                 {/* ─── TAB 4: CROP MONITORING ─── */}
                 {activeTab === 'crop_monitoring' && (
-                    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-card">
-                        <CardHeading icon={LineChart} title="Crop Monitoring Reports" />
-                        {cropMonitoringReports.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-12 text-center">
-                                <Sprout className="mb-2 h-8 w-8 text-emerald-600/50" />
-                                <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                                    Latest Planted Crop: {latestMonitoring.crop} ({latestMonitoring.stage})
-                                </p>
-                                <p className="mt-1 text-xs text-slate-500">
-                                    Updated on {latestMonitoring.date}
-                                </p>
-                            </div>
-                        ) : (
-                            <div className="space-y-3">
-                                {cropMonitoringReports.map((r: any) => (
-                                    <div
-                                        key={r.id}
-                                        className="rounded-xl border border-slate-200 p-4 dark:border-slate-800"
-                                    >
-                                        <div className="flex items-center justify-between">
-                                            <h4 className="text-sm font-bold">
-                                                {r.crop_name || r.commodity_name || 'Monitoring Report'}
-                                            </h4>
-                                            <span className="text-xs text-slate-500">
-                                                {fmtShort(r.date_reported || r.created_at)}
-                                            </span>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                    <FarmerMonitoringTab
+                        farmerId={farmer.id}
+                        farms={farms}
+                        reports={cropMonitoringReports}
+                        monitoringFolders={profileLookups?.monitoringFolders || []}
+                    />
                 )}
 
                 {/* ─── TAB 5: CROP DAMAGE ─── */}
                 {activeTab === 'crop_damage' && (
-                    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-card">
-                        <CardHeading icon={AlertTriangle} title={`Crop Damage Reports (${cropDamageHistory.length})`} />
-                        {cropDamageHistory.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-12 text-center">
-                                <Sprout className="mb-2 h-8 w-8 text-slate-300" />
-                                <p className="text-sm font-medium text-slate-500">No crop damage records found.</p>
-                            </div>
-                        ) : (
-                            <div className="space-y-3">
-                                {cropDamageHistory.map((d: any) => (
-                                    <div
-                                        key={d.id}
-                                        className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center dark:border-slate-800"
-                                    >
-                                        <div>
-                                            <div className="flex items-center gap-2">
-                                                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                                                    {d.commodity_name || 'Crop'} ({d.variety_name || 'Standard'})
-                                                </h4>
-                                                <StatusPill status={d.status} />
-                                            </div>
-                                            <p className="mt-1 text-xs text-slate-500">
-                                                Category: <strong>{d.damage_category}</strong> • Type:{' '}
-                                                <strong>{d.damage_type}</strong>
-                                            </p>
-                                            <p className="mt-1 text-[11px] text-slate-400">
-                                                Reported: {fmtShort(d.date_reported)}
-                                            </p>
-                                        </div>
-                                        <div className="text-right">
-                                            <span className="text-xs font-semibold uppercase text-slate-400">
-                                                Severity
-                                            </span>
-                                            <p className="text-base font-extrabold capitalize text-orange-600">
-                                                {d.severity}
-                                            </p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                    <FarmerDamageTab
+                        farmerId={farmer.id}
+                        farms={farms}
+                        damages={cropDamageHistory}
+                        damageRecords={profileLookups?.damageRecords || []}
+                        damageTypes={profileLookups?.damageTypes || []}
+                    />
                 )}
 
                 {/* ─── TAB 6: POINTS HISTORY ─── */}

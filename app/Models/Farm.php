@@ -15,12 +15,14 @@ class Farm extends Model
         'fid',
         'qr_code',
         'photo_path',
+        'photos',
         'location',
         'latitude',
         'longitude',
     ];
 
     protected $casts = [
+        'photos' => 'array',
         'latitude' => 'float',
         'longitude' => 'float',
     ];

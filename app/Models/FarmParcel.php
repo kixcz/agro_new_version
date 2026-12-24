@@ -30,6 +30,7 @@ class FarmParcel extends Model
         'fpid',
         'qr_code',
         'photo_path',
+        'photos',
         'location',
         'latitude',
         'longitude',
@@ -41,6 +42,7 @@ class FarmParcel extends Model
         'is_organic_practitioner' => 'boolean',
         'total_farm_area' => 'decimal:2',
         'parcel_size' => 'decimal:2',
+        'photos' => 'array',
         'latitude' => 'float',
         'longitude' => 'float',
     ];

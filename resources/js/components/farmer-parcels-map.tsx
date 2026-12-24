@@ -12,6 +12,7 @@ export interface MapMarkerPoint {
     areaHa?: number;
     latitude: number;
     longitude: number;
+    photos: string[];
 }
 
 interface FarmerParcelsMapProps {
@@ -38,6 +39,26 @@ function escapeHtml(text: string): string {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function normalizePhotoUrl(path: string): string {
+    if (path.startsWith('http') || path.startsWith('/storage/')) return path;
+    return `/storage/${path}`;
+}
+
+export function collectEntityPhotos(entity: any): string[] {
+    const out: string[] = [];
+    if (Array.isArray(entity?.photos)) {
+        for (const p of entity.photos) {
+            if (typeof p === 'string' && p.trim() !== '' && !out.includes(p)) {
+                out.push(p);
+            }
+        }
+    }
+    if (typeof entity?.photo_path === 'string' && entity.photo_path.trim() !== '' && !out.includes(entity.photo_path)) {
+        out.unshift(entity.photo_path);
+    }
+    return out;
 }
 
 export function FarmerParcelsMap({
@@ -76,6 +97,7 @@ export function FarmerParcelsMap({
             const farmFid = farm.fid || `FARM-${farm.id}`;
             const farmLat = toCoord(farm.latitude);
             const farmLng = toCoord(farm.longitude);
+            const farmPhotos = collectEntityPhotos(farm);
             const parcels = farm.farm_parcels || farm.farmParcels || [];
 
             if (farmLat !== null && farmLng !== null) {
@@ -89,6 +111,7 @@ export function FarmerParcelsMap({
                     location: farm.location || 'Digos City',
                     latitude: farmLat,
                     longitude: farmLng,
+                    photos: farmPhotos,
                 });
             }
 
@@ -99,6 +122,7 @@ export function FarmerParcelsMap({
                 if (lat !== null && lng !== null) {
                     pMarkers += 1;
                     const loc = [p.location, p.barangay, p.city_municipality].filter(Boolean).join(', ');
+                    const pPhotos = collectEntityPhotos(p);
                     list.push({
                         id: `parcel-${p.id ?? `${farm.id}-${idx}`}`,
                         kind: 'parcel',
@@ -109,6 +133,7 @@ export function FarmerParcelsMap({
                         areaHa: Number(p.total_farm_area ?? p.parcel_size ?? 0) || 0,
                         latitude: lat,
                         longitude: lng,
+                        photos: pPhotos.length > 0 ? pPhotos : farmPhotos,
                     });
                 }
             });
@@ -197,9 +222,57 @@ export function FarmerParcelsMap({
                     popupAnchor: [0, -14],
                 });
 
+                const coverUrl = pt.photos.length > 0 ? normalizePhotoUrl(pt.photos[0]) : null;
+                const extraCount = pt.photos.length > 1 ? pt.photos.length - 1 : 0;
+
+                // Rich Hover Tooltip with Photo Preview
+                const hoverHtml = `
+                    <div style="width:190px;font-family:inherit;line-height:1.35;">
+                        ${
+                            coverUrl
+                                ? `<div style="position:relative;width:100%;height:96px;border-radius:8px;overflow:hidden;margin-bottom:6px;background:#f1f5f9;">
+                                        <img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(pt.label)}" style="width:100%;height:100%;object-fit:cover;display:block;" />
+                                        ${
+                                            extraCount > 0
+                                                ? `<span style="position:absolute;bottom:4px;right:4px;background:rgba(15,23,42,0.8);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:9999px;">+${extraCount} more</span>`
+                                                : ''
+                                        }
+                                   </div>`
+                                : ''
+                        }
+                        <div style="font-weight:700;font-size:12px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pt.label)}</div>
+                        ${pt.code ? `<div style="font-family:monospace;font-size:10px;font-weight:600;color:${isFarm ? '#1d4ed8' : '#047857'};">${escapeHtml(pt.code)}</div>` : ''}
+                        <div style="font-size:10px;color:#475569;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pt.location)}</div>
+                        ${pt.areaHa && pt.areaHa > 0 ? `<div style="font-size:10px;font-weight:600;color:#047857;margin-top:2px;">${pt.areaHa.toFixed(2)} ha</div>` : ''}
+                    </div>
+                `;
+
+                // Click Popup with Full Photo Gallery Strip
+                const galleryHtml =
+                    pt.photos.length > 0
+                        ? `<div style="display:grid;grid-template-columns:${pt.photos.length === 1 ? '1fr' : 'repeat(2, 1fr)'};gap:4px;margin-bottom:8px;">
+                                ${pt.photos
+                                    .slice(0, 4)
+                                    .map((p, i) => {
+                                        const url = escapeHtml(normalizePhotoUrl(p));
+                                        const isLastWithMore = i === 3 && pt.photos.length > 4;
+                                        return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="position:relative;display:block;height:${pt.photos.length === 1 ? '115px' : '68px'};border-radius:6px;overflow:hidden;background:#f1f5f9;">
+                                            <img src="${url}" alt="Photo ${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;" />
+                                            ${
+                                                isLastWithMore
+                                                    ? `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.65);color:#fff;font-size:12px;font-weight:700;">+${pt.photos.length - 4}</span>`
+                                                    : ''
+                                            }
+                                        </a>`;
+                                    })
+                                    .join('')}
+                           </div>`
+                        : '';
+
                 const mapsUrl = `https://www.google.com/maps?q=${encodeURIComponent(`${pt.latitude},${pt.longitude}`)}`;
                 const popupHtml = `
-                    <div style="min-width:195px;font-family:inherit;line-height:1.4;">
+                    <div style="width:220px;font-family:inherit;line-height:1.4;">
+                        ${galleryHtml}
                         <div style="display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;padding:1px 6px;border-radius:9999px;background:${isFarm ? '#dbeafe' : '#d1fae5'};color:${isFarm ? '#1d4ed8' : '#047857'};margin-bottom:4px;">
                             ${isFarm ? 'Farm' : 'Farm Parcel'}
                         </div>
@@ -213,7 +286,14 @@ export function FarmerParcelsMap({
                     </div>
                 `;
 
-                L.marker([pt.latitude, pt.longitude], { icon }).bindPopup(popupHtml).addTo(group);
+                L.marker([pt.latitude, pt.longitude], { icon })
+                    .bindTooltip(hoverHtml, {
+                        direction: 'top',
+                        offset: [0, -16],
+                        opacity: 1,
+                    })
+                    .bindPopup(popupHtml, { maxWidth: 260 })
+                    .addTo(group);
             });
 
             if (draftPin) {
@@ -272,7 +352,7 @@ export function FarmerParcelsMap({
 
             {/* Active Pin Placement Banner */}
             {placementMode !== 'idle' && (
-                <div className="absolute inset-x-3 top-2.5 z-[450] flex items-center justify-center pointer-events-none">
+                <div className="pointer-events-none absolute inset-x-3 top-2.5 z-[450] flex items-center justify-center">
                     <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-amber-400 bg-amber-50/95 px-3.5 py-1.5 text-xs font-semibold text-amber-900 shadow-md backdrop-blur-xs dark:border-amber-700 dark:bg-amber-950/95 dark:text-amber-100">
                         <Crosshair className="h-3.5 w-3.5 animate-pulse text-amber-600 dark:text-amber-400" aria-hidden="true" />
                         <span>

@@ -209,7 +209,11 @@ class FarmController extends Controller
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'photos' => 'nullable|array|max:12',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'remove_photo' => 'nullable|boolean',
+            'remove_photos' => 'nullable|array',
+            'remove_photos.*' => 'string',
         ]);
 
         $updateData = [];
@@ -220,25 +224,18 @@ class FarmController extends Controller
             }
         }
 
-        if ($request->boolean('remove_photo') && $farm->photo_path) {
-            if (Storage::disk('public')->exists($farm->photo_path)) {
-                Storage::disk('public')->delete($farm->photo_path);
-            }
-            $updateData['photo_path'] = null;
-        }
-
-        if ($request->hasFile('photo')) {
-            if ($farm->photo_path && Storage::disk('public')->exists($farm->photo_path)) {
-                Storage::disk('public')->delete($farm->photo_path);
-            }
-            $updateData['photo_path'] = $request->file('photo')->store("farms/{$farm->id}", 'public');
+        $photoUpdates = $this->syncModelPhotos($request, $farm->photo_path, $farm->photos, "farms/{$farm->id}");
+        if ($photoUpdates !== null) {
+            $updateData = array_merge($updateData, $photoUpdates);
         }
 
         $oldValues = [];
         $newValues = [];
         foreach ($updateData as $key => $val) {
             $prev = $farm->{$key};
-            if ((string) ($prev ?? '') !== (string) ($val ?? '')) {
+            $prevCmp = is_array($prev) ? json_encode($prev) : (string) ($prev ?? '');
+            $valCmp = is_array($val) ? json_encode($val) : (string) ($val ?? '');
+            if ($prevCmp !== $valCmp) {
                 $oldValues[$key] = $prev ?? '';
                 $newValues[$key] = $val ?? '';
             }
@@ -281,6 +278,8 @@ class FarmController extends Controller
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'photos' => 'nullable|array|max:12',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp,gif|max:5120',
         ]);
 
         $farm = Farm::create([
@@ -295,9 +294,9 @@ class FarmController extends Controller
             $farm->update(['farm_name' => $farm->fid]);
         }
 
-        if ($request->hasFile('photo')) {
-            $path = $request->file('photo')->store("farms/{$farm->id}", 'public');
-            $farm->update(['photo_path' => $path]);
+        $photoUpdates = $this->syncModelPhotos($request, null, null, "farms/{$farm->id}");
+        if ($photoUpdates !== null) {
+            $farm->update($photoUpdates);
         }
 
         $user = $request->user();
@@ -332,14 +331,10 @@ class FarmController extends Controller
     {
         $fid = $farm->fid ?: "#{$farm->id}";
 
-        if ($farm->photo_path && Storage::disk('public')->exists($farm->photo_path)) {
-            Storage::disk('public')->delete($farm->photo_path);
-        }
+        $this->deleteStoredPhotos($farm->photo_path, $farm->photos);
 
         foreach ($farm->farmParcels as $parcel) {
-            if ($parcel->photo_path && Storage::disk('public')->exists($parcel->photo_path)) {
-                Storage::disk('public')->delete($parcel->photo_path);
-            }
+            $this->deleteStoredPhotos($parcel->photo_path, $parcel->photos);
         }
 
         $farmId = $farm->id;
@@ -386,6 +381,8 @@ class FarmController extends Controller
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'photos' => 'nullable|array|max:12',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp,gif|max:5120',
         ]);
 
         $nextNum = $farm->farmParcels()->count() + 1;
@@ -412,9 +409,9 @@ class FarmController extends Controller
             'longitude' => ($validated['longitude'] ?? '') !== '' ? $validated['longitude'] : null,
         ]);
 
-        if ($request->hasFile('photo')) {
-            $path = $request->file('photo')->store("farm-parcels/{$parcel->id}", 'public');
-            $parcel->update(['photo_path' => $path]);
+        $photoUpdates = $this->syncModelPhotos($request, null, null, "farm-parcels/{$parcel->id}");
+        if ($photoUpdates !== null) {
+            $parcel->update($photoUpdates);
         }
 
         $user = $request->user();
@@ -468,7 +465,11 @@ class FarmController extends Controller
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'photos' => 'nullable|array|max:12',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'remove_photo' => 'nullable|boolean',
+            'remove_photos' => 'nullable|array',
+            'remove_photos.*' => 'string',
         ]);
 
         $updateData = [];
@@ -487,18 +488,9 @@ class FarmController extends Controller
             }
         }
 
-        if ($request->boolean('remove_photo') && $parcel->photo_path) {
-            if (Storage::disk('public')->exists($parcel->photo_path)) {
-                Storage::disk('public')->delete($parcel->photo_path);
-            }
-            $updateData['photo_path'] = null;
-        }
-
-        if ($request->hasFile('photo')) {
-            if ($parcel->photo_path && Storage::disk('public')->exists($parcel->photo_path)) {
-                Storage::disk('public')->delete($parcel->photo_path);
-            }
-            $updateData['photo_path'] = $request->file('photo')->store("farm-parcels/{$parcel->id}", 'public');
+        $photoUpdates = $this->syncModelPhotos($request, $parcel->photo_path, $parcel->photos, "farm-parcels/{$parcel->id}");
+        if ($photoUpdates !== null) {
+            $updateData = array_merge($updateData, $photoUpdates);
         }
 
         if (!empty($updateData)) {
@@ -537,9 +529,7 @@ class FarmController extends Controller
 
         $fpid = $parcel->fpid ?: "#{$parcel->id}";
 
-        if ($parcel->photo_path && Storage::disk('public')->exists($parcel->photo_path)) {
-            Storage::disk('public')->delete($parcel->photo_path);
-        }
+        $this->deleteStoredPhotos($parcel->photo_path, $parcel->photos);
 
         $parcelId = $parcel->id;
         $parcel->delete();
@@ -562,6 +552,88 @@ class FarmController extends Controller
         ]);
 
         return back()->with('success', 'Farm parcel deleted.');
+    }
+
+    /**
+     * Merge existing photos, handle removals, store newly uploaded photos, and keep photo_path synced.
+     */
+    protected function syncModelPhotos(Request $request, ?string $currentPhotoPath, ?array $currentPhotos, string $directory): ?array
+    {
+        $hasPhotoChanges =
+            $request->boolean('remove_photo') ||
+            !empty($request->input('remove_photos')) ||
+            $request->hasFile('photo') ||
+            $request->hasFile('photos');
+
+        if (!$hasPhotoChanges) {
+            return null;
+        }
+
+        $photos = [];
+        if (is_array($currentPhotos)) {
+            foreach ($currentPhotos as $p) {
+                if (is_string($p) && $p !== '' && !in_array($p, $photos, true)) {
+                    $photos[] = $p;
+                }
+            }
+        }
+        if ($currentPhotoPath && !in_array($currentPhotoPath, $photos, true)) {
+            array_unshift($photos, $currentPhotoPath);
+        }
+
+        if ($request->boolean('remove_photo')) {
+            foreach ($photos as $p) {
+                if (Storage::disk('public')->exists($p)) {
+                    Storage::disk('public')->delete($p);
+                }
+            }
+            $photos = [];
+        }
+
+        $toRemove = $request->input('remove_photos', []);
+        if (is_array($toRemove) && !empty($toRemove)) {
+            foreach ($toRemove as $rmPath) {
+                if (!is_string($rmPath)) {
+                    continue;
+                }
+                if (in_array($rmPath, $photos, true) && Storage::disk('public')->exists($rmPath)) {
+                    Storage::disk('public')->delete($rmPath);
+                }
+                $photos = array_values(array_filter($photos, fn ($p) => $p !== $rmPath));
+            }
+        }
+
+        if ($request->hasFile('photo')) {
+            $photos[] = $request->file('photo')->store($directory, 'public');
+        }
+
+        if ($request->hasFile('photos')) {
+            foreach ((array) $request->file('photos') as $file) {
+                if ($file) {
+                    $photos[] = $file->store($directory, 'public');
+                }
+            }
+        }
+
+        $photos = array_values(array_unique($photos));
+
+        return [
+            'photos' => empty($photos) ? null : $photos,
+            'photo_path' => $photos[0] ?? null,
+        ];
+    }
+
+    protected function deleteStoredPhotos(?string $photoPath, ?array $photos): void
+    {
+        $all = is_array($photos) ? $photos : [];
+        if ($photoPath && !in_array($photoPath, $all, true)) {
+            $all[] = $photoPath;
+        }
+        foreach ($all as $path) {
+            if (is_string($path) && $path !== '' && Storage::disk('public')->exists($path)) {
+                Storage::disk('public')->delete($path);
+            }
+        }
     }
 
     /**

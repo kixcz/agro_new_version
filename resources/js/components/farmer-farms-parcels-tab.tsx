@@ -32,7 +32,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { FarmerParcelsMap } from '@/components/farmer-parcels-map';
+import { FarmerParcelsMap, collectEntityPhotos } from '@/components/farmer-parcels-map';
+import { MultiPhotoUploader } from '@/components/multi-photo-uploader';
 
 interface FarmerFarmsParcelsTabProps {
     farmerId: number;
@@ -68,9 +69,8 @@ export function FarmerFarmsParcelsTab({
     const [farmLocation, setFarmLocation] = useState('');
     const [farmLat, setFarmLat] = useState('');
     const [farmLng, setFarmLng] = useState('');
-    const [farmPhoto, setFarmPhoto] = useState<File | null>(null);
-    const [farmPhotoPreview, setFarmPhotoPreview] = useState<string | null>(null);
-    const [removeFarmPhoto, setRemoveFarmPhoto] = useState(false);
+    const [farmPhotos, setFarmPhotos] = useState<File[]>([]);
+    const [removedFarmPhotos, setRemovedFarmPhotos] = useState<string[]>([]);
     const [savingFarm, setSavingFarm] = useState(false);
 
     // Parcel Modal State (Create or Edit)
@@ -91,38 +91,17 @@ export function FarmerFarmsParcelsTab({
     const [parcelRemarks, setParcelRemarks] = useState('');
     const [parcelLat, setParcelLat] = useState('');
     const [parcelLng, setParcelLng] = useState('');
-    const [parcelPhoto, setParcelPhoto] = useState<File | null>(null);
-    const [parcelPhotoPreview, setParcelPhotoPreview] = useState<string | null>(null);
-    const [removeParcelPhoto, setRemoveParcelPhoto] = useState(false);
+    const [parcelPhotos, setParcelPhotos] = useState<File[]>([]);
+    const [removedParcelPhotos, setRemovedParcelPhotos] = useState<string[]>([]);
     const [savingParcel, setSavingParcel] = useState(false);
-
-    useEffect(() => {
-        if (!farmPhoto) {
-            setFarmPhotoPreview(null);
-            return;
-        }
-        const url = URL.createObjectURL(farmPhoto);
-        setFarmPhotoPreview(url);
-        return () => URL.revokeObjectURL(url);
-    }, [farmPhoto]);
-
-    useEffect(() => {
-        if (!parcelPhoto) {
-            setParcelPhotoPreview(null);
-            return;
-        }
-        const url = URL.createObjectURL(parcelPhoto);
-        setParcelPhotoPreview(url);
-        return () => URL.revokeObjectURL(url);
-    }, [parcelPhoto]);
 
     const openCreateFarmModal = (prefillCoords?: { lat: number; lng: number }) => {
         setEditingFarm(null);
         setFarmLocation(defaultBarangay ? `Brgy. ${defaultBarangay}, ${defaultMunicipality}` : '');
         setFarmLat(prefillCoords ? String(prefillCoords.lat) : '');
         setFarmLng(prefillCoords ? String(prefillCoords.lng) : '');
-        setFarmPhoto(null);
-        setRemoveFarmPhoto(false);
+        setFarmPhotos([]);
+        setRemovedFarmPhotos([]);
         setFarmModalOpen(true);
     };
 
@@ -131,8 +110,8 @@ export function FarmerFarmsParcelsTab({
         setFarmLocation(farm.location || '');
         setFarmLat(farm.latitude != null ? String(farm.latitude) : '');
         setFarmLng(farm.longitude != null ? String(farm.longitude) : '');
-        setFarmPhoto(null);
-        setRemoveFarmPhoto(false);
+        setFarmPhotos([]);
+        setRemovedFarmPhotos([]);
         setFarmModalOpen(true);
     };
 
@@ -154,8 +133,8 @@ export function FarmerFarmsParcelsTab({
         setParcelRemarks('');
         setParcelLat(prefillCoords ? String(prefillCoords.lat) : '');
         setParcelLng(prefillCoords ? String(prefillCoords.lng) : '');
-        setParcelPhoto(null);
-        setRemoveParcelPhoto(false);
+        setParcelPhotos([]);
+        setRemovedParcelPhotos([]);
         setParcelModalOpen(true);
     };
 
@@ -182,8 +161,8 @@ export function FarmerFarmsParcelsTab({
         setParcelRemarks(parcel.remarks || '');
         setParcelLat(parcel.latitude != null ? String(parcel.latitude) : '');
         setParcelLng(parcel.longitude != null ? String(parcel.longitude) : '');
-        setParcelPhoto(null);
-        setRemoveParcelPhoto(false);
+        setParcelPhotos([]);
+        setRemovedParcelPhotos([]);
         setParcelModalOpen(true);
     };
 
@@ -224,12 +203,12 @@ export function FarmerFarmsParcelsTab({
         formData.append('location', farmLocation.trim());
         formData.append('latitude', farmLat.trim());
         formData.append('longitude', farmLng.trim());
-        if (farmPhoto) formData.append('photo', farmPhoto);
+        farmPhotos.forEach((file) => formData.append('photos[]', file));
 
         setSavingFarm(true);
         if (editingFarm) {
             formData.append('_method', 'PUT');
-            if (removeFarmPhoto) formData.append('remove_photo', '1');
+            removedFarmPhotos.forEach((path) => formData.append('remove_photos[]', path));
             router.post(`/admin/farms/${editingFarm.id}`, formData, {
                 preserveScroll: true,
                 onSuccess: () => {
@@ -274,12 +253,12 @@ export function FarmerFarmsParcelsTab({
         formData.append('remarks', parcelRemarks.trim());
         formData.append('latitude', parcelLat.trim());
         formData.append('longitude', parcelLng.trim());
-        if (parcelPhoto) formData.append('photo', parcelPhoto);
+        parcelPhotos.forEach((file) => formData.append('photos[]', file));
 
         setSavingParcel(true);
         if (editingParcel) {
             formData.append('_method', 'PUT');
-            if (removeParcelPhoto) formData.append('remove_photo', '1');
+            removedParcelPhotos.forEach((path) => formData.append('remove_photos[]', path));
             router.post(
                 route('admin.farms.parcels.update', { farm: parcelFarmId, parcel: editingParcel.id }),
                 formData,
@@ -657,70 +636,23 @@ export function FarmerFarmsParcelsTab({
 
                     <form onSubmit={handleSaveFarm} className="flex flex-1 flex-col overflow-hidden">
                         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-                            {/* Photo */}
-                            <div className="space-y-1.5">
-                                <Label htmlFor="fp_farm_photo" className="text-xs font-medium">
-                                    Farm Picture (Optional)
-                                </Label>
-                                <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 p-3.5">
-                                    {farmPhotoPreview ? (
-                                        <div className="relative overflow-hidden rounded-lg border border-border/60 bg-background">
-                                            <img src={farmPhotoPreview} alt="Farm preview" className="mx-auto max-h-40 w-full object-contain" />
-                                            <Button
-                                                type="button"
-                                                variant="destructive"
-                                                size="icon"
-                                                className="absolute right-2 top-2 h-7 w-7 rounded-full"
-                                                onClick={() => setFarmPhoto(null)}
-                                            >
-                                                <X className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </div>
-                                    ) : editingFarm?.photo_path && !removeFarmPhoto ? (
-                                        <div className="space-y-2.5">
-                                            <img
-                                                src={`/storage/${editingFarm.photo_path}`}
-                                                alt="Current farm"
-                                                className="mx-auto max-h-36 w-full rounded-lg object-contain"
-                                            />
-                                            <div className="flex items-center justify-center gap-2">
-                                                <label
-                                                    htmlFor="fp_farm_photo"
-                                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted"
-                                                >
-                                                    <Upload className="h-3.5 w-3.5 text-primary" />
-                                                    Replace
-                                                </label>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="h-7 text-xs text-destructive"
-                                                    onClick={() => setRemoveFarmPhoto(true)}
-                                                >
-                                                    Remove
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <label htmlFor="fp_farm_photo" className="flex cursor-pointer flex-col items-center gap-1.5 py-3 text-center">
-                                            <Camera className="h-6 w-6 text-primary" />
-                                            <span className="text-xs font-semibold text-foreground">Click to upload farm photo</span>
-                                            <span className="text-[11px] text-muted-foreground">JPG, PNG, or WEBP up to 5MB</span>
-                                        </label>
-                                    )}
-                                    <Input
-                                        id="fp_farm_photo"
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={(e) => {
-                                            setFarmPhoto(e.target.files?.[0] || null);
-                                            setRemoveFarmPhoto(false);
-                                        }}
-                                        className="sr-only"
-                                    />
-                                </div>
-                            </div>
+                            {/* Photos */}
+                            <MultiPhotoUploader
+                                id="fp_farm_photos"
+                                label="Farm Pictures"
+                                existingPhotos={editingFarm ? collectEntityPhotos(editingFarm) : []}
+                                removedPhotos={removedFarmPhotos}
+                                onToggleRemoveExisting={(path) =>
+                                    setRemovedFarmPhotos((prev) =>
+                                        prev.includes(path) ? prev.filter((p) => p !== path) : [...prev, path],
+                                    )
+                                }
+                                newFiles={farmPhotos}
+                                onAddFiles={(files) => setFarmPhotos((prev) => [...prev, ...files])}
+                                onRemoveNewFile={(index) =>
+                                    setFarmPhotos((prev) => prev.filter((_, idx) => idx !== index))
+                                }
+                            />
 
                             <div className="space-y-1.5">
                                 <Label htmlFor="fp_farm_loc" className="text-xs font-medium">
@@ -840,69 +772,23 @@ export function FarmerFarmsParcelsTab({
                                 </div>
                             )}
 
-                            {/* Photo */}
-                            <div className="space-y-1.5">
-                                <Label htmlFor="fp_parcel_photo" className="text-xs font-medium">
-                                    Parcel Picture (Optional)
-                                </Label>
-                                <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 p-3">
-                                    {parcelPhotoPreview ? (
-                                        <div className="relative overflow-hidden rounded-lg border border-border/60 bg-background">
-                                            <img src={parcelPhotoPreview} alt="Parcel preview" className="mx-auto max-h-36 w-full object-contain" />
-                                            <Button
-                                                type="button"
-                                                variant="destructive"
-                                                size="icon"
-                                                className="absolute right-2 top-2 h-7 w-7 rounded-full"
-                                                onClick={() => setParcelPhoto(null)}
-                                            >
-                                                <X className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </div>
-                                    ) : editingParcel?.photo_path && !removeParcelPhoto ? (
-                                        <div className="space-y-2">
-                                            <img
-                                                src={`/storage/${editingParcel.photo_path}`}
-                                                alt="Current parcel"
-                                                className="mx-auto max-h-32 w-full rounded-lg object-contain"
-                                            />
-                                            <div className="flex justify-center gap-2">
-                                                <label
-                                                    htmlFor="fp_parcel_photo"
-                                                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium hover:bg-muted"
-                                                >
-                                                    <Upload className="h-3 w-3 text-primary" />
-                                                    Replace
-                                                </label>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="h-7 text-xs text-destructive"
-                                                    onClick={() => setRemoveParcelPhoto(true)}
-                                                >
-                                                    Remove
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <label htmlFor="fp_parcel_photo" className="flex cursor-pointer flex-col items-center gap-1 py-2.5 text-center">
-                                            <Camera className="h-5 w-5 text-primary" />
-                                            <span className="text-xs font-semibold text-foreground">Click to upload parcel photo</span>
-                                        </label>
-                                    )}
-                                    <Input
-                                        id="fp_parcel_photo"
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={(e) => {
-                                            setParcelPhoto(e.target.files?.[0] || null);
-                                            setRemoveParcelPhoto(false);
-                                        }}
-                                        className="sr-only"
-                                    />
-                                </div>
-                            </div>
+                            {/* Photos */}
+                            <MultiPhotoUploader
+                                id="fp_parcel_photos"
+                                label="Parcel Pictures"
+                                existingPhotos={editingParcel ? collectEntityPhotos(editingParcel) : []}
+                                removedPhotos={removedParcelPhotos}
+                                onToggleRemoveExisting={(path) =>
+                                    setRemovedParcelPhotos((prev) =>
+                                        prev.includes(path) ? prev.filter((p) => p !== path) : [...prev, path],
+                                    )
+                                }
+                                newFiles={parcelPhotos}
+                                onAddFiles={(files) => setParcelPhotos((prev) => [...prev, ...files])}
+                                onRemoveNewFile={(index) =>
+                                    setParcelPhotos((prev) => prev.filter((_, idx) => idx !== index))
+                                }
+                            />
 
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1.5">

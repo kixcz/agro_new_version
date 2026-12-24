@@ -131,48 +131,90 @@ class FarmerController extends Controller
             ->map(function($item) {
                 return [
                     'id' => $item->id,
+                    'distribution_record_id' => $item->distribution_record_id,
                     'distribution_name' => $item->distributionRecord->distribution_name ?? 'N/A',
                     'allocation_type' => $item->distributionRecord->allocationType->name ?? 'N/A',
                     'program_name' => $item->distributionRecord->allocationType->program->program_name ?? 'N/A',
                     'quantity_allocated' => $item->quantity_allocated,
                     'unit' => $item->distributionRecord->allocationType->unitOfMeasurement->name ?? 'units',
                     'status' => $item->status,
+                    'photo_proof' => $item->photo_proof ?: $item->acknowledgement?->photo_proof,
+                    'notes' => $item->notes ?: $item->acknowledgement?->notes,
                     'release_date' => $item->distributionRecord->release_date,
                     'received_at' => $item->acknowledgement?->received_at,
                     'received_by' => $item->acknowledgement?->received_by,
+                    'created_at' => $item->created_at,
                 ];
             });
 
-        // Get crop damage history - linked via farm_id
+        // Get farm IDs for this farmer
         $farmIds = $farmer->farms->pluck('id')->toArray();
-        $cropDamageHistory = [];
-        
-        if (!empty($farmIds)) {
-            $cropDamageHistory = \App\Models\CropDamageRecordItem::with([
-                'cropDamageRecord',
-                'farm',
-                'damageType.damageCategory'
-            ])
-                ->whereIn('farm_id', $farmIds)
-                ->orderBy('created_at', 'desc')
-                ->get()
-                ->map(function($item) {
-                    return [
-                        'id' => $item->crop_damage_record_item_id,
-                        'damage_record_id' => $item->crop_damage_record_id,
-                        'commodity_name' => $item->commodity_name,
-                        'variety_name' => $item->variety_name,
-                        'damage_type' => $item->damageType->name ?? 'N/A',
-                        'damage_category' => $item->damageType?->damageCategory?->name ?? 'N/A',
-                        'severity' => $item->damage_severity,
-                        'status' => $item->status,
-                        'area_affected' => $item->cropDamageRecord->area_affected ?? null,
-                        'date_reported' => $item->cropDamageRecord->recorded_date ?? $item->created_at,
-                        'barangay' => $item->cropDamageRecord->barangay ?? null,
-                        'municipality' => $item->cropDamageRecord->municipality_city ?? null,
-                    ];
-                });
-        }
+
+        // Get crop monitoring history - linked via farmer_id or farm_id
+        $cropMonitoringReports = \App\Models\CropMonitoringItem::with(['folder', 'farm'])
+            ->where(function ($q) use ($farmer, $farmIds) {
+                $q->where('farmer_id', $farmer->id);
+                if (!empty($farmIds)) {
+                    $q->orWhereIn('farm_id', $farmIds);
+                }
+            })
+            ->orderByDesc('observation_date')
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'id' => $item->crop_monitoring_item_id,
+                    'folder_id' => $item->folder_id,
+                    'folder_name' => $item->folder?->folder_name ?? 'Monitoring Folder',
+                    'farm_id' => $item->farm_id,
+                    'farm_fid' => $item->farm?->fid ?? null,
+                    'item_name' => $item->item_name,
+                    'crop_stage' => $item->crop_stage ?? 'Field Inspection',
+                    'status' => $item->status ?? 'verified',
+                    'description' => $item->description,
+                    'observation_date' => $item->observation_date ?? $item->created_at,
+                    'temperature' => $item->temperature,
+                    'humidity' => $item->humidity,
+                    'weather_condition' => $item->weather_condition,
+                    'media_path' => $item->media_path,
+                    'created_at' => $item->created_at,
+                ];
+            });
+
+        // Get crop damage history - linked via farmer_id or farm_id
+        $cropDamageHistory = \App\Models\CropDamageRecordItem::with([
+            'cropDamageRecord',
+            'farm',
+            'damageType.damageCategory'
+        ])
+            ->where(function ($q) use ($farmer, $farmIds) {
+                $q->where('farmer_id', $farmer->id);
+                if (!empty($farmIds)) {
+                    $q->orWhereIn('farm_id', $farmIds);
+                }
+            })
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function($item) {
+                return [
+                    'id' => $item->crop_damage_record_item_id,
+                    'damage_record_id' => $item->crop_damage_record_id,
+                    'record_name' => $item->cropDamageRecord?->name ?? 'Damage Record',
+                    'farm_id' => $item->farm_id,
+                    'farm_fid' => $item->farm?->fid ?? null,
+                    'commodity_name' => $item->commodity_name,
+                    'variety_name' => $item->variety_name,
+                    'damage_type_id' => $item->damage_type_id,
+                    'damage_type' => $item->damageType?->damage_type_name ?? 'N/A',
+                    'damage_category' => $item->damageType?->damageCategory?->damage_category_name ?? 'N/A',
+                    'severity' => $item->damage_severity,
+                    'status' => $item->status,
+                    'photo_path' => $item->photo_path,
+                    'notes' => $item->notes,
+                    'date_reported' => $item->cropDamageRecord?->recorded_date ?? $item->created_at,
+                    'created_at' => $item->created_at,
+                ];
+            });
 
         // Get points summary
         $totalPoints = $farmer->farmerPoints()->verified()->sum('points');
@@ -261,17 +303,47 @@ class FarmerController extends Controller
             })
             ->values();
 
+        $distributionRecords = \Illuminate\Support\Facades\DB::table('distribution_records')
+            ->select('id', 'distribution_name', 'release_date')
+            ->orderByDesc('release_date')
+            ->limit(100)
+            ->get();
+
+        $monitoringFolders = \Illuminate\Support\Facades\DB::table('crop_monitoring_folders')
+            ->select('crop_monitoring_folder_id as id', 'folder_name')
+            ->orderBy('folder_name')
+            ->limit(100)
+            ->get();
+
+        $damageRecords = \Illuminate\Support\Facades\DB::table('crop_damage_records')
+            ->select('crop_damage_record_id as id', 'name', 'damage_type_id')
+            ->orderByDesc('recorded_date')
+            ->limit(100)
+            ->get();
+
+        $damageTypes = \Illuminate\Support\Facades\DB::table('damage_types')
+            ->select('damage_type_id as id', 'damage_type_name as name')
+            ->orderBy('damage_type_name')
+            ->get();
+
         return Inertia::render('admin/farmers/show', [
             'farmer' => array_merge($farmer->toArray(), [
                 'household_members_count' => $householdMembersCount,
                 'crops_planted' => $cropsPlanted,
                 'allocation_history' => $allocationHistory,
+                'crop_monitoring_reports' => $cropMonitoringReports,
                 'crop_damage_history' => $cropDamageHistory,
                 'points_summary' => $pointsSummary,
                 'points_history' => $pointsHistory,
                 'reward_history' => $rewardHistory,
                 'audit_logs' => $auditLogs,
             ]),
+            'profileLookups' => [
+                'distributionRecords' => $distributionRecords,
+                'monitoringFolders' => $monitoringFolders,
+                'damageRecords' => $damageRecords,
+                'damageTypes' => $damageTypes,
+            ],
         ]);
     }
 
@@ -790,5 +862,275 @@ class FarmerController extends Controller
         ]);
 
         return back()->with('success', 'Document deleted successfully.');
+    }
+
+    /**
+     * Add an allocation record directly from the Farmer Profile.
+     */
+    public function storeAllocation(Request $request, Farmer $farmer): RedirectResponse
+    {
+        $validated = $request->validate([
+            'distribution_record_id' => 'required|integer|exists:distribution_records,id',
+            'quantity_allocated' => 'required|numeric|min:0.01',
+            'status' => 'required|in:pending,received',
+            'notes' => 'nullable|string|max:1000',
+            'photo_proof' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+        ]);
+
+        $photoPath = $request->hasFile('photo_proof')
+            ? $request->file('photo_proof')->store("allocation-proofs/{$farmer->id}", 'public')
+            : null;
+
+        \Illuminate\Support\Facades\DB::table('distribution_record_items')->insert([
+            'distribution_record_id' => $validated['distribution_record_id'],
+            'farmer_lfid' => $farmer->lfid,
+            'quantity_allocated' => $validated['quantity_allocated'],
+            'user_id' => $request->user()?->id ?? 1,
+            'approved_by' => $validated['status'] === 'received' ? ($request->user()?->id ?? 1) : null,
+            'status' => $validated['status'],
+            'photo_proof' => $photoPath,
+            'notes' => $validated['notes'] ?? null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Allocation added to farmer profile.');
+    }
+
+    /**
+     * Update an allocation record directly from the Farmer Profile.
+     */
+    public function updateAllocation(Request $request, Farmer $farmer, int $itemId): RedirectResponse
+    {
+        $item = \Illuminate\Support\Facades\DB::table('distribution_record_items')
+            ->where('id', $itemId)
+            ->where('farmer_lfid', $farmer->lfid)
+            ->first();
+
+        if (!$item) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'distribution_record_id' => 'required|integer|exists:distribution_records,id',
+            'quantity_allocated' => 'required|numeric|min:0.01',
+            'status' => 'required|in:pending,received',
+            'notes' => 'nullable|string|max:1000',
+            'photo_proof' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+        ]);
+
+        $update = [
+            'distribution_record_id' => $validated['distribution_record_id'],
+            'quantity_allocated' => $validated['quantity_allocated'],
+            'status' => $validated['status'],
+            'notes' => $validated['notes'] ?? null,
+            'updated_at' => now(),
+        ];
+
+        if ($request->hasFile('photo_proof')) {
+            if ($item->photo_proof && Storage::disk('public')->exists($item->photo_proof)) {
+                Storage::disk('public')->delete($item->photo_proof);
+            }
+            $update['photo_proof'] = $request->file('photo_proof')->store("allocation-proofs/{$farmer->id}", 'public');
+        }
+
+        \Illuminate\Support\Facades\DB::table('distribution_record_items')
+            ->where('id', $itemId)
+            ->update($update);
+
+        return back()->with('success', 'Allocation updated.');
+    }
+
+    /**
+     * Add a crop monitoring entry directly from the Farmer Profile.
+     */
+    public function storeMonitoring(Request $request, Farmer $farmer): RedirectResponse
+    {
+        $validated = $request->validate([
+            'folder_id' => 'required|integer|exists:crop_monitoring_folders,crop_monitoring_folder_id',
+            'farm_id' => 'nullable|integer|exists:farms,id',
+            'item_name' => 'required|string|max:255',
+            'crop_stage' => 'nullable|string|max:100',
+            'status' => 'required|in:pending,verified',
+            'observation_date' => 'required|date',
+            'weather_condition' => 'nullable|string|max:100',
+            'temperature' => 'nullable|numeric',
+            'humidity' => 'nullable|numeric',
+            'description' => 'nullable|string|max:2000',
+            'media' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+        ]);
+
+        $mediaPath = $request->hasFile('media')
+            ? $request->file('media')->store("crop-monitoring/{$farmer->id}", 'public')
+            : null;
+
+        \Illuminate\Support\Facades\DB::table('crop_monitoring_items')->insert([
+            'folder_id' => $validated['folder_id'],
+            'farmer_id' => $farmer->id,
+            'farm_id' => $validated['farm_id'] ?? $farmer->farms()->value('id'),
+            'item_name' => $validated['item_name'],
+            'crop_stage' => $validated['crop_stage'] ?? 'Field Inspection',
+            'status' => $validated['status'],
+            'observation_date' => $validated['observation_date'],
+            'weather_condition' => $validated['weather_condition'] ?? null,
+            'temperature' => $validated['temperature'] ?? null,
+            'humidity' => $validated['humidity'] ?? null,
+            'description' => $validated['description'] ?? null,
+            'media_path' => $mediaPath,
+            'updated_by' => $request->user()?->id ?? 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Crop monitoring entry added.');
+    }
+
+    /**
+     * Update a crop monitoring entry directly from the Farmer Profile.
+     */
+    public function updateMonitoring(Request $request, Farmer $farmer, int $itemId): RedirectResponse
+    {
+        $item = \Illuminate\Support\Facades\DB::table('crop_monitoring_items')
+            ->where('crop_monitoring_item_id', $itemId)
+            ->first();
+
+        if (!$item) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'folder_id' => 'required|integer|exists:crop_monitoring_folders,crop_monitoring_folder_id',
+            'farm_id' => 'nullable|integer|exists:farms,id',
+            'item_name' => 'required|string|max:255',
+            'crop_stage' => 'nullable|string|max:100',
+            'status' => 'required|in:pending,verified',
+            'observation_date' => 'required|date',
+            'weather_condition' => 'nullable|string|max:100',
+            'temperature' => 'nullable|numeric',
+            'humidity' => 'nullable|numeric',
+            'description' => 'nullable|string|max:2000',
+            'media' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+        ]);
+
+        $update = [
+            'folder_id' => $validated['folder_id'],
+            'farmer_id' => $farmer->id,
+            'farm_id' => $validated['farm_id'] ?? $item->farm_id,
+            'item_name' => $validated['item_name'],
+            'crop_stage' => $validated['crop_stage'] ?? 'Field Inspection',
+            'status' => $validated['status'],
+            'observation_date' => $validated['observation_date'],
+            'weather_condition' => $validated['weather_condition'] ?? null,
+            'temperature' => $validated['temperature'] ?? null,
+            'humidity' => $validated['humidity'] ?? null,
+            'description' => $validated['description'] ?? null,
+            'updated_by' => $request->user()?->id ?? 1,
+            'updated_at' => now(),
+        ];
+
+        if ($request->hasFile('media')) {
+            if ($item->media_path && Storage::disk('public')->exists($item->media_path)) {
+                Storage::disk('public')->delete($item->media_path);
+            }
+            $update['media_path'] = $request->file('media')->store("crop-monitoring/{$farmer->id}", 'public');
+        }
+
+        \Illuminate\Support\Facades\DB::table('crop_monitoring_items')
+            ->where('crop_monitoring_item_id', $itemId)
+            ->update($update);
+
+        return back()->with('success', 'Crop monitoring entry updated.');
+    }
+
+    /**
+     * Add a crop damage entry directly from the Farmer Profile.
+     */
+    public function storeDamage(Request $request, Farmer $farmer): RedirectResponse
+    {
+        $validated = $request->validate([
+            'crop_damage_record_id' => 'required|integer|exists:crop_damage_records,crop_damage_record_id',
+            'farm_id' => 'required|integer|exists:farms,id',
+            'commodity_name' => 'required|string|max:255',
+            'variety_name' => 'required|string|max:255',
+            'damage_type_id' => 'required|integer|exists:damage_types,damage_type_id',
+            'damage_severity' => 'required|in:low,medium,high',
+            'status' => 'required|in:pending,verified,closed',
+            'notes' => 'nullable|string|max:2000',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+        ]);
+
+        $photoPath = $request->hasFile('photo')
+            ? $request->file('photo')->store("damage-images/{$farmer->id}", 'public')
+            : null;
+
+        \Illuminate\Support\Facades\DB::table('crop_damage_record_items')->insert([
+            'crop_damage_record_id' => $validated['crop_damage_record_id'],
+            'farm_id' => $validated['farm_id'],
+            'farmer_id' => $farmer->id,
+            'logged_by' => $request->user()?->id ?? 1,
+            'commodity_name' => $validated['commodity_name'],
+            'variety_name' => $validated['variety_name'],
+            'damage_type_id' => $validated['damage_type_id'],
+            'damage_severity' => $validated['damage_severity'],
+            'status' => $validated['status'],
+            'notes' => $validated['notes'] ?? null,
+            'photo_path' => $photoPath,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Crop damage incident added.');
+    }
+
+    /**
+     * Update a crop damage entry directly from the Farmer Profile.
+     */
+    public function updateDamage(Request $request, Farmer $farmer, int $itemId): RedirectResponse
+    {
+        $item = \Illuminate\Support\Facades\DB::table('crop_damage_record_items')
+            ->where('crop_damage_record_item_id', $itemId)
+            ->first();
+
+        if (!$item) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'crop_damage_record_id' => 'required|integer|exists:crop_damage_records,crop_damage_record_id',
+            'farm_id' => 'required|integer|exists:farms,id',
+            'commodity_name' => 'required|string|max:255',
+            'variety_name' => 'required|string|max:255',
+            'damage_type_id' => 'required|integer|exists:damage_types,damage_type_id',
+            'damage_severity' => 'required|in:low,medium,high',
+            'status' => 'required|in:pending,verified,closed',
+            'notes' => 'nullable|string|max:2000',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+        ]);
+
+        $update = [
+            'crop_damage_record_id' => $validated['crop_damage_record_id'],
+            'farm_id' => $validated['farm_id'],
+            'farmer_id' => $farmer->id,
+            'commodity_name' => $validated['commodity_name'],
+            'variety_name' => $validated['variety_name'],
+            'damage_type_id' => $validated['damage_type_id'],
+            'damage_severity' => $validated['damage_severity'],
+            'status' => $validated['status'],
+            'notes' => $validated['notes'] ?? null,
+            'updated_at' => now(),
+        ];
+
+        if ($request->hasFile('photo')) {
+            if ($item->photo_path && Storage::disk('public')->exists($item->photo_path)) {
+                Storage::disk('public')->delete($item->photo_path);
+            }
+            $update['photo_path'] = $request->file('photo')->store("damage-images/{$farmer->id}", 'public');
+        }
+
+        \Illuminate\Support\Facades\DB::table('crop_damage_record_items')
+            ->where('crop_damage_record_item_id', $itemId)
+            ->update($update);
+
+        return back()->with('success', 'Crop damage incident updated.');
     }
 }
