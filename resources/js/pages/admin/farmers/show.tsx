@@ -1024,6 +1024,7 @@ export default function FarmerProfile() {
                         defaultBarangay={address.barangay || farmer.barangay || ''}
                         defaultMunicipality={address.municipality_city || farmer.municipality_city || 'Digos City'}
                         farms={farms}
+                        auditLogs={(farmer.audit_logs || []) as any}
                     />
                 )}
 
@@ -1033,6 +1034,7 @@ export default function FarmerProfile() {
                         farmerId={farmer.id}
                         allocations={allocationHistory}
                         distributionRecords={profileLookups?.distributionRecords || []}
+                        auditLogs={(farmer.audit_logs || []) as any}
                     />
                 )}
 
@@ -1043,6 +1045,7 @@ export default function FarmerProfile() {
                         farms={farms}
                         reports={cropMonitoringReports}
                         monitoringFolders={profileLookups?.monitoringFolders || []}
+                        auditLogs={(farmer.audit_logs || []) as any}
                     />
                 )}
 
@@ -1054,6 +1057,7 @@ export default function FarmerProfile() {
                         damages={cropDamageHistory}
                         damageRecords={profileLookups?.damageRecords || []}
                         damageTypes={profileLookups?.damageTypes || []}
+                        auditLogs={(farmer.audit_logs || []) as any}
                     />
                 )}
 
@@ -1101,6 +1105,7 @@ export default function FarmerProfile() {
                         farmerId={farmer.id}
                         farmerName={fullName}
                         documents={(farmer.documents || []) as FarmerDocumentRecord[]}
+                        auditLogs={(farmer.audit_logs || []) as any}
                     />
                 )}
 

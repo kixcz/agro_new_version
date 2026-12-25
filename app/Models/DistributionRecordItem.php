@@ -21,6 +21,8 @@ class DistributionRecordItem extends Model
         'user_id',
         'approved_by',
         'status',
+        'photo_proof',
+        'notes',
     ];
 
     /**

@@ -95,14 +95,22 @@ function getUploaderName(doc: FarmerDocumentRecord): string {
     return full || u.email || 'Admin';
 }
 
+import {
+    FarmerRecordDetailModal,
+    type ProfileAuditLog,
+    type RecordDetailConfig,
+} from '@/components/farmer-record-detail-modal';
+
 interface FarmerDocumentsTabProps {
     farmerId: number;
     farmerName: string;
     documents: FarmerDocumentRecord[];
+    auditLogs?: ProfileAuditLog[];
 }
 
-export function FarmerDocumentsTab({ farmerId, farmerName, documents }: FarmerDocumentsTabProps) {
+export function FarmerDocumentsTab({ farmerId, farmerName, documents, auditLogs = [] }: FarmerDocumentsTabProps) {
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
+    const [detailRecord, setDetailRecord] = useState<RecordDetailConfig | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedType, setSelectedType] = useState<string>('all');
     const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -332,7 +340,27 @@ export function FarmerDocumentsTab({ farmerId, farmerName, documents }: FarmerDo
                                 return (
                                     <article
                                         key={doc.id}
-                                        className="group flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                                        onClick={() =>
+                                            setDetailRecord({
+                                                entityType: 'document',
+                                                entityId: doc.id,
+                                                title: displayTitle,
+                                                subtitle: `Uploaded for ${farmerName}`,
+                                                badges: [{ label: doc.id_type }],
+                                                photos: isImg ? [fileUrl] : [],
+                                                fields: [
+                                                    { label: 'Document Type', value: doc.id_type },
+                                                    { label: 'Document Name', value: displayTitle },
+                                                    { label: 'Reference / ID Number', value: doc.id_number, mono: true },
+                                                    { label: 'Uploaded By', value: getUploaderName(doc) },
+                                                    { label: 'Uploaded At', value: doc.created_at ? new Date(doc.created_at).toLocaleString() : '—' },
+                                                    { label: 'File Name', value: doc.original_filename },
+                                                ],
+                                                notes: doc.notes,
+                                                fileUrl,
+                                            })
+                                        }
+                                        className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
                                     >
                                         {/* Preview Banner */}
                                         <div
@@ -733,6 +761,12 @@ export function FarmerDocumentsTab({ farmerId, farmerName, documents }: FarmerDo
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            <FarmerRecordDetailModal
+                open={!!detailRecord}
+                onOpenChange={(open) => !open && setDetailRecord(null)}
+                record={detailRecord}
+                auditLogs={auditLogs}
+            />
         </div>
     );
 }

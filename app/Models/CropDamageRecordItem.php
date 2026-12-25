@@ -15,6 +15,7 @@ class CropDamageRecordItem extends Model
         'farmer_id',
         'farm_id',
         'photo_path',
+        'photos',
         'commodity_name',
         'variety_name',
         'damage_type_id',
@@ -30,6 +31,7 @@ class CropDamageRecordItem extends Model
     ];
 
     protected $casts = [
+        'photos' => 'array',
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',
         'temperature' => 'decimal:2',
@@ -60,5 +62,27 @@ class CropDamageRecordItem extends Model
     public function loggedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'logged_by');
+    }
+
+    /**
+     * Return all unique photo paths (merging legacy photo_path and photos array).
+     *
+     * @return array<int, string>
+     */
+    public function allPhotoPaths(): array
+    {
+        $list = [];
+        if (is_array($this->photos)) {
+            foreach ($this->photos as $p) {
+                if (is_string($p) && trim($p) !== '') {
+                    $list[] = $p;
+                }
+            }
+        }
+        if (is_string($this->photo_path) && trim($this->photo_path) !== '' && !in_array($this->photo_path, $list, true)) {
+            array_unshift($list, $this->photo_path);
+        }
+
+        return array_values(array_unique($list));
     }
 }

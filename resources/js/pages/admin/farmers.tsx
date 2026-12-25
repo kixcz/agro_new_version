@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Commodity, type Farmer, type Organization, type Program, type Variety } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
-import { ArrowUpDown, MoreVertical, Pencil, Plus, Search, Trash2, User, List, LayoutGrid, QrCode, Users, UserCheck, UserX, Clock, BarChart3, FileText, History, Calendar, Info, MapPin, Phone, Check } from 'lucide-react';
+import { ArrowUpDown, MoreVertical, Download, Pencil, Plus, Search, Trash2, User, List, LayoutGrid, QrCode, Users, UserCheck, UserX, Clock, BarChart3, FileText, History, Calendar, Info, MapPin, Phone, Check } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { FarmersReportModal } from '@/components/farmers-report-modal';
@@ -1295,6 +1295,19 @@ export default function Farmers() {
                                                 <Button
                                                     size="sm"
                                                     variant="outline"
+                                                    className="h-8 gap-1 rounded-lg bg-background px-2.5 text-xs"
+                                                    title="Download RSBSA Digital Form (PDF)"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        window.open(`/admin/farmers/${farmer.id}/rsbsa-form/print`, '_blank');
+                                                    }}
+                                                >
+                                                    <Download className="h-3.5 w-3.5 text-primary" />
+                                                    RSBSA
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
                                                     className="h-8 w-8 rounded-lg bg-background p-0"
                                                     title="View QR Code"
                                                     onClick={(e) => {
@@ -1463,6 +1476,10 @@ export default function Farmers() {
                                                                     <DropdownMenuItem onClick={() => router.visit(`/admin/farmers/${farmer.id}`)}>
                                                                         <User className="mr-2 h-4 w-4" />
                                                                         <span>View Profile</span>
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem onClick={() => window.open(`/admin/farmers/${farmer.id}/rsbsa-form/print`, '_blank')}>
+                                                                        <Download className="mr-2 h-4 w-4 text-primary" />
+                                                                        <span>Download RSBSA Form (PDF)</span>
                                                                     </DropdownMenuItem>
                                                                     <DropdownMenuItem onClick={() => setPropertiesFarmerId(farmer.id)}>
                                                                         <Info className="mr-2 h-4 w-4" />

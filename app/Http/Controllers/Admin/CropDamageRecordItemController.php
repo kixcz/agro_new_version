@@ -23,7 +23,9 @@ class CropDamageRecordItemController extends Controller
     public function store(Request $request, CropDamageRecord $cropDamageRecord)
     {
         $validated = $request->validate([
-            'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+            'photos' => 'nullable|array',
+            'photos.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:5120',
             'farm_id' => 'required|exists:farms,id',
             'commodity_name' => 'required|string|max:255',
             'variety_name' => 'required|string|max:255',
@@ -40,9 +42,22 @@ class CropDamageRecordItemController extends Controller
             ]);
         }
 
-        if ($request->hasFile('photo')) {
-            $validated['photo_path'] = $request->file('photo')->store('crop-damage-item-photos', 'public');
+        $storedPhotos = [];
+        if ($request->hasFile('photos')) {
+            foreach ($request->file('photos') as $file) {
+                $storedPhotos[] = $file->store('crop-damage-item-photos', 'public');
+            }
         }
+        if ($request->hasFile('photo')) {
+            $storedPhotos[] = $request->file('photo')->store('crop-damage-item-photos', 'public');
+        }
+
+        $storedPhotos = array_values(array_unique($storedPhotos));
+        if (!empty($storedPhotos)) {
+            $validated['photos'] = $storedPhotos;
+            $validated['photo_path'] = $storedPhotos[0];
+        }
+        unset($validated['photo']);
 
         $validated['crop_damage_record_id'] = $cropDamageRecord->crop_damage_record_id;
         $validated['damage_type_id'] = $damageTypeId;
@@ -67,7 +82,11 @@ class CropDamageRecordItemController extends Controller
     public function update(Request $request, CropDamageRecordItem $cropDamageRecordItem)
     {
         $validated = $request->validate([
-            'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+            'photos' => 'nullable|array',
+            'photos.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+            'remove_photos' => 'nullable|array',
+            'remove_photos.*' => 'string',
             'farm_id' => 'required|exists:farms,id',
             'commodity_name' => 'required|string|max:255',
             'variety_name' => 'required|string|max:255',
@@ -77,12 +96,30 @@ class CropDamageRecordItemController extends Controller
             'notes' => 'nullable|string|max:1000',
         ]);
 
-        if ($request->hasFile('photo')) {
-            if ($cropDamageRecordItem->photo_path) {
-                Storage::disk('public')->delete($cropDamageRecordItem->photo_path);
+        $existingPhotos = $cropDamageRecordItem->allPhotoPaths();
+        $toRemove = $validated['remove_photos'] ?? [];
+        if (!empty($toRemove)) {
+            foreach ($toRemove as $rmPath) {
+                if (in_array($rmPath, $existingPhotos, true) && Storage::disk('public')->exists($rmPath)) {
+                    Storage::disk('public')->delete($rmPath);
+                }
             }
-            $validated['photo_path'] = $request->file('photo')->store('crop-damage-item-photos', 'public');
+            $existingPhotos = array_values(array_filter($existingPhotos, fn ($p) => !in_array($p, $toRemove, true)));
         }
+
+        if ($request->hasFile('photos')) {
+            foreach ($request->file('photos') as $file) {
+                $existingPhotos[] = $file->store('crop-damage-item-photos', 'public');
+            }
+        }
+        if ($request->hasFile('photo')) {
+            $existingPhotos[] = $request->file('photo')->store('crop-damage-item-photos', 'public');
+        }
+
+        $existingPhotos = array_values(array_unique($existingPhotos));
+        $validated['photos'] = !empty($existingPhotos) ? $existingPhotos : null;
+        $validated['photo_path'] = $existingPhotos[0] ?? null;
+        unset($validated['photo'], $validated['remove_photos']);
 
         $oldValues = [];
         $newValues = [];
@@ -125,8 +162,10 @@ class CropDamageRecordItemController extends Controller
             'status' => $cropDamageRecordItem->status,
         ];
 
-        if ($cropDamageRecordItem->photo_path) {
-            Storage::disk('public')->delete($cropDamageRecordItem->photo_path);
+        foreach ($cropDamageRecordItem->allPhotoPaths() as $path) {
+            if (Storage::disk('public')->exists($path)) {
+                Storage::disk('public')->delete($path);
+            }
         }
 
         $cropDamageRecordItem->delete();

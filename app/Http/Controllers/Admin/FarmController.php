@@ -265,6 +265,21 @@ class FarmController extends Controller
             ]);
         }
 
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+        \App\Models\AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => 'updated',
+            'module' => 'farmers',
+            'model_type' => \App\Models\Farmer::class,
+            'model_id' => $farm->farmer_id,
+            'new_values' => ['entity_type' => 'farm', 'entity_id' => $farm->id, 'fid' => $farm->fid],
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} updated farm {$farm->fid}",
+        ]);
+
         return back()->with('success', 'Farm details updated.');
     }
 
@@ -319,6 +334,21 @@ class FarmController extends Controller
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
             'description' => "{$userName} added farm " . ($farm->fid ?: "#{$farm->id}") . " for farmer #{$farmer->id}",
+        ]);
+
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+        \App\Models\AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => 'created',
+            'module' => 'farmers',
+            'model_type' => \App\Models\Farmer::class,
+            'model_id' => $farmer->id,
+            'new_values' => ['entity_type' => 'farm', 'entity_id' => $farm->id, 'fid' => $farm->fid],
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} added farm {$farm->fid}",
         ]);
 
         return back()->with('success', 'Farm added successfully.');
@@ -437,6 +467,21 @@ class FarmController extends Controller
             'description' => "{$userName} added parcel " . ($parcel->fpid ?: "#{$parcel->id}") . " to farm " . ($farm->fid ?: "#{$farm->id}"),
         ]);
 
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+        \App\Models\AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => 'created',
+            'module' => 'farmers',
+            'model_type' => \App\Models\Farmer::class,
+            'model_id' => $farm->farmer_id,
+            'new_values' => ['entity_type' => 'parcel', 'entity_id' => $parcel->id, 'fpid' => $parcel->fpid ?? null],
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} added parcel " . ($parcel->fpid ?: "#{$parcel->id}") . " to farm {$farm->fid}",
+        ]);
+
         return back()->with('success', 'Farm parcel added successfully.');
     }
 
@@ -514,6 +559,21 @@ class FarmController extends Controller
                 'description' => "{$userName} updated parcel " . ($parcel->fpid ?: "#{$parcel->id}") . " ({$fields})",
             ]);
         }
+
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+        \App\Models\AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => 'updated',
+            'module' => 'farmers',
+            'model_type' => \App\Models\Farmer::class,
+            'model_id' => $farm->farmer_id,
+            'new_values' => ['entity_type' => 'parcel', 'entity_id' => $parcel->id, 'fpid' => $parcel->fpid ?? null],
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} updated parcel " . ($parcel->fpid ?: "#{$parcel->id}") . " on farm {$farm->fid}",
+        ]);
 
         return back()->with('success', 'Farm parcel updated.');
     }

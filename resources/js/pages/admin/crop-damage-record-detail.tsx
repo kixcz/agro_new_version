@@ -99,9 +99,12 @@ export default function CropDamageRecordDetail({
     const [formalReportTab, setFormalReportTab] = useState<'config' | 'history'>('config');
     const [selectedItem, setSelectedItem] = useState<CropDamageRecordItem | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+    const [photoFiles, setPhotoFiles] = useState<File[]>([]);
+    const [photoPreviewUrls, setPhotoPreviewUrls] = useState<string[]>([]);
+    const [existingPhotos, setExistingPhotos] = useState<string[]>([]);
+    const [removedPhotos, setRemovedPhotos] = useState<string[]>([]);
+    const [activeViewPhotoIdx, setActiveViewPhotoIdx] = useState(0);
     const [itemFormData, setItemFormData] = useState({
-        photo: null as File | null,
         farm_id: '',
         commodity_name: '',
         variety_name: '',
@@ -111,19 +114,32 @@ export default function CropDamageRecordDetail({
         notes: '',
     });
 
-    useEffect(() => {
-        if (!itemFormData.photo) {
-            setPhotoPreviewUrl(null);
-            return;
+    const getItemPhotos = (item?: CropDamageRecordItem | null): string[] => {
+        if (!item) return [];
+        const raw: string[] = [];
+        const photosArr = (item as unknown as { photos?: string[] | null }).photos;
+        if (Array.isArray(photosArr)) {
+            for (const p of photosArr) {
+                if (typeof p === 'string' && p.trim()) raw.push(p);
+            }
         }
-        const objectUrl = URL.createObjectURL(itemFormData.photo);
-        setPhotoPreviewUrl(objectUrl);
-        return () => URL.revokeObjectURL(objectUrl);
-    }, [itemFormData.photo]);
+        if (typeof item.photo_path === 'string' && item.photo_path.trim() && !raw.includes(item.photo_path)) {
+            raw.unshift(item.photo_path);
+        }
+        return raw;
+    };
+
+    useEffect(() => {
+        const urls = photoFiles.map((f) => URL.createObjectURL(f));
+        setPhotoPreviewUrls(urls);
+        return () => urls.forEach((u) => URL.revokeObjectURL(u));
+    }, [photoFiles]);
 
     const resetFormData = () => {
+        setPhotoFiles([]);
+        setExistingPhotos([]);
+        setRemovedPhotos([]);
         setItemFormData({
-            photo: null,
             farm_id: '',
             commodity_name: '',
             variety_name: '',
@@ -277,6 +293,7 @@ export default function CropDamageRecordDetail({
                 formDataObj.append(key, value as string | Blob);
             }
         });
+        photoFiles.forEach((file) => formDataObj.append('photos[]', file));
 
         setIsSubmitting(true);
         router.post(route('admin.crop-damage-record-items.store', cropDamageRecord.crop_damage_record_id), formDataObj, {
@@ -298,6 +315,8 @@ export default function CropDamageRecordDetail({
                 formDataObj.append(key, value as string | Blob);
             }
         });
+        photoFiles.forEach((file) => formDataObj.append('photos[]', file));
+        removedPhotos.forEach((path) => formDataObj.append('remove_photos[]', path));
 
         setIsSubmitting(true);
         router.post(route('admin.crop-damage-record-items.update', selectedItem.crop_damage_record_item_id), formDataObj, {
@@ -323,8 +342,10 @@ export default function CropDamageRecordDetail({
 
     const openEditItemModal = (item: CropDamageRecordItem) => {
         setSelectedItem(item);
+        setPhotoFiles([]);
+        setExistingPhotos(getItemPhotos(item));
+        setRemovedPhotos([]);
         setItemFormData({
-            photo: null,
             farm_id: item.farm_id.toString(),
             commodity_name: item.commodity_name,
             variety_name: item.variety_name,
@@ -338,6 +359,7 @@ export default function CropDamageRecordDetail({
 
     const openViewItemModal = (item: CropDamageRecordItem) => {
         setSelectedItem(item);
+        setActiveViewPhotoIdx(0);
         setIsViewModalOpen(true);
     };
 
@@ -712,6 +734,15 @@ export default function CropDamageRecordDetail({
                                                         <span className="text-[11px] font-medium">No photo attached</span>
                                                     </div>
                                                 )}
+                                                {getItemPhotos(item).length > 1 && (
+                                                    <Badge
+                                                        variant="secondary"
+                                                        className="pointer-events-none absolute bottom-2 right-2 gap-1 rounded-full bg-background/90 px-2 py-0.5 text-[10px] font-semibold shadow-2xs backdrop-blur-xs"
+                                                    >
+                                                        <ImageIcon className="h-3 w-3 text-primary" />
+                                                        {getItemPhotos(item).length} photos
+                                                    </Badge>
+                                                )}
                                                 <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
                                                     <Badge
                                                         variant="outline"
@@ -934,6 +965,11 @@ export default function CropDamageRecordDetail({
                                                                     loading="lazy"
                                                                     className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
                                                                 />
+                                                                {getItemPhotos(item).length > 1 && (
+                                                                    <span className="absolute bottom-0 right-0 rounded-tl bg-black/75 px-1 text-[9px] font-bold text-white">
+                                                                        +{getItemPhotos(item).length - 1}
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                         ) : (
                                                             <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-dashed border-border/70 bg-muted/40 text-muted-foreground">
@@ -1073,51 +1109,64 @@ export default function CropDamageRecordDetail({
                     <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
                         {/* Photo Evidence Section */}
                         <div className="space-y-2.5">
-                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                <ImageIcon className="h-3.5 w-3.5 text-primary" />
-                                <span>Photo Evidence</span>
+                            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                <span className="inline-flex items-center gap-2">
+                                    <ImageIcon className="h-3.5 w-3.5 text-primary" />
+                                    <span>Photo Evidence ({photoFiles.length})</span>
+                                </span>
+                                <span className="text-[10px] font-normal normal-case text-muted-foreground">Multiple photos supported</span>
                             </div>
-                            <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 p-4 transition-colors hover:border-primary/40">
-                                {photoPreviewUrl ? (
-                                    <div className="relative overflow-hidden rounded-lg border border-border/60 bg-background">
-                                        <img
-                                            src={photoPreviewUrl}
-                                            alt="Selected damage proof"
-                                            className="mx-auto max-h-48 w-full object-contain"
-                                        />
-                                        <Button
-                                            type="button"
-                                            variant="destructive"
-                                            size="icon"
-                                            className="absolute right-2 top-2 h-7 w-7 rounded-full shadow-sm"
-                                            onClick={() => setItemFormData({ ...itemFormData, photo: null })}
-                                        >
-                                            <X className="h-3.5 w-3.5" />
-                                        </Button>
+                            <div className="space-y-3 rounded-xl border border-dashed border-border/80 bg-muted/20 p-4 transition-colors hover:border-primary/40">
+                                {photoPreviewUrls.length > 0 && (
+                                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                                        {photoPreviewUrls.map((url, idx) => (
+                                            <div key={`${url}-${idx}`} className="relative aspect-square overflow-hidden rounded-lg border border-border/60 bg-background">
+                                                <img
+                                                    src={url}
+                                                    alt={`Selected damage proof ${idx + 1}`}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                                <Button
+                                                    type="button"
+                                                    variant="destructive"
+                                                    size="icon"
+                                                    className="absolute right-1 top-1 h-5 w-5 rounded-full shadow-sm"
+                                                    onClick={() => setPhotoFiles((prev) => prev.filter((_, i) => i !== idx))}
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </Button>
+                                            </div>
+                                        ))}
                                     </div>
-                                ) : (
-                                    <label
-                                        htmlFor="photo"
-                                        className="flex cursor-pointer flex-col items-center justify-center gap-2 py-3 text-center"
-                                    >
-                                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                            <Upload className="h-5 w-5" />
-                                        </div>
-                                        <div className="space-y-0.5">
-                                            <p className="text-sm font-medium text-foreground">Click to upload photo proof</p>
-                                            <p className="text-xs text-muted-foreground">PNG, JPG, JPEG, or GIF up to 2MB</p>
-                                        </div>
-                                    </label>
                                 )}
+                                <label
+                                    htmlFor="photo"
+                                    className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border/70 bg-background/60 py-3 text-center transition-colors hover:border-primary/50 hover:bg-background"
+                                >
+                                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                        <Upload className="h-4 w-4" />
+                                    </div>
+                                    <div className="space-y-0.5">
+                                        <p className="text-xs font-medium text-foreground">
+                                            {photoFiles.length > 0 ? 'Add more photo proofs' : 'Click to upload photo proofs'}
+                                        </p>
+                                        <p className="text-[11px] text-muted-foreground">Select one or multiple images (PNG, JPG, WEBP up to 5MB each)</p>
+                                    </div>
+                                </label>
                                 <Input
                                     id="photo"
                                     type="file"
                                     accept="image/*"
-                                    onChange={(e) => setItemFormData({ ...itemFormData, photo: e.target.files?.[0] || null })}
+                                    multiple
+                                    onChange={(e) => {
+                                        const selected = Array.from(e.target.files || []);
+                                        if (selected.length > 0) setPhotoFiles((prev) => [...prev, ...selected]);
+                                        e.target.value = '';
+                                    }}
                                     className="sr-only"
                                 />
                             </div>
-                            {errors.photo && <p className="text-xs text-destructive">{errors.photo}</p>}
+                            {(errors.photo || errors.photos) && <p className="text-xs text-destructive">{errors.photo || errors.photos}</p>}
                         </div>
 
                         <Separator />
@@ -1361,70 +1410,87 @@ export default function CropDamageRecordDetail({
                     <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
                         {/* Photo Evidence Section */}
                         <div className="space-y-2.5">
-                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                <ImageIcon className="h-3.5 w-3.5 text-primary" />
-                                <span>Photo Evidence</span>
+                            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                <span className="inline-flex items-center gap-2">
+                                    <ImageIcon className="h-3.5 w-3.5 text-primary" />
+                                    <span>
+                                        Photo Evidence ({existingPhotos.filter((p) => !removedPhotos.includes(p)).length + photoFiles.length})
+                                    </span>
+                                </span>
+                                <span className="text-[10px] font-normal normal-case text-muted-foreground">Multiple photos supported</span>
                             </div>
-                            <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 p-4 transition-colors hover:border-primary/40">
-                                {photoPreviewUrl ? (
-                                    <div className="relative overflow-hidden rounded-lg border border-border/60 bg-background">
-                                        <img
-                                            src={photoPreviewUrl}
-                                            alt="New damage proof preview"
-                                            className="mx-auto max-h-48 w-full object-contain"
-                                        />
-                                        <Button
-                                            type="button"
-                                            variant="destructive"
-                                            size="icon"
-                                            className="absolute right-2 top-2 h-7 w-7 rounded-full shadow-sm"
-                                            onClick={() => setItemFormData({ ...itemFormData, photo: null })}
-                                        >
-                                            <X className="h-3.5 w-3.5" />
-                                        </Button>
+                            <div className="space-y-3 rounded-xl border border-dashed border-border/80 bg-muted/20 p-4 transition-colors hover:border-primary/40">
+                                {(existingPhotos.filter((p) => !removedPhotos.includes(p)).length > 0 || photoPreviewUrls.length > 0) && (
+                                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                                        {existingPhotos
+                                            .filter((p) => !removedPhotos.includes(p))
+                                            .map((path) => (
+                                                <div key={path} className="relative aspect-square overflow-hidden rounded-lg border border-border/60 bg-background">
+                                                    <img
+                                                        src={`/storage/${path}`}
+                                                        alt="Current damage proof"
+                                                        className="h-full w-full object-cover"
+                                                    />
+                                                    <Button
+                                                        type="button"
+                                                        variant="destructive"
+                                                        size="icon"
+                                                        className="absolute right-1 top-1 h-5 w-5 rounded-full shadow-sm"
+                                                        onClick={() => setRemovedPhotos((prev) => [...prev, path])}
+                                                    >
+                                                        <X className="h-3 w-3" />
+                                                    </Button>
+                                                </div>
+                                            ))}
+                                        {photoPreviewUrls.map((url, idx) => (
+                                            <div key={`${url}-${idx}`} className="relative aspect-square overflow-hidden rounded-lg border-2 border-primary/50 bg-background">
+                                                <img
+                                                    src={url}
+                                                    alt={`New damage proof ${idx + 1}`}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                                <span className="absolute bottom-1 left-1 rounded bg-primary/90 px-1 py-0.5 text-[9px] font-semibold text-primary-foreground">
+                                                    New
+                                                </span>
+                                                <Button
+                                                    type="button"
+                                                    variant="destructive"
+                                                    size="icon"
+                                                    className="absolute right-1 top-1 h-5 w-5 rounded-full shadow-sm"
+                                                    onClick={() => setPhotoFiles((prev) => prev.filter((_, i) => i !== idx))}
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </Button>
+                                            </div>
+                                        ))}
                                     </div>
-                                ) : selectedItem?.photo_path ? (
-                                    <div className="space-y-3">
-                                        <div className="overflow-hidden rounded-lg border border-border/60 bg-background">
-                                            <img
-                                                src={`/storage/${selectedItem.photo_path}`}
-                                                alt="Current damage proof"
-                                                className="mx-auto max-h-44 w-full object-contain"
-                                            />
-                                        </div>
-                                        <div className="flex justify-center">
-                                            <label
-                                                htmlFor="edit-photo"
-                                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
-                                            >
-                                                <Upload className="h-3.5 w-3.5 text-primary" />
-                                                Replace Photo
-                                            </label>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <label
-                                        htmlFor="edit-photo"
-                                        className="flex cursor-pointer flex-col items-center justify-center gap-2 py-3 text-center"
-                                    >
-                                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                            <Upload className="h-5 w-5" />
-                                        </div>
-                                        <div className="space-y-0.5">
-                                            <p className="text-sm font-medium text-foreground">Click to upload photo proof</p>
-                                            <p className="text-xs text-muted-foreground">PNG, JPG, JPEG, or GIF up to 2MB</p>
-                                        </div>
-                                    </label>
                                 )}
+                                <label
+                                    htmlFor="edit-photo"
+                                    className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border/70 bg-background/60 py-3 text-center transition-colors hover:border-primary/50 hover:bg-background"
+                                >
+                                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                        <Upload className="h-4 w-4" />
+                                    </div>
+                                    <div className="space-y-0.5">
+                                        <p className="text-xs font-medium text-foreground">Add more photo proofs</p>
+                                        <p className="text-[11px] text-muted-foreground">Select one or multiple images (PNG, JPG, WEBP up to 5MB each)</p>
+                                    </div>
+                                </label>
                                 <Input
                                     id="edit-photo"
                                     type="file"
                                     accept="image/*"
-                                    onChange={(e) => setItemFormData({ ...itemFormData, photo: e.target.files?.[0] || null })}
+                                    multiple
+                                    onChange={(e) => {
+                                        const selected = Array.from(e.target.files || []);
+                                        if (selected.length > 0) setPhotoFiles((prev) => [...prev, ...selected]);
+                                        e.target.value = '';
+                                    }}
                                     className="sr-only"
                                 />
                             </div>
-                            {errors.photo && <p className="text-xs text-destructive">{errors.photo}</p>}
+                            {(errors.photo || errors.photos) && <p className="text-xs text-destructive">{errors.photo || errors.photos}</p>}
                         </div>
 
                         <Separator />
@@ -1642,41 +1708,67 @@ export default function CropDamageRecordDetail({
                         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                             {/* Left Column: Photo Evidence + Record Metadata */}
                             <div className="space-y-4 lg:col-span-5">
-                                <div className="overflow-hidden rounded-2xl border border-border/80 bg-card">
-                                    <div className="flex items-center justify-between border-b border-border/60 bg-muted/25 px-4 py-2.5">
-                                        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                            <ImageIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                                            <span>Photo Evidence</span>
+                                {(() => {
+                                    const viewPhotos = getItemPhotos(selectedItem);
+                                    const activePhoto = viewPhotos[activeViewPhotoIdx] ?? viewPhotos[0] ?? null;
+                                    return (
+                                        <div className="overflow-hidden rounded-2xl border border-border/80 bg-card">
+                                            <div className="flex items-center justify-between border-b border-border/60 bg-muted/25 px-4 py-2.5">
+                                                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                                    <ImageIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                                                    <span>Photo Evidence ({viewPhotos.length})</span>
+                                                </div>
+                                                {activePhoto && (
+                                                    <a
+                                                        href={`/storage/${activePhoto}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                                                    >
+                                                        <span>Full size</span>
+                                                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                                    </a>
+                                                )}
+                                            </div>
+                                            <div className="space-y-2.5 p-3">
+                                                {activePhoto ? (
+                                                    <>
+                                                        <div className="overflow-hidden rounded-xl border border-border/60 bg-muted/30">
+                                                            <img
+                                                                src={`/storage/${activePhoto}`}
+                                                                alt={`${selectedItem?.commodity_name || 'Crop'} damage proof`}
+                                                                className="mx-auto max-h-72 w-full object-contain"
+                                                            />
+                                                        </div>
+                                                        {viewPhotos.length > 1 && (
+                                                            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                                                                {viewPhotos.map((p, idx) => (
+                                                                    <button
+                                                                        key={`${p}-${idx}`}
+                                                                        type="button"
+                                                                        onClick={() => setActiveViewPhotoIdx(idx)}
+                                                                        className={`h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
+                                                                            idx === activeViewPhotoIdx
+                                                                                ? 'border-primary ring-2 ring-primary/25'
+                                                                                : 'border-border/70 opacity-75 hover:opacity-100'
+                                                                        }`}
+                                                                    >
+                                                                        <img src={`/storage/${p}`} alt={`Proof ${idx + 1}`} className="h-full w-full object-cover" />
+                                                                    </button>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </>
+                                                ) : (
+                                                    <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 text-center">
+                                                        <ImageIcon className="mb-2 h-9 w-9 text-muted-foreground/60" aria-hidden="true" />
+                                                        <p className="text-xs font-medium text-muted-foreground">No photo uploaded</p>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
-                                        {selectedItem?.photo_path && (
-                                            <a
-                                                href={`/storage/${selectedItem.photo_path}`}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
-                                            >
-                                                <span>Full size</span>
-                                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                                            </a>
-                                        )}
-                                    </div>
-                                    <div className="p-3">
-                                        {selectedItem?.photo_path ? (
-                                            <div className="overflow-hidden rounded-xl border border-border/60 bg-muted/30">
-                                                <img
-                                                    src={`/storage/${selectedItem.photo_path}`}
-                                                    alt={`${selectedItem.commodity_name} damage proof`}
-                                                    className="mx-auto max-h-72 w-full object-contain"
-                                                />
-                                            </div>
-                                        ) : (
-                                            <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 text-center">
-                                                <ImageIcon className="mb-2 h-9 w-9 text-muted-foreground/60" aria-hidden="true" />
-                                                <p className="text-xs font-medium text-muted-foreground">No photo uploaded</p>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
+                                    );
+                                })()}
 
                                 <div className="rounded-2xl border border-border/80 bg-card p-4">
                                     <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">

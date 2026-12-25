@@ -11,6 +11,10 @@ class CropMonitoringItem extends Model
 
     protected $fillable = [
         'folder_id',
+        'farmer_id',
+        'farm_id',
+        'crop_stage',
+        'status',
         'item_name',
         'description',
         'latitude',
@@ -37,6 +41,16 @@ class CropMonitoringItem extends Model
     public function folder(): BelongsTo
     {
         return $this->belongsTo(CropMonitoringFolder::class, 'folder_id', 'crop_monitoring_folder_id');
+    }
+
+    public function farmer(): BelongsTo
+    {
+        return $this->belongsTo(Farmer::class, 'farmer_id');
+    }
+
+    public function farm(): BelongsTo
+    {
+        return $this->belongsTo(Farm::class, 'farm_id');
     }
 
     public function updater(): BelongsTo

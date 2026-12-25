@@ -35,6 +35,11 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    FarmerRecordDetailModal,
+    type ProfileAuditLog,
+    type RecordDetailConfig,
+} from '@/components/farmer-record-detail-modal';
 
 export interface ProfileLookups {
     distributionRecords: { id: number; distribution_name: string; release_date?: string }[];
@@ -173,11 +178,14 @@ export function FarmerAllocationsTab({
     farmerId,
     allocations,
     distributionRecords,
+    auditLogs = [],
 }: {
     farmerId: number;
     allocations: any[];
     distributionRecords: ProfileLookups['distributionRecords'];
+    auditLogs?: ProfileAuditLog[];
 }) {
+    const [detailRecord, setDetailRecord] = useState<RecordDetailConfig | null>(null);
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [search, setSearch] = useState('');
     const [modalOpen, setModalOpen] = useState(false);
@@ -290,7 +298,30 @@ export function FarmerAllocationsTab({
                     {filtered.map((a: any) => {
                         const img = photoUrl(a.photo_proof);
                         return (
-                            <article key={a.id} className="flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-all hover:border-primary/40 hover:shadow-sm">
+                            <article
+                                key={a.id}
+                                onClick={() =>
+                                    setDetailRecord({
+                                        entityType: 'allocation',
+                                        entityId: a.id,
+                                        title: a.distribution_name || a.allocation_type || 'Allocation',
+                                        subtitle: a.program_name || 'Program Allocation',
+                                        badges: [{ label: a.status || 'received' }],
+                                        photos: img ? [img] : [],
+                                        fields: [
+                                            { label: 'Distribution', value: a.distribution_name },
+                                            { label: 'Allocation Type', value: a.allocation_type },
+                                            { label: 'Program', value: a.program_name },
+                                            { label: 'Quantity', value: `${a.quantity_allocated ?? 0} ${a.unit || ''}`.trim() },
+                                            { label: 'Status', value: a.status },
+                                            { label: 'Date', value: fmtDate(a.release_date || a.created_at) },
+                                        ],
+                                        notes: a.notes,
+                                        onEdit: () => openEdit(a),
+                                    })
+                                }
+                                className="flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-all hover:border-primary/40 hover:shadow-sm"
+                            >
                                 <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border/60 bg-muted/30">
                                     {img ? (
                                         <a href={img} target="_blank" rel="noopener noreferrer" className="block h-full w-full">
@@ -373,7 +404,30 @@ export function FarmerAllocationsTab({
                             {filtered.map((a: any) => {
                                 const img = photoUrl(a.photo_proof);
                                 return (
-                                    <TableRow key={a.id}>
+                                    <TableRow
+                                        key={a.id}
+                                        className="cursor-pointer hover:bg-muted/35"
+                                        onClick={() =>
+                                            setDetailRecord({
+                                                entityType: 'allocation',
+                                                entityId: a.id,
+                                                title: a.distribution_name || a.allocation_type || 'Allocation',
+                                                subtitle: a.program_name || 'Program Allocation',
+                                                badges: [{ label: a.status || 'received' }],
+                                                photos: img ? [img] : [],
+                                                fields: [
+                                                    { label: 'Distribution', value: a.distribution_name },
+                                                    { label: 'Allocation Type', value: a.allocation_type },
+                                                    { label: 'Program', value: a.program_name },
+                                                    { label: 'Quantity', value: `${a.quantity_allocated ?? 0} ${a.unit || ''}`.trim() },
+                                                    { label: 'Status', value: a.status },
+                                                    { label: 'Date', value: fmtDate(a.release_date || a.created_at) },
+                                                ],
+                                                notes: a.notes,
+                                                onEdit: () => openEdit(a),
+                                            })
+                                        }
+                                    >
                                         <TableCell className="pl-4">
                                             {img ? (
                                                 <a href={img} target="_blank" rel="noopener noreferrer" className="block h-10 w-10 overflow-hidden rounded-lg border border-border/70">
@@ -470,6 +524,12 @@ export function FarmerAllocationsTab({
                     </form>
                 </DialogContent>
             </Dialog>
+            <FarmerRecordDetailModal
+                open={!!detailRecord}
+                onOpenChange={(open) => !open && setDetailRecord(null)}
+                record={detailRecord}
+                auditLogs={auditLogs}
+            />
         </div>
     );
 }
@@ -483,12 +543,15 @@ export function FarmerMonitoringTab({
     farms,
     reports,
     monitoringFolders,
+    auditLogs = [],
 }: {
     farmerId: number;
     farms: any[];
     reports: any[];
     monitoringFolders: ProfileLookups['monitoringFolders'];
+    auditLogs?: ProfileAuditLog[];
 }) {
+    const [detailRecord, setDetailRecord] = useState<RecordDetailConfig | null>(null);
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [search, setSearch] = useState('');
     const [modalOpen, setModalOpen] = useState(false);
@@ -625,7 +688,35 @@ export function FarmerMonitoringTab({
                     {filtered.map((r: any) => {
                         const img = photoUrl(r.media_path);
                         return (
-                            <article key={r.id} className="flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-all hover:border-primary/40 hover:shadow-sm">
+                            <article
+                                key={r.id}
+                                onClick={() =>
+                                    setDetailRecord({
+                                        entityType: 'monitoring',
+                                        entityId: r.id,
+                                        title: r.item_name || 'Crop Monitoring',
+                                        subtitle: `${r.folder_name || 'Monitoring Folder'}${r.farm_fid ? ` • ${r.farm_fid}` : ''}`,
+                                        badges: [
+                                            { label: r.crop_stage || 'Inspection' },
+                                            { label: r.status || 'verified' },
+                                        ],
+                                        photos: img ? [img] : [],
+                                        fields: [
+                                            { label: 'Observation', value: r.item_name },
+                                            { label: 'Folder', value: r.folder_name },
+                                            { label: 'Farm FID', value: r.farm_fid, mono: true },
+                                            { label: 'Crop Stage', value: r.crop_stage },
+                                            { label: 'Weather', value: r.weather_condition },
+                                            { label: 'Temp / Humidity', value: [r.temperature != null ? `${r.temperature}°C` : null, r.humidity != null ? `${r.humidity}%` : null].filter(Boolean).join(' • ') },
+                                            { label: 'Date', value: fmtDate(r.observation_date || r.created_at) },
+                                            { label: 'Status', value: r.status },
+                                        ],
+                                        notes: r.description,
+                                        onEdit: () => openEdit(r),
+                                    })
+                                }
+                                className="flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-all hover:border-primary/40 hover:shadow-sm"
+                            >
                                 <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border/60 bg-muted/30">
                                     {img ? (
                                         <a href={img} target="_blank" rel="noopener noreferrer" className="block h-full w-full">
@@ -705,7 +796,35 @@ export function FarmerMonitoringTab({
                             {filtered.map((r: any) => {
                                 const img = photoUrl(r.media_path);
                                 return (
-                                    <TableRow key={r.id}>
+                                    <TableRow
+                                        key={r.id}
+                                        className="cursor-pointer hover:bg-muted/35"
+                                        onClick={() =>
+                                            setDetailRecord({
+                                                entityType: 'monitoring',
+                                                entityId: r.id,
+                                                title: r.item_name || 'Crop Monitoring',
+                                                subtitle: `${r.folder_name || 'Monitoring Folder'}${r.farm_fid ? ` • ${r.farm_fid}` : ''}`,
+                                                badges: [
+                                                    { label: r.crop_stage || 'Inspection' },
+                                                    { label: r.status || 'verified' },
+                                                ],
+                                                photos: img ? [img] : [],
+                                                fields: [
+                                                    { label: 'Observation', value: r.item_name },
+                                                    { label: 'Folder', value: r.folder_name },
+                                                    { label: 'Farm FID', value: r.farm_fid, mono: true },
+                                                    { label: 'Crop Stage', value: r.crop_stage },
+                                                    { label: 'Weather', value: r.weather_condition },
+                                                    { label: 'Temp / Humidity', value: [r.temperature != null ? `${r.temperature}°C` : null, r.humidity != null ? `${r.humidity}%` : null].filter(Boolean).join(' • ') },
+                                                    { label: 'Date', value: fmtDate(r.observation_date || r.created_at) },
+                                                    { label: 'Status', value: r.status },
+                                                ],
+                                                notes: r.description,
+                                                onEdit: () => openEdit(r),
+                                            })
+                                        }
+                                    >
                                         <TableCell className="pl-4">
                                             {img ? (
                                                 <a href={img} target="_blank" rel="noopener noreferrer" className="block h-10 w-10 overflow-hidden rounded-lg border border-border/70">
@@ -831,6 +950,126 @@ export function FarmerMonitoringTab({
                     </form>
                 </DialogContent>
             </Dialog>
+            <FarmerRecordDetailModal
+                open={!!detailRecord}
+                onOpenChange={(open) => !open && setDetailRecord(null)}
+                record={detailRecord}
+                auditLogs={auditLogs}
+            />
+        </div>
+    );
+}
+
+function damagePhotos(d: any): string[] {
+    const raw: string[] = [];
+    if (Array.isArray(d?.photos)) {
+        for (const p of d.photos) {
+            if (typeof p === 'string' && p.trim()) raw.push(p);
+        }
+    }
+    if (typeof d?.photo_path === 'string' && d.photo_path.trim() && !raw.includes(d.photo_path)) {
+        raw.unshift(d.photo_path);
+    }
+    return raw;
+}
+
+function MultiProofImagesField({
+    id,
+    label,
+    existingPaths,
+    removedPaths,
+    onToggleRemove,
+    files,
+    onAddFiles,
+    onRemoveFile,
+}: {
+    id: string;
+    label: string;
+    existingPaths: string[];
+    removedPaths: string[];
+    onToggleRemove: (path: string) => void;
+    files: File[];
+    onAddFiles: (newFiles: File[]) => void;
+    onRemoveFile: (index: number) => void;
+}) {
+    const [previews, setPreviews] = useState<string[]>([]);
+
+    useEffect(() => {
+        const urls = files.map((f) => URL.createObjectURL(f));
+        setPreviews(urls);
+        return () => urls.forEach((u) => URL.revokeObjectURL(u));
+    }, [files]);
+
+    const visibleExisting = existingPaths.filter((p) => !removedPaths.includes(p));
+
+    return (
+        <div className="space-y-2">
+            <div className="flex items-center justify-between">
+                <Label htmlFor={id} className="text-xs font-medium">
+                    {label} ({visibleExisting.length + files.length})
+                </Label>
+                <span className="text-[11px] text-muted-foreground">Multiple photos supported</span>
+            </div>
+            <div className="space-y-3 rounded-xl border border-dashed border-border/80 bg-muted/20 p-3">
+                {(visibleExisting.length > 0 || previews.length > 0) && (
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                        {visibleExisting.map((path) => {
+                            const url = photoUrl(path);
+                            return (
+                                <div key={path} className="group relative aspect-square overflow-hidden rounded-lg border border-border/70 bg-background">
+                                    {url && <img src={url} alt="Existing proof" className="h-full w-full object-cover" />}
+                                    <button
+                                        type="button"
+                                        onClick={() => onToggleRemove(path)}
+                                        title="Remove photo"
+                                        className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow-xs transition-opacity hover:bg-destructive/90"
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                </div>
+                            );
+                        })}
+                        {previews.map((url, idx) => (
+                            <div key={`${url}-${idx}`} className="group relative aspect-square overflow-hidden rounded-lg border-2 border-primary/50 bg-background">
+                                <img src={url} alt={`New proof ${idx + 1}`} className="h-full w-full object-cover" />
+                                <span className="absolute bottom-1 left-1 rounded bg-primary/90 px-1 py-0.5 text-[9px] font-semibold text-primary-foreground">
+                                    New
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => onRemoveFile(idx)}
+                                    title="Remove selected photo"
+                                    className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90"
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                )}
+                <label
+                    htmlFor={id}
+                    className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border/70 bg-background/60 py-3 text-center transition-colors hover:border-primary/50 hover:bg-background"
+                >
+                    <Upload className="h-4 w-4 text-primary" />
+                    <span className="text-xs font-medium text-foreground">
+                        {visibleExisting.length + files.length > 0 ? 'Add more photo proofs' : 'Click to upload photo proofs'}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">Select one or multiple images (JPG, PNG, WEBP up to 5MB each)</span>
+                </label>
+                <input
+                    id={id}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                        const selected = Array.from(e.target.files || []);
+                        if (selected.length > 0) onAddFiles(selected);
+                        e.target.value = '';
+                    }}
+                />
+            </div>
         </div>
     );
 }
@@ -845,13 +1084,16 @@ export function FarmerDamageTab({
     damages,
     damageRecords,
     damageTypes,
+    auditLogs = [],
 }: {
     farmerId: number;
     farms: any[];
     damages: any[];
     damageRecords: ProfileLookups['damageRecords'];
     damageTypes: ProfileLookups['damageTypes'];
+    auditLogs?: ProfileAuditLog[];
 }) {
+    const [detailRecord, setDetailRecord] = useState<RecordDetailConfig | null>(null);
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [search, setSearch] = useState('');
     const [modalOpen, setModalOpen] = useState(false);
@@ -864,7 +1106,9 @@ export function FarmerDamageTab({
     const [severity, setSeverity] = useState<'low' | 'medium' | 'high'>('medium');
     const [status, setStatus] = useState<'pending' | 'verified' | 'closed'>('verified');
     const [notes, setNotes] = useState('');
-    const [photoFile, setPhotoFile] = useState<File | null>(null);
+    const [photoFiles, setPhotoFiles] = useState<File[]>([]);
+    const [existingPhotos, setExistingPhotos] = useState<string[]>([]);
+    const [removedPhotos, setRemovedPhotos] = useState<string[]>([]);
     const [saving, setSaving] = useState(false);
 
     const filtered = useMemo(() => {
@@ -889,7 +1133,9 @@ export function FarmerDamageTab({
         setSeverity('medium');
         setStatus('verified');
         setNotes('');
-        setPhotoFile(null);
+        setPhotoFiles([]);
+        setExistingPhotos([]);
+        setRemovedPhotos([]);
         setModalOpen(true);
     };
 
@@ -903,7 +1149,9 @@ export function FarmerDamageTab({
         setSeverity((item.severity as 'low' | 'medium' | 'high') || 'medium');
         setStatus((item.status as 'pending' | 'verified' | 'closed') || 'verified');
         setNotes(item.notes || '');
-        setPhotoFile(null);
+        setPhotoFiles([]);
+        setExistingPhotos(damagePhotos(item));
+        setRemovedPhotos([]);
         setModalOpen(true);
     };
 
@@ -919,7 +1167,8 @@ export function FarmerDamageTab({
         fd.append('damage_severity', severity);
         fd.append('status', status);
         fd.append('notes', notes.trim());
-        if (photoFile) fd.append('photo', photoFile);
+        photoFiles.forEach((f) => fd.append('photos[]', f));
+        removedPhotos.forEach((p) => fd.append('remove_photos[]', p));
 
         setSaving(true);
         if (editing) {
@@ -987,9 +1236,39 @@ export function FarmerDamageTab({
             ) : viewMode === 'grid' ? (
                 <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
                     {filtered.map((d: any) => {
-                        const img = photoUrl(d.photo_path);
+                        const paths = damagePhotos(d);
+                        const urls = paths.map((p) => photoUrl(p)).filter(Boolean) as string[];
+                        const img = urls[0] ?? null;
                         return (
-                            <article key={d.id} className="flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-all hover:border-primary/40 hover:shadow-sm">
+                            <article
+                                key={d.id}
+                                onClick={() =>
+                                    setDetailRecord({
+                                        entityType: 'damage',
+                                        entityId: d.id,
+                                        title: `${d.commodity_name} — ${d.variety_name}`,
+                                        subtitle: `${d.damage_type || 'Crop Damage'}${d.farm_fid ? ` • ${d.farm_fid}` : ''}`,
+                                        badges: [
+                                            { label: d.severity || 'medium' },
+                                            { label: d.status || 'verified' },
+                                        ],
+                                        photos: urls,
+                                        fields: [
+                                            { label: 'Commodity', value: d.commodity_name },
+                                            { label: 'Variety', value: d.variety_name },
+                                            { label: 'Damage Type', value: d.damage_type },
+                                            { label: 'Farm FID', value: d.farm_fid, mono: true },
+                                            { label: 'Severity', value: d.severity },
+                                            { label: 'Status', value: d.status },
+                                            { label: 'Date Reported', value: fmtDate(d.date_reported || d.created_at) },
+                                            { label: 'Damage Record', value: d.record_name },
+                                        ],
+                                        notes: d.notes,
+                                        onEdit: () => openEdit(d),
+                                    })
+                                }
+                                className="flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-all hover:border-primary/40 hover:shadow-sm"
+                            >
                                 <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border/60 bg-muted/30">
                                     {img ? (
                                         <a href={img} target="_blank" rel="noopener noreferrer" className="block h-full w-full">
@@ -1008,6 +1287,12 @@ export function FarmerDamageTab({
                                             {d.status}
                                         </Badge>
                                     </div>
+                                    {urls.length > 1 && (
+                                        <Badge variant="secondary" className="absolute bottom-2 right-2 gap-1 rounded-full bg-background/90 text-[10px] font-semibold backdrop-blur-xs">
+                                            <Camera className="h-3 w-3 text-primary" />
+                                            {urls.length} photos
+                                        </Badge>
+                                    )}
                                     <Button
                                         type="button"
                                         size="sm"
@@ -1019,6 +1304,21 @@ export function FarmerDamageTab({
                                         Edit
                                     </Button>
                                 </div>
+                                {urls.length > 1 && (
+                                    <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border/60 bg-muted/20 px-3 py-2">
+                                        {urls.map((u, idx) => (
+                                            <a
+                                                key={`${d.id}-thumb-${idx}`}
+                                                href={u}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="h-9 w-9 shrink-0 overflow-hidden rounded-md border border-border/70 transition-opacity hover:opacity-80"
+                                            >
+                                                <img src={u} alt={`Proof ${idx + 1}`} className="h-full w-full object-cover" />
+                                            </a>
+                                        ))}
+                                    </div>
+                                )}
                                 <div className="flex flex-1 flex-col gap-2 p-4 text-xs">
                                     <div>
                                         <h3 className="line-clamp-1 text-sm font-bold text-foreground">
@@ -1036,7 +1336,7 @@ export function FarmerDamageTab({
                                         </span>
                                         {img && (
                                             <a href={img} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
-                                                Proof <ExternalLink className="h-3 w-3" />
+                                                {urls.length > 1 ? `${urls.length} Proofs` : 'Proof'} <ExternalLink className="h-3 w-3" />
                                             </a>
                                         )}
                                     </div>
@@ -1061,14 +1361,57 @@ export function FarmerDamageTab({
                         </TableHeader>
                         <TableBody>
                             {filtered.map((d: any) => {
-                                const img = photoUrl(d.photo_path);
+                                const urls = damagePhotos(d).map((p) => photoUrl(p)).filter(Boolean) as string[];
                                 return (
-                                    <TableRow key={d.id}>
+                                    <TableRow
+                                        key={d.id}
+                                        className="cursor-pointer hover:bg-muted/35"
+                                        onClick={() =>
+                                            setDetailRecord({
+                                                entityType: 'damage',
+                                                entityId: d.id,
+                                                title: `${d.commodity_name} — ${d.variety_name}`,
+                                                subtitle: `${d.damage_type || 'Crop Damage'}${d.farm_fid ? ` • ${d.farm_fid}` : ''}`,
+                                                badges: [
+                                                    { label: d.severity || 'medium' },
+                                                    { label: d.status || 'verified' },
+                                                ],
+                                                photos: urls,
+                                                fields: [
+                                                    { label: 'Commodity', value: d.commodity_name },
+                                                    { label: 'Variety', value: d.variety_name },
+                                                    { label: 'Damage Type', value: d.damage_type },
+                                                    { label: 'Farm FID', value: d.farm_fid, mono: true },
+                                                    { label: 'Severity', value: d.severity },
+                                                    { label: 'Status', value: d.status },
+                                                    { label: 'Date Reported', value: fmtDate(d.date_reported || d.created_at) },
+                                                    { label: 'Damage Record', value: d.record_name },
+                                                ],
+                                                notes: d.notes,
+                                                onEdit: () => openEdit(d),
+                                            })
+                                        }
+                                    >
                                         <TableCell className="pl-4">
-                                            {img ? (
-                                                <a href={img} target="_blank" rel="noopener noreferrer" className="block h-10 w-10 overflow-hidden rounded-lg border border-border/70">
-                                                    <img src={img} alt="Damage" className="h-full w-full object-cover" />
-                                                </a>
+                                            {urls.length > 0 ? (
+                                                <div className="flex items-center gap-1">
+                                                    {urls.slice(0, 2).map((u, idx) => (
+                                                        <a
+                                                            key={`${d.id}-list-${idx}`}
+                                                            href={u}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="block h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-border/70"
+                                                        >
+                                                            <img src={u} alt={`Damage ${idx + 1}`} className="h-full w-full object-cover" />
+                                                        </a>
+                                                    ))}
+                                                    {urls.length > 2 && (
+                                                        <span className="inline-flex h-10 min-w-8 items-center justify-center rounded-lg border border-border/70 bg-muted px-1.5 text-[11px] font-semibold text-muted-foreground">
+                                                            +{urls.length - 2}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             ) : (
                                                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                                                     <ImageIcon className="h-4 w-4" />
@@ -1177,12 +1520,15 @@ export function FarmerDamageTab({
                                     </Select>
                                 </div>
                             </div>
-                            <ProofImageField
-                                id="dmg_photo_file"
-                                label="Damage Photo Proof"
-                                existingUrl={editing ? photoUrl(editing.photo_path) : null}
-                                file={photoFile}
-                                onChange={setPhotoFile}
+                            <MultiProofImagesField
+                                id="dmg_photo_files"
+                                label="Damage Photo Proofs"
+                                existingPaths={existingPhotos}
+                                removedPaths={removedPhotos}
+                                onToggleRemove={(path) => setRemovedPhotos((prev) => [...prev, path])}
+                                files={photoFiles}
+                                onAddFiles={(newFiles) => setPhotoFiles((prev) => [...prev, ...newFiles])}
+                                onRemoveFile={(idx) => setPhotoFiles((prev) => prev.filter((_, i) => i !== idx))}
                             />
                             <div className="space-y-1.5">
                                 <Label htmlFor="dmg_notes" className="text-xs font-medium">Notes &amp; Remarks</Label>
@@ -1199,6 +1545,13 @@ export function FarmerDamageTab({
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <FarmerRecordDetailModal
+                open={!!detailRecord}
+                onOpenChange={(open) => !open && setDetailRecord(null)}
+                record={detailRecord}
+                auditLogs={auditLogs}
+            />
         </div>
     );
 }

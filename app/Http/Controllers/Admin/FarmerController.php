@@ -210,6 +210,7 @@ class FarmerController extends Controller
                     'severity' => $item->damage_severity,
                     'status' => $item->status,
                     'photo_path' => $item->photo_path,
+                    'photos' => $item->allPhotoPaths(),
                     'notes' => $item->notes,
                     'date_reported' => $item->cropDamageRecord?->recorded_date ?? $item->created_at,
                     'created_at' => $item->created_at,
@@ -282,7 +283,7 @@ class FarmerController extends Controller
             ->where('model_type', Farmer::class)
             ->where('model_id', $farmer->id)
             ->latest()
-            ->limit(60)
+            ->limit(150)
             ->get()
             ->map(function (AuditLog $log) {
                 $userName = $log->user
@@ -811,6 +812,8 @@ class FarmerController extends Controller
             'model_id' => $farmer->id,
             'old_values' => null,
             'new_values' => [
+                'entity_type' => 'document',
+                'entity_id' => $document->id,
                 'document_id' => $document->id,
                 'document_type' => $document->id_type,
                 'document_name' => $document->document_name,
@@ -881,7 +884,7 @@ class FarmerController extends Controller
             ? $request->file('photo_proof')->store("allocation-proofs/{$farmer->id}", 'public')
             : null;
 
-        \Illuminate\Support\Facades\DB::table('distribution_record_items')->insert([
+        $id = \Illuminate\Support\Facades\DB::table('distribution_record_items')->insertGetId([
             'distribution_record_id' => $validated['distribution_record_id'],
             'farmer_lfid' => $farmer->lfid,
             'quantity_allocated' => $validated['quantity_allocated'],
@@ -893,6 +896,8 @@ class FarmerController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->logProfileEntityAudit($request, $farmer, 'created', 'allocation', (int) $id, "added allocation (qty: {$validated['quantity_allocated']}, status: {$validated['status']})");
 
         return back()->with('success', 'Allocation added to farmer profile.');
     }
@@ -938,6 +943,8 @@ class FarmerController extends Controller
             ->where('id', $itemId)
             ->update($update);
 
+        $this->logProfileEntityAudit($request, $farmer, 'updated', 'allocation', $itemId, "updated allocation #{$itemId} (qty: {$validated['quantity_allocated']}, status: {$validated['status']})");
+
         return back()->with('success', 'Allocation updated.');
     }
 
@@ -964,7 +971,7 @@ class FarmerController extends Controller
             ? $request->file('media')->store("crop-monitoring/{$farmer->id}", 'public')
             : null;
 
-        \Illuminate\Support\Facades\DB::table('crop_monitoring_items')->insert([
+        $id = \Illuminate\Support\Facades\DB::table('crop_monitoring_items')->insertGetId([
             'folder_id' => $validated['folder_id'],
             'farmer_id' => $farmer->id,
             'farm_id' => $validated['farm_id'] ?? $farmer->farms()->value('id'),
@@ -981,6 +988,8 @@ class FarmerController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->logProfileEntityAudit($request, $farmer, 'created', 'monitoring', (int) $id, "added crop monitoring \"{$validated['item_name']}\"");
 
         return back()->with('success', 'Crop monitoring entry added.');
     }
@@ -1039,6 +1048,8 @@ class FarmerController extends Controller
             ->where('crop_monitoring_item_id', $itemId)
             ->update($update);
 
+        $this->logProfileEntityAudit($request, $farmer, 'updated', 'monitoring', $itemId, "updated crop monitoring \"{$validated['item_name']}\"");
+
         return back()->with('success', 'Crop monitoring entry updated.');
     }
 
@@ -1057,13 +1068,22 @@ class FarmerController extends Controller
             'status' => 'required|in:pending,verified,closed',
             'notes' => 'nullable|string|max:2000',
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'photos' => 'nullable|array',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp,gif|max:5120',
         ]);
 
-        $photoPath = $request->hasFile('photo')
-            ? $request->file('photo')->store("damage-images/{$farmer->id}", 'public')
-            : null;
+        $storedPhotos = [];
+        if ($request->hasFile('photos')) {
+            foreach ($request->file('photos') as $file) {
+                $storedPhotos[] = $file->store("damage-images/{$farmer->id}", 'public');
+            }
+        }
+        if ($request->hasFile('photo')) {
+            $storedPhotos[] = $request->file('photo')->store("damage-images/{$farmer->id}", 'public');
+        }
+        $storedPhotos = array_values(array_unique($storedPhotos));
 
-        \Illuminate\Support\Facades\DB::table('crop_damage_record_items')->insert([
+        $id = \Illuminate\Support\Facades\DB::table('crop_damage_record_items')->insertGetId([
             'crop_damage_record_id' => $validated['crop_damage_record_id'],
             'farm_id' => $validated['farm_id'],
             'farmer_id' => $farmer->id,
@@ -1074,10 +1094,13 @@ class FarmerController extends Controller
             'damage_severity' => $validated['damage_severity'],
             'status' => $validated['status'],
             'notes' => $validated['notes'] ?? null,
-            'photo_path' => $photoPath,
+            'photo_path' => $storedPhotos[0] ?? null,
+            'photos' => !empty($storedPhotos) ? json_encode($storedPhotos) : null,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->logProfileEntityAudit($request, $farmer, 'created', 'damage', (int) $id, "added crop damage ({$validated['commodity_name']} - {$validated['damage_severity']})");
 
         return back()->with('success', 'Crop damage incident added.');
     }
@@ -1105,7 +1128,42 @@ class FarmerController extends Controller
             'status' => 'required|in:pending,verified,closed',
             'notes' => 'nullable|string|max:2000',
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'photos' => 'nullable|array',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'remove_photos' => 'nullable|array',
+            'remove_photos.*' => 'string',
         ]);
+
+        $existingPhotos = [];
+        if (!empty($item->photos)) {
+            $decoded = is_string($item->photos) ? json_decode($item->photos, true) : $item->photos;
+            if (is_array($decoded)) {
+                $existingPhotos = array_values(array_filter($decoded, fn ($p) => is_string($p) && trim($p) !== ''));
+            }
+        }
+        if (!empty($item->photo_path) && !in_array($item->photo_path, $existingPhotos, true)) {
+            array_unshift($existingPhotos, $item->photo_path);
+        }
+
+        $toRemove = $validated['remove_photos'] ?? [];
+        if (!empty($toRemove)) {
+            foreach ($toRemove as $rmPath) {
+                if (in_array($rmPath, $existingPhotos, true) && Storage::disk('public')->exists($rmPath)) {
+                    Storage::disk('public')->delete($rmPath);
+                }
+            }
+            $existingPhotos = array_values(array_filter($existingPhotos, fn ($p) => !in_array($p, $toRemove, true)));
+        }
+
+        if ($request->hasFile('photos')) {
+            foreach ($request->file('photos') as $file) {
+                $existingPhotos[] = $file->store("damage-images/{$farmer->id}", 'public');
+            }
+        }
+        if ($request->hasFile('photo')) {
+            $existingPhotos[] = $request->file('photo')->store("damage-images/{$farmer->id}", 'public');
+        }
+        $existingPhotos = array_values(array_unique($existingPhotos));
 
         $update = [
             'crop_damage_record_id' => $validated['crop_damage_record_id'],
@@ -1117,20 +1175,50 @@ class FarmerController extends Controller
             'damage_severity' => $validated['damage_severity'],
             'status' => $validated['status'],
             'notes' => $validated['notes'] ?? null,
+            'photo_path' => $existingPhotos[0] ?? null,
+            'photos' => !empty($existingPhotos) ? json_encode($existingPhotos) : null,
             'updated_at' => now(),
         ];
-
-        if ($request->hasFile('photo')) {
-            if ($item->photo_path && Storage::disk('public')->exists($item->photo_path)) {
-                Storage::disk('public')->delete($item->photo_path);
-            }
-            $update['photo_path'] = $request->file('photo')->store("damage-images/{$farmer->id}", 'public');
-        }
 
         \Illuminate\Support\Facades\DB::table('crop_damage_record_items')
             ->where('crop_damage_record_item_id', $itemId)
             ->update($update);
 
+        $this->logProfileEntityAudit($request, $farmer, 'updated', 'damage', $itemId, "updated crop damage #{$itemId} ({$validated['commodity_name']} - {$validated['damage_severity']})");
+
         return back()->with('success', 'Crop damage incident updated.');
+    }
+
+    /**
+     * Record a per-item audit log entry attached to a farmer profile so detail modals
+     * can display who created/edited each farm, parcel, document, allocation, monitoring, or damage record and when.
+     */
+    protected function logProfileEntityAudit(
+        Request $request,
+        Farmer $farmer,
+        string $event,
+        string $entityType,
+        int $entityId,
+        string $actionText
+    ): void {
+        $user = $request->user();
+        $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
+
+        AuditLog::create([
+            'user_id' => $user?->id,
+            'user_type' => $user?->role?->name ?? 'admin',
+            'event' => $event,
+            'module' => 'farmers',
+            'model_type' => Farmer::class,
+            'model_id' => $farmer->id,
+            'old_values' => null,
+            'new_values' => [
+                'entity_type' => $entityType,
+                'entity_id' => $entityId,
+            ],
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => "{$userName} {$actionText}",
+        ]);
     }
 }

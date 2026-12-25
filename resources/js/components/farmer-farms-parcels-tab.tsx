@@ -34,6 +34,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { FarmerParcelsMap, collectEntityPhotos } from '@/components/farmer-parcels-map';
 import { MultiPhotoUploader } from '@/components/multi-photo-uploader';
+import {
+    FarmerRecordDetailModal,
+    type ProfileAuditLog,
+    type RecordDetailConfig,
+} from '@/components/farmer-record-detail-modal';
 
 interface FarmerFarmsParcelsTabProps {
     farmerId: number;
@@ -41,6 +46,7 @@ interface FarmerFarmsParcelsTabProps {
     defaultBarangay?: string;
     defaultMunicipality?: string;
     farms: any[];
+    auditLogs?: ProfileAuditLog[];
 }
 
 function hasGps(lat?: unknown, lng?: unknown): boolean {
@@ -58,7 +64,9 @@ export function FarmerFarmsParcelsTab({
     defaultBarangay = '',
     defaultMunicipality = 'Digos City',
     farms,
+    auditLogs = [],
 }: FarmerFarmsParcelsTabProps) {
+    const [detailRecord, setDetailRecord] = useState<RecordDetailConfig | null>(null);
     const [placementMode, setPlacementMode] = useState<'idle' | 'farm' | 'parcel'>('idle');
     const [draftPin, setDraftPin] = useState<{ lat: number; lng: number; kind: 'farm' | 'parcel' } | null>(null);
     const [locatingGps, setLocatingGps] = useState(false);
@@ -384,7 +392,31 @@ export function FarmerFarmsParcelsTab({
                                 className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs"
                             >
                                 {/* Farm Header */}
-                                <div className="flex flex-col gap-3 border-b border-border/60 bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div
+                                    className="flex cursor-pointer flex-col gap-3 border-b border-border/60 bg-muted/20 p-4 transition-colors hover:bg-muted/35 sm:flex-row sm:items-center sm:justify-between"
+                                    onClick={() =>
+                                        setDetailRecord({
+                                            entityType: 'farm',
+                                            entityId: farm.id,
+                                            title: farmFid,
+                                            subtitle: `Farm belonging to ${farmerName}`,
+                                            badges: [
+                                                { label: `${parcels.length} ${parcels.length === 1 ? 'parcel' : 'parcels'}` },
+                                                { label: `${farmArea.toFixed(2)} ha` },
+                                            ],
+                                            photos: collectEntityPhotos(farm).map((p) => (p.startsWith('/storage/') ? p : `/storage/${p}`)),
+                                            fields: [
+                                                { label: 'Farm ID (FID)', value: farmFid, mono: true },
+                                                { label: 'Location', value: farm.location },
+                                                { label: 'Total Area (ha)', value: `${farmArea.toFixed(2)} ha` },
+                                                { label: 'Parcels Count', value: parcels.length },
+                                                { label: 'Latitude', value: farm.latitude, mono: true },
+                                                { label: 'Longitude', value: farm.longitude, mono: true },
+                                            ],
+                                            onEdit: () => openEditFarmModal(farm),
+                                        })
+                                    }
+                                >
                                     <div className="flex items-center gap-3">
                                         {farm.photo_path ? (
                                             <a
@@ -510,7 +542,32 @@ export function FarmerFarmsParcelsTab({
                                                 return (
                                                     <div
                                                         key={parcel.id || pi}
-                                                        className="flex flex-col overflow-hidden rounded-xl border border-border/80 bg-muted/15 transition-colors hover:border-primary/40"
+                                                        onClick={() =>
+                                                            setDetailRecord({
+                                                                entityType: 'parcel',
+                                                                entityId: parcel.id,
+                                                                title: parcel.fpid || parcel.parcel_number || `Parcel ${pi + 1}`,
+                                                                subtitle: `Parcel under ${farmFid}`,
+                                                                badges: [
+                                                                    { label: `${area.toFixed(2)} ha` },
+                                                                    ...(parcel.farm_type ? [{ label: capWords(parcel.farm_type) }] : []),
+                                                                ],
+                                                                photos: collectEntityPhotos(parcel).map((p) => (p.startsWith('/storage/') ? p : `/storage/${p}`)),
+                                                                fields: [
+                                                                    { label: 'Parcel ID (FPID)', value: parcel.fpid || parcel.parcel_number, mono: true },
+                                                                    { label: 'Farm FID', value: farmFid, mono: true },
+                                                                    { label: 'Area (ha)', value: `${area.toFixed(2)} ha` },
+                                                                    { label: 'Location', value: loc },
+                                                                    { label: 'Farm Type', value: capWords(parcel.farm_type) },
+                                                                    { label: 'Ownership / Tenure', value: capWords(parcel.ownership_type) },
+                                                                    { label: 'Latitude', value: parcel.latitude, mono: true },
+                                                                    { label: 'Longitude', value: parcel.longitude, mono: true },
+                                                                ],
+                                                                notes: parcel.remarks,
+                                                                onEdit: () => openEditParcelModal(farm, parcel),
+                                                            })
+                                                        }
+                                                        className="flex cursor-pointer flex-col overflow-hidden rounded-xl border border-border/80 bg-muted/15 transition-colors hover:border-primary/40"
                                                     >
                                                         <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border/60 bg-muted/35">
                                                             {parcel.photo_path ? (
@@ -538,7 +595,10 @@ export function FarmerFarmsParcelsTab({
                                                                     size="sm"
                                                                     variant="secondary"
                                                                     className="h-7 gap-1 rounded-lg bg-background/90 px-2 text-[11px] shadow-xs backdrop-blur-xs"
-                                                                    onClick={() => openEditParcelModal(farm, parcel)}
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        openEditParcelModal(farm, parcel);
+                                                                    }}
                                                                 >
                                                                     <Pencil className="h-3 w-3 text-primary" aria-hidden="true" />
                                                                     Edit
@@ -549,7 +609,10 @@ export function FarmerFarmsParcelsTab({
                                                                     variant="secondary"
                                                                     aria-label={`Delete parcel ${parcel.fpid || pi + 1}`}
                                                                     className="h-7 w-7 rounded-lg bg-background/90 p-0 text-destructive shadow-xs backdrop-blur-xs hover:bg-destructive/10"
-                                                                    onClick={() => handleDeleteParcel(farm, parcel)}
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        handleDeleteParcel(farm, parcel);
+                                                                    }}
                                                                 >
                                                                     <Trash2 className="h-3 w-3" aria-hidden="true" />
                                                                 </Button>
@@ -965,6 +1028,12 @@ export function FarmerFarmsParcelsTab({
                     </form>
                 </DialogContent>
             </Dialog>
+            <FarmerRecordDetailModal
+                open={!!detailRecord}
+                onOpenChange={(open) => !open && setDetailRecord(null)}
+                record={detailRecord}
+                auditLogs={auditLogs}
+            />
         </div>
     );
 }
