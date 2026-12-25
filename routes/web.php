@@ -82,6 +82,8 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'update'])->name('admin.farmers.update');
         Route::delete('/farmers/{farmer}', [App\Http\Controllers\Admin\FarmerController::class, 'destroy'])->name('admin.farmers.destroy');
         Route::post('/farmers/{farmer}/documents', [App\Http\Controllers\Admin\FarmerController::class, 'storeDocument'])->name('admin.farmers.documents.store');
+        Route::get('/farmers/{farmer}/documents/{document}/preview', [App\Http\Controllers\Admin\FarmerController::class, 'previewDocument'])->name('admin.farmers.documents.preview');
+        Route::get('/farmers/{farmer}/documents/{document}/download', [App\Http\Controllers\Admin\FarmerController::class, 'downloadDocument'])->name('admin.farmers.documents.download');
         Route::delete('/farmers/{farmer}/documents/{document}', [App\Http\Controllers\Admin\FarmerController::class, 'destroyDocument'])->name('admin.farmers.documents.destroy');
         Route::post('/farmers/{farmer}/allocations', [App\Http\Controllers\Admin\FarmerController::class, 'storeAllocation'])->name('admin.farmers.allocations.store');
         Route::put('/farmers/{farmer}/allocations/{itemId}', [App\Http\Controllers\Admin\FarmerController::class, 'updateAllocation'])->name('admin.farmers.allocations.update');

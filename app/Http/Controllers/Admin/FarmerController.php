@@ -781,7 +781,7 @@ class FarmerController extends Controller
             'document_name' => 'required|string|max:255',
             'id_number' => 'nullable|string|max:120',
             'notes' => 'nullable|string|max:1000',
-            'file' => 'required|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
+            'file' => 'required|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx,xlsx,xls,csv|max:15360',
         ]);
 
         $file = $request->file('file');
@@ -865,6 +865,77 @@ class FarmerController extends Controller
         ]);
 
         return back()->with('success', 'Document deleted successfully.');
+    }
+
+    /**
+     * Stream an authenticated inline preview of a farmer document (PDF, Excel, Word, Image).
+     */
+    public function previewDocument(Request $request, Farmer $farmer, FarmerDocument $document)
+    {
+        abort_unless((int) $document->farmer_id === (int) $farmer->id, 404);
+
+        $path = $document->file_path;
+        $disk = Storage::disk('private')->exists($path)
+            ? 'private'
+            : (Storage::disk('public')->exists($path) ? 'public' : null);
+
+        abort_unless($disk !== null, 404);
+
+        $mime = Storage::disk($disk)->mimeType($path) ?: ($document->mime_type ?: 'application/octet-stream');
+        $allowed = [
+            'application/pdf',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/vnd.ms-excel',
+            'text/csv',
+            'text/plain',
+            'image/jpeg',
+            'image/png',
+            'image/webp',
+            'image/gif',
+        ];
+
+        abort_unless(in_array($mime, $allowed, true), 415);
+
+        $filename = $document->original_filename ?: basename($path);
+
+        return Storage::disk($disk)->response($path, $filename, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /**
+     * Authenticated download of a farmer document with audit logging.
+     */
+    public function downloadDocument(Request $request, Farmer $farmer, FarmerDocument $document)
+    {
+        abort_unless((int) $document->farmer_id === (int) $farmer->id, 404);
+
+        $path = $document->file_path;
+        $disk = Storage::disk('private')->exists($path)
+            ? 'private'
+            : (Storage::disk('public')->exists($path) ? 'public' : null);
+
+        abort_unless($disk !== null, 404);
+
+        $filename = $document->original_filename ?: basename($path);
+        $this->logProfileEntityAudit(
+            $request,
+            $farmer,
+            'downloaded',
+            'document',
+            $document->id,
+            "downloaded document \"{$document->document_name}\""
+        );
+
+        return Storage::disk($disk)->download($path, $filename, [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     /**

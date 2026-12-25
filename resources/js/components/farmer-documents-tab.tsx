@@ -95,6 +95,7 @@ function getUploaderName(doc: FarmerDocumentRecord): string {
     return full || u.email || 'Admin';
 }
 
+import DocumentPreview from '@/components/documents/DocumentPreview';
 import {
     FarmerRecordDetailModal,
     type ProfileAuditLog,
@@ -365,7 +366,10 @@ export function FarmerDocumentsTab({ farmerId, farmerName, documents, auditLogs 
                                         {/* Preview Banner */}
                                         <div
                                             className="relative flex aspect-[16/9] cursor-pointer items-center justify-center overflow-hidden border-b border-border/60 bg-muted/35"
-                                            onClick={() => setPreviewDoc(doc)}
+                                            onClick={(e) => {
+    e.stopPropagation();
+    setPreviewDoc(doc);
+}}
                                         >
                                             {isImg ? (
                                                 <img
@@ -439,7 +443,10 @@ export function FarmerDocumentsTab({ farmerId, farmerName, documents, auditLogs 
                                                 size="sm"
                                                 variant="secondary"
                                                 className="h-8 flex-1 gap-1.5 rounded-lg text-xs font-semibold"
-                                                onClick={() => setPreviewDoc(doc)}
+                                                onClick={(e) => {
+    e.stopPropagation();
+    setPreviewDoc(doc);
+}}
                                             >
                                                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                                                 Preview
@@ -590,14 +597,14 @@ export function FarmerDocumentsTab({ farmerId, farmerName, documents, auditLogs 
                                             </div>
                                             <p className="text-sm font-medium text-foreground">Click to choose a file</p>
                                             <p className="text-xs text-muted-foreground">
-                                                PDF, JPG, PNG, WEBP, DOC, or DOCX up to 10MB
+                                                PDF, Excel (XLSX, XLS, CSV), Word (DOCX, DOC), or Images up to 15MB
                                             </p>
                                         </label>
                                     )}
                                     <Input
                                         id="doc_file"
                                         type="file"
-                                        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+                                        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xlsx,.xls,.csv"
                                         onChange={(e) => {
                                             const picked = e.target.files?.[0] || null;
                                             setFormData((prev) => ({
@@ -650,79 +657,85 @@ export function FarmerDocumentsTab({ farmerId, farmerName, documents, auditLogs 
                 </DialogContent>
             </Dialog>
 
-            {/* Preview Modal */}
+            {/* Unified Full-Screen Document Preview Modal (PDF, Excel, Word, Images) */}
             <Dialog open={previewDoc !== null} onOpenChange={(open) => !open && setPreviewDoc(null)}>
-                <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col gap-0 overflow-hidden p-0">
-                    {previewDoc && (
-                        <>
-                            <DialogHeader className="border-b border-border/70 bg-muted/20 px-6 py-4 text-left">
-                                <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
-                                    <div className="min-w-0">
-                                        <DialogTitle className="truncate text-base font-bold">
-                                            {previewDoc.document_name || previewDoc.original_filename || previewDoc.id_type}
-                                        </DialogTitle>
-                                        <DialogDescription className="text-xs">
-                                            {previewDoc.id_type}
-                                            {previewDoc.id_number ? ` • Ref: ${previewDoc.id_number}` : ''}
-                                            {previewDoc.file_size ? ` • ${formatFileSize(previewDoc.file_size)}` : ''}
-                                        </DialogDescription>
+                <DialogContent className="flex h-[92vh] max-h-[92vh] w-[96vw] max-w-7xl flex-col gap-0 overflow-hidden p-0">
+                    {previewDoc && (() => {
+                        const previewUrl = `/admin/farmers/${farmerId}/documents/${previewDoc.id}/preview`;
+                        const downloadUrl = `/admin/farmers/${farmerId}/documents/${previewDoc.id}/download`;
+                        const displayName = previewDoc.document_name || previewDoc.original_filename || previewDoc.id_type;
+                        return (
+                            <>
+                                <DialogHeader className="shrink-0 border-b border-border/70 bg-muted/20 px-6 py-3.5 text-left">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
+                                        <div className="min-w-0">
+                                            <DialogTitle className="truncate text-base font-bold">{displayName}</DialogTitle>
+                                            <DialogDescription className="text-xs">
+                                                {previewDoc.id_type}
+                                                {previewDoc.id_number ? ` • Ref: ${previewDoc.id_number}` : ''}
+                                                {previewDoc.file_size ? ` • ${formatFileSize(previewDoc.file_size)}` : ''}
+                                            </DialogDescription>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" asChild>
+                                                <a href={previewUrl} target="_blank" rel="noopener noreferrer">
+                                                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    Open in New Tab
+                                                </a>
+                                            </Button>
+                                            <Button size="sm" className="h-8 gap-1.5 text-xs" asChild>
+                                                <a href={downloadUrl}>
+                                                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    Download
+                                                </a>
+                                            </Button>
+                                        </div>
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                        <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" asChild>
-                                            <a
-                                                href={getFileUrl(previewDoc.file_path)}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                            >
-                                                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                                                Open
-                                            </a>
-                                        </Button>
-                                        <Button size="sm" className="h-8 gap-1.5 text-xs" asChild>
-                                            <a
-                                                href={getFileUrl(previewDoc.file_path)}
-                                                download={previewDoc.original_filename || previewDoc.document_name || 'document'}
-                                            >
-                                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                                                Download
-                                            </a>
-                                        </Button>
-                                    </div>
+                                </DialogHeader>
+
+                                <div className="min-h-0 flex-1 overflow-hidden">
+                                    <DocumentPreview
+                                        document={{
+                                            id: previewDoc.id,
+                                            name: displayName,
+                                            mime_type: previewDoc.mime_type,
+                                            original_filename: previewDoc.original_filename,
+                                            preview_url: previewUrl,
+                                            download_url: downloadUrl,
+                                        }}
+                                    />
                                 </div>
-                            </DialogHeader>
-                            <div className="flex-1 overflow-auto bg-muted/20 p-4">
-                                {isImageDoc(previewDoc) ? (
-                                    <img
-                                        src={getFileUrl(previewDoc.file_path)}
-                                        alt={previewDoc.document_name || previewDoc.id_type}
-                                        className="mx-auto max-h-[68vh] rounded-xl border border-border/60 bg-background object-contain"
-                                    />
-                                ) : isPdfDoc(previewDoc) ? (
-                                    <iframe
-                                        title={previewDoc.document_name || 'PDF Document Preview'}
-                                        src={getFileUrl(previewDoc.file_path)}
-                                        className="h-[68vh] w-full rounded-xl border border-border/60 bg-white"
-                                    />
-                                ) : (
-                                    <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background p-6 text-center">
-                                        <File className="h-10 w-10 text-muted-foreground" aria-hidden="true" />
-                                        <p className="mt-3 text-sm font-semibold text-foreground">
-                                            Inline preview unavailable for this file format
-                                        </p>
-                                        <p className="mt-1 text-xs text-muted-foreground">
-                                            Use the Download or Open button above to view {previewDoc.original_filename || 'the file'}.
-                                        </p>
+
+                                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-muted/20 px-6 py-2.5 text-xs text-muted-foreground">
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                        <span>
+                                            Uploaded by <strong className="text-foreground">{getUploaderName(previewDoc)}</strong>
+                                        </span>
+                                        {previewDoc.created_at && (
+                                            <span>
+                                                Date:{' '}
+                                                <strong className="text-foreground">
+                                                    {new Date(previewDoc.created_at).toLocaleDateString(undefined, {
+                                                        year: 'numeric',
+                                                        month: 'short',
+                                                        day: 'numeric',
+                                                    })}
+                                                </strong>
+                                            </span>
+                                        )}
+                                        <span>
+                                            Category: <strong className="text-foreground">{previewDoc.id_type}</strong>
+                                        </span>
                                     </div>
-                                )}
-                                {previewDoc.notes && (
-                                    <div className="mt-4 rounded-xl border border-border/70 bg-card p-3 text-xs text-muted-foreground">
-                                        <span className="font-semibold text-foreground">Remarks: </span>
-                                        {previewDoc.notes}
-                                    </div>
-                                )}
-                            </div>
-                        </>
-                    )}
+                                    {previewDoc.notes && (
+                                        <span className="max-w-md truncate">
+                                            <strong className="text-foreground">Notes:</strong> {previewDoc.notes}
+                                        </span>
+                                    )}
+                                </div>
+                            </>
+                        );
+                    })()}
                 </DialogContent>
             </Dialog>
 
