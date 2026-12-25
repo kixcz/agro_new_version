@@ -119,11 +119,26 @@ class CropMonitoringFolderController extends Controller
             ->with('success', 'Monitoring folder updated successfully');
     }
 
-    public function destroy(CropMonitoringFolder $folder)
+    public function destroy(Request $request, CropMonitoringFolder $folder)
     {
-        $folder->delete();
+        $trash = app(\App\Services\TrashService::class);
+        $userId = $request->user()?->id;
+
+        $batchId = $trash->moveToTrash($folder, $userId, null, [
+            'original_name' => $folder->folder_name ?: "Monitoring Folder #{$folder->crop_monitoring_folder_id}",
+            'original_path' => 'Crop Monitoring / Folders',
+            'item_type' => 'folder',
+        ]);
+
+        foreach ($folder->items as $item) {
+            $trash->moveToTrash($item, $userId, $batchId, [
+                'original_name' => $item->item_name ?: "Monitoring Item #{$item->crop_monitoring_item_id}",
+                'original_path' => "Crop Monitoring / {$folder->folder_name}",
+                'item_type' => 'record',
+            ]);
+        }
 
         return redirect()->route('admin.monitoring-folders.index')
-            ->with('success', 'Monitoring folder deleted successfully');
+            ->with('success', 'Monitoring folder moved to Recycle Bin (recoverable for 30 days).');
     }
 }

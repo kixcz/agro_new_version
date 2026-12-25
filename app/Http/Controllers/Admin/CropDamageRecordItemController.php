@@ -162,13 +162,18 @@ class CropDamageRecordItemController extends Controller
             'status' => $cropDamageRecordItem->status,
         ];
 
-        foreach ($cropDamageRecordItem->allPhotoPaths() as $path) {
-            if (Storage::disk('public')->exists($path)) {
-                Storage::disk('public')->delete($path);
-            }
-        }
+        $folderName = $cropDamageRecordItem->cropDamageRecord?->name ?? "Folder #{$folderId}";
 
-        $cropDamageRecordItem->delete();
+        app(\App\Services\TrashService::class)->moveToTrash(
+            $cropDamageRecordItem,
+            $request->user()?->id,
+            null,
+            [
+                'original_name' => trim("{$cropDamageRecordItem->commodity_name} — {$cropDamageRecordItem->variety_name}"),
+                'original_path' => "Crop Damage / {$folderName}",
+                'item_type' => 'record',
+            ]
+        );
 
         $this->logFolderAudit(
             $request,

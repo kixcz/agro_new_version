@@ -215,19 +215,27 @@ class CropDamageRecordController extends Controller
     }
 
     /**
-     * Delete crop damage record (folder) and all its items.
+     * Move crop damage record (folder) and all its items to the 30-day Recycle Bin.
      */
-    public function destroy(CropDamageRecord $cropDamageRecord)
+    public function destroy(Request $request, CropDamageRecord $cropDamageRecord)
     {
-        // Delete all item photos first
+        $trash = app(\App\Services\TrashService::class);
+        $userId = $request->user()?->id;
+
+        $batchId = $trash->moveToTrash($cropDamageRecord, $userId, null, [
+            'original_name' => $cropDamageRecord->name ?: "Damage Record #{$cropDamageRecord->crop_damage_record_id}",
+            'original_path' => 'Damage Logs / Crop Damage Records',
+            'item_type' => 'folder',
+        ]);
+
         foreach ($cropDamageRecord->items as $item) {
-            if ($item->photo_path) {
-                Storage::disk('public')->delete($item->photo_path);
-            }
+            $trash->moveToTrash($item, $userId, $batchId, [
+                'original_name' => trim("{$item->commodity_name} ({$item->variety_name})"),
+                'original_path' => "Damage Logs / {$cropDamageRecord->name}",
+                'item_type' => 'record',
+            ]);
         }
 
-        $cropDamageRecord->delete(); // This will cascade delete items
-
-        return redirect()->back()->with('success', 'Crop damage record folder and all items deleted successfully.');
+        return redirect()->back()->with('success', 'Crop damage record folder moved to Recycle Bin (recoverable for 30 days).');
     }
 }

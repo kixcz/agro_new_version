@@ -6,6 +6,7 @@ import {
     Sprout,
     Leaf,
     UserRound,
+    Trash2,
     UsersRound,
     Activity,
     Award,
@@ -165,6 +166,11 @@ export function AppSidebar() {
                     title: 'Crop Damage Records',
                     url: '/admin/crop-damage-records',
                     icon: FileText,
+                },
+                {
+                    title: 'Recycle Bin (Trash)',
+                    url: '/admin/trash',
+                    icon: Trash2,
                 },
             ],
         });

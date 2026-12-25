@@ -85,6 +85,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/farmers/{farmer}/documents/{document}/preview', [App\Http\Controllers\Admin\FarmerController::class, 'previewDocument'])->name('admin.farmers.documents.preview');
         Route::get('/farmers/{farmer}/documents/{document}/download', [App\Http\Controllers\Admin\FarmerController::class, 'downloadDocument'])->name('admin.farmers.documents.download');
         Route::delete('/farmers/{farmer}/documents/{document}', [App\Http\Controllers\Admin\FarmerController::class, 'destroyDocument'])->name('admin.farmers.documents.destroy');
+
+        // 30-Day Recycle Bin (Trash) Routes
+        Route::get('/trash', [App\Http\Controllers\Admin\TrashController::class, 'index'])->name('admin.trash.index');
+        Route::post('/trash/{trashItem}/restore', [App\Http\Controllers\Admin\TrashController::class, 'restore'])->name('admin.trash.restore');
+        Route::delete('/trash/{trashItem}', [App\Http\Controllers\Admin\TrashController::class, 'destroy'])->name('admin.trash.destroy');
+        Route::post('/trash/bulk-restore', [App\Http\Controllers\Admin\TrashController::class, 'bulkRestore'])->name('admin.trash.bulk-restore');
+        Route::post('/trash/bulk-destroy', [App\Http\Controllers\Admin\TrashController::class, 'bulkDestroy'])->name('admin.trash.bulk-destroy');
+        Route::post('/trash/empty', [App\Http\Controllers\Admin\TrashController::class, 'empty'])->name('admin.trash.empty');
         Route::post('/farmers/{farmer}/allocations', [App\Http\Controllers\Admin\FarmerController::class, 'storeAllocation'])->name('admin.farmers.allocations.store');
         Route::put('/farmers/{farmer}/allocations/{itemId}', [App\Http\Controllers\Admin\FarmerController::class, 'updateAllocation'])->name('admin.farmers.allocations.update');
         Route::post('/farmers/{farmer}/monitoring', [App\Http\Controllers\Admin\FarmerController::class, 'storeMonitoring'])->name('admin.farmers.monitoring.store');

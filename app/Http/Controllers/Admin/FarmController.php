@@ -361,14 +361,23 @@ class FarmController extends Controller
     {
         $fid = $farm->fid ?: "#{$farm->id}";
 
-        $this->deleteStoredPhotos($farm->photo_path, $farm->photos);
+        $farmId = $farm->id;
+        $trash = app(\App\Services\TrashService::class);
+        $userId = $request->user()?->id;
+
+        $batchId = $trash->moveToTrash($farm, $userId, null, [
+            'original_name' => "Farm {$fid}",
+            'original_path' => 'Farmer Records / Farms',
+            'item_type' => 'folder',
+        ]);
 
         foreach ($farm->farmParcels as $parcel) {
-            $this->deleteStoredPhotos($parcel->photo_path, $parcel->photos);
+            $trash->moveToTrash($parcel, $userId, $batchId, [
+                'original_name' => 'Parcel ' . ($parcel->fpid ?: "#{$parcel->id}"),
+                'original_path' => "Farmer Records / Farms / {$fid}",
+                'item_type' => 'record',
+            ]);
         }
-
-        $farmId = $farm->id;
-        $farm->delete();
 
         $user = $request->user();
         $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
@@ -589,10 +598,18 @@ class FarmController extends Controller
 
         $fpid = $parcel->fpid ?: "#{$parcel->id}";
 
-        $this->deleteStoredPhotos($parcel->photo_path, $parcel->photos);
-
         $parcelId = $parcel->id;
-        $parcel->delete();
+
+        app(\App\Services\TrashService::class)->moveToTrash(
+            $parcel,
+            $request->user()?->id,
+            null,
+            [
+                'original_name' => "Parcel {$fpid}",
+                'original_path' => 'Farmer Records / Farms / ' . ($farm->fid ?: "#{$farm->id}"),
+                'item_type' => 'record',
+            ]
+        );
 
         $user = $request->user();
         $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';

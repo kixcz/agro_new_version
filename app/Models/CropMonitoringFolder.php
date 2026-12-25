@@ -6,8 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 class CropMonitoringFolder extends Model
 {
+    use SoftDeletes;
     protected $primaryKey = 'crop_monitoring_folder_id';
 
     protected $fillable = [

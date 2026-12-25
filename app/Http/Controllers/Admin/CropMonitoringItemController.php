@@ -125,7 +125,18 @@ class CropMonitoringItemController extends Controller
             'observation_date' => $item->observation_date?->format('Y-m-d'),
             'weather_condition' => $item->weather_condition ?? '',
         ];
-        $item->delete();
+        $folderName = $item->folder?->folder_name ?? "Folder #{$folderId}";
+
+        app(\App\Services\TrashService::class)->moveToTrash(
+            $item,
+            $request->user()?->id,
+            null,
+            [
+                'original_name' => $item->item_name ?: "Monitoring Entry #{$item->crop_monitoring_item_id}",
+                'original_path' => "Crop Monitoring / {$folderName}",
+                'item_type' => 'record',
+            ]
+        );
 
         $this->logFolderAudit(
             $request,

@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class FarmerDocument extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'farmer_id',
@@ -20,6 +22,8 @@ class FarmerDocument extends Model
         'file_size',
         'notes',
         'uploaded_by',
+        'deleted_by',
+        'deletion_batch_id',
     ];
 
     public function farmer()
@@ -30,5 +34,10 @@ class FarmerDocument extends Model
     public function uploadedBy()
     {
         return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    public function trashItems(): MorphMany
+    {
+        return $this->morphMany(TrashItem::class, 'trashable');
     }
 }

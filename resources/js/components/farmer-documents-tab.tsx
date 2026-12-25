@@ -96,6 +96,7 @@ function getUploaderName(doc: FarmerDocumentRecord): string {
 }
 
 import DocumentPreview from '@/components/documents/DocumentPreview';
+import DocumentThumbnail from '@/components/documents/DocumentThumbnail';
 import {
     FarmerRecordDetailModal,
     type ProfileAuditLog,
@@ -371,28 +372,12 @@ export function FarmerDocumentsTab({ farmerId, farmerName, documents, auditLogs 
     setPreviewDoc(doc);
 }}
                                         >
-                                            {isImg ? (
-                                                <img
-                                                    src={fileUrl}
-                                                    alt={displayTitle}
-                                                    loading="lazy"
-                                                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                                                />
-                                            ) : isPdf ? (
-                                                <div className="flex flex-col items-center gap-1.5 text-rose-600 dark:text-rose-400">
-                                                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-500/10 ring-1 ring-rose-500/20">
-                                                        <FileText className="h-6 w-6" aria-hidden="true" />
-                                                    </div>
-                                                    <span className="text-[11px] font-semibold uppercase tracking-wider">PDF Document</span>
-                                                </div>
-                                            ) : (
-                                                <div className="flex flex-col items-center gap-1.5 text-sky-600 dark:text-sky-400">
-                                                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-sky-500/10 ring-1 ring-sky-500/20">
-                                                        <File className="h-6 w-6" aria-hidden="true" />
-                                                    </div>
-                                                    <span className="text-[11px] font-semibold uppercase tracking-wider">Soft Copy</span>
-                                                </div>
-                                            )}
+                                            <DocumentThumbnail
+                                                previewUrl={`/admin/farmers/${farmerId}/documents/${doc.id}/preview`}
+                                                mimeType={doc.mime_type}
+                                                filename={doc.original_filename || doc.file_path}
+                                                title={displayTitle}
+                                            />
 
                                             <div className="pointer-events-none absolute left-2.5 top-2.5">
                                                 <Badge
@@ -748,9 +733,9 @@ export function FarmerDocumentsTab({ farmerId, farmerName, documents, auditLogs 
                                 <AlertTriangle className="h-5 w-5" aria-hidden="true" />
                             </div>
                             <div className="space-y-1">
-                                <DialogTitle>Delete Document</DialogTitle>
+                                <DialogTitle>Move Document to Trash</DialogTitle>
                                 <DialogDescription>
-                                    Are you sure you want to permanently delete this stored document?
+                                    This document will be moved to the Recycle Bin and retained for 30 days before permanent deletion. You can restore it anytime within 30 days.
                                 </DialogDescription>
                             </div>
                         </div>

@@ -469,7 +469,17 @@ class FarmerController extends Controller
             'rsbsa_number' => $farmer->rsbsa_number,
         ];
         $farmerId = $farmer->id;
-        $farmer->delete();
+
+        app(\App\Services\TrashService::class)->moveToTrash(
+            $farmer,
+            $request->user()?->id,
+            null,
+            [
+                'original_name' => "{$snapshot['name']} ({$snapshot['lfid']})",
+                'original_path' => 'Farmer Records / Farmers',
+                'item_type' => 'record',
+            ]
+        );
 
         $this->logFarmerAudit(
             $request,
@@ -497,7 +507,18 @@ class FarmerController extends Controller
         $farmers = Farmer::whereIn('id', $ids)->get();
         $deletedNames = $farmers->map(fn (Farmer $f) => trim("{$f->first_name} {$f->last_name}"))->values()->toArray();
 
-        Farmer::whereIn('id', $ids)->delete();
+        $trash = app(\App\Services\TrashService::class);
+        $userId = $request->user()?->id;
+        $batchId = (string) \Illuminate\Support\Str::uuid();
+
+        foreach ($farmers as $f) {
+            $fName = trim("{$f->first_name} {$f->last_name}");
+            $trash->moveToTrash($f, $userId, $batchId, [
+                'original_name' => "{$fName} ({$f->lfid})",
+                'original_path' => 'Farmer Records / Farmers',
+                'item_type' => 'record',
+            ]);
+        }
 
         $this->logFarmerAudit(
             $request,
@@ -827,7 +848,7 @@ class FarmerController extends Controller
     }
 
     /**
-     * Delete a farmer's stored document.
+     * Move a farmer's stored document into the 30-day Recycle Bin (soft delete).
      */
     public function destroyDocument(Request $request, Farmer $farmer, FarmerDocument $document): RedirectResponse
     {
@@ -837,12 +858,20 @@ class FarmerController extends Controller
 
         $docName = $document->document_name ?: $document->original_filename ?: $document->id_type;
         $docType = $document->id_type;
+        $farmerFullName = trim(($farmer->first_name ?? '') . ' ' . ($farmer->last_name ?? '')) ?: "Farmer #{$farmer->id}";
 
-        if ($document->file_path && Storage::disk('public')->exists($document->file_path)) {
-            Storage::disk('public')->delete($document->file_path);
-        }
-
-        $document->delete();
+        app(\App\Services\TrashService::class)->moveToTrash(
+            $document,
+            $request->user()?->id,
+            null,
+            [
+                'original_name' => $docName,
+                'original_path' => "Farmers / {$farmerFullName} / Documents ({$docType})",
+                'item_type' => 'file',
+                'mime_type' => $document->mime_type,
+                'file_size' => $document->file_size,
+            ]
+        );
 
         $user = $request->user();
         $userName = $user?->full_name ?? trim(($user?->first_name ?? '') . ' ' . ($user?->last_name ?? '')) ?: 'Admin';
@@ -855,16 +884,18 @@ class FarmerController extends Controller
             'model_type' => Farmer::class,
             'model_id' => $farmer->id,
             'old_values' => [
+                'entity_type' => 'document',
+                'entity_id' => $document->id,
                 'document_type' => $docType,
                 'document_name' => $docName,
             ],
-            'new_values' => null,
+            'new_values' => ['moved_to_trash' => true, 'retention_days' => 30],
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
-            'description' => "{$userName} removed document \"{$docName}\" ({$docType}) from farmer #{$farmer->id}",
+            'description' => "{$userName} moved document \"{$docName}\" ({$docType}) to Recycle Bin (30-day retention)",
         ]);
 
-        return back()->with('success', 'Document deleted successfully.');
+        return back()->with('success', 'Document moved to Recycle Bin (recoverable for 30 days).');
     }
 
     /**
@@ -875,9 +906,9 @@ class FarmerController extends Controller
         abort_unless((int) $document->farmer_id === (int) $farmer->id, 404);
 
         $path = $document->file_path;
-        $disk = Storage::disk('private')->exists($path)
-            ? 'private'
-            : (Storage::disk('public')->exists($path) ? 'public' : null);
+        $disk = Storage::disk('public')->exists($path)
+            ? 'public'
+            : (Storage::disk('local')->exists($path) ? 'local' : null);
 
         abort_unless($disk !== null, 404);
 
@@ -888,6 +919,7 @@ class FarmerController extends Controller
             'application/msword',
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'application/vnd.ms-excel',
+            'application/zip',
             'text/csv',
             'text/plain',
             'image/jpeg',
@@ -899,9 +931,10 @@ class FarmerController extends Controller
         abort_unless(in_array($mime, $allowed, true), 415);
 
         $filename = $document->original_filename ?: basename($path);
+        $responseMime = $mime === 'application/zip' && $document->mime_type ? $document->mime_type : $mime;
 
         return Storage::disk($disk)->response($path, $filename, [
-            'Content-Type' => $mime,
+            'Content-Type' => $responseMime,
             'Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"',
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
@@ -916,9 +949,9 @@ class FarmerController extends Controller
         abort_unless((int) $document->farmer_id === (int) $farmer->id, 404);
 
         $path = $document->file_path;
-        $disk = Storage::disk('private')->exists($path)
-            ? 'private'
-            : (Storage::disk('public')->exists($path) ? 'public' : null);
+        $disk = Storage::disk('public')->exists($path)
+            ? 'public'
+            : (Storage::disk('local')->exists($path) ? 'local' : null);
 
         abort_unless($disk !== null, 404);
 

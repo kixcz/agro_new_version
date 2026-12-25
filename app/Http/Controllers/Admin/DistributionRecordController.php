@@ -74,12 +74,21 @@ class DistributionRecordController extends Controller
     }
 
     /**
-     * Delete a distribution record.
+     * Move a distribution record to the 30-day Recycle Bin.
      */
-    public function destroy(DistributionRecord $distributionRecord): \Illuminate\Http\RedirectResponse
+    public function destroy(Request $request, DistributionRecord $distributionRecord): \Illuminate\Http\RedirectResponse
     {
-        $distributionRecord->delete();
+        app(\App\Services\TrashService::class)->moveToTrash(
+            $distributionRecord,
+            $request->user()?->id,
+            null,
+            [
+                'original_name' => $distributionRecord->distribution_name ?: "Distribution #{$distributionRecord->id}",
+                'original_path' => 'Programs & Assistance / Distribution Records',
+                'item_type' => 'folder',
+            ]
+        );
 
-        return back()->with('success', 'Distribution record deleted successfully.');
+        return back()->with('success', 'Distribution record moved to Recycle Bin (recoverable for 30 days).');
     }
 }

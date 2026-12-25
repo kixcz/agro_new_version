@@ -5,8 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 class CropMonitoringItem extends Model
 {
+    use SoftDeletes;
     protected $primaryKey = 'crop_monitoring_item_id';
 
     protected $fillable = [
