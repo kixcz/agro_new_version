@@ -90,6 +90,11 @@ export default function CropDamageRecordDetail({
     const [searchTerm, setSearchTerm] = useState('');
     const [filterSeverity, setFilterSeverity] = useState<string>('all');
     const [filterStatus, setFilterStatus] = useState<string>('all');
+    const [filterDamageType, setFilterDamageType] = useState<string>('all');
+    const [filterCommodity, setFilterCommodity] = useState<string>('all');
+    const [sortBy, setSortBy] = useState<string>('newest');
+    const [currentPage, setCurrentPage] = useState<number>(1);
+    const [pageSize, setPageSize] = useState<number>(12);
     const [viewMode, setViewMode] = useState<'card' | 'list'>('list');
     const [isCreateItemModalOpen, setIsCreateItemModalOpen] = useState(false);
     const [isEditItemModalOpen, setIsEditItemModalOpen] = useState(false);
@@ -253,21 +258,50 @@ export default function CropDamageRecordDetail({
         };
     }, [cropDamageRecordItems]);
 
-    const hasActiveFilters = searchTerm.trim() !== '' || filterSeverity !== 'all' || filterStatus !== 'all';
+    const hasActiveFilters =
+        searchTerm.trim() !== '' ||
+        filterSeverity !== 'all' ||
+        filterStatus !== 'all' ||
+        filterDamageType !== 'all' ||
+        filterCommodity !== 'all';
 
     const clearFilters = () => {
         setSearchTerm('');
         setFilterSeverity('all');
         setFilterStatus('all');
+        setFilterDamageType('all');
+        setFilterCommodity('all');
+        setSortBy('newest');
+        setCurrentPage(1);
     };
 
     const toggleStatusFilter = (status: 'all' | 'verified' | 'pending' | 'closed') => {
         setFilterStatus((prev) => (prev === status ? 'all' : status));
     };
 
+    const availableCommodities = useMemo(() => {
+        const set = new Set<string>();
+        cropDamageRecordItems.forEach((item) => {
+            if (item.commodity_name?.trim()) set.add(item.commodity_name.trim());
+        });
+        return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }, [cropDamageRecordItems]);
+
+    const availableDamageTypes = useMemo(() => {
+        const map = new Map<string, string>();
+        cropDamageRecordItems.forEach((item) => {
+            const id = String(item.damage_type_id);
+            const name = item.damage_type?.damage_type_name || `Type #${id}`;
+            map.set(id, name);
+        });
+        return Array.from(map.entries())
+            .map(([id, name]) => ({ id, name }))
+            .sort((a, b) => a.name.localeCompare(b.name));
+    }, [cropDamageRecordItems]);
+
     const filteredItems = useMemo(() => {
         const term = searchTerm.trim().toLowerCase();
-        return cropDamageRecordItems.filter((item) => {
+        const filtered = cropDamageRecordItems.filter((item) => {
             const loggedByName = getLoggedByName(item).toLowerCase();
             const matchesSearch =
                 term === '' ||
@@ -281,10 +315,47 @@ export default function CropDamageRecordDetail({
 
             const matchesSeverity = filterSeverity === 'all' || item.damage_severity === filterSeverity;
             const matchesStatus = filterStatus === 'all' || item.status === filterStatus;
+            const matchesDamageType = filterDamageType === 'all' || String(item.damage_type_id) === filterDamageType;
+            const matchesCommodity =
+                filterCommodity === 'all' ||
+                (item.commodity_name || '').trim().toLowerCase() === filterCommodity.toLowerCase();
 
-            return matchesSearch && matchesSeverity && matchesStatus;
+            return matchesSearch && matchesSeverity && matchesStatus && matchesDamageType && matchesCommodity;
         });
-    }, [cropDamageRecordItems, searchTerm, filterSeverity, filterStatus]);
+
+        const sevRank: Record<string, number> = { high: 3, medium: 2, low: 1 };
+        return [...filtered].sort((a, b) => {
+            switch (sortBy) {
+                case 'oldest':
+                    return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+                case 'severity_desc':
+                    return (sevRank[b.damage_severity] || 0) - (sevRank[a.damage_severity] || 0);
+                case 'severity_asc':
+                    return (sevRank[a.damage_severity] || 0) - (sevRank[b.damage_severity] || 0);
+                case 'commodity_asc':
+                    return (a.commodity_name || '').localeCompare(b.commodity_name || '');
+                case 'fid_asc':
+                    return (a.farm?.fid || '').localeCompare(b.farm?.fid || '');
+                case 'status_asc':
+                    return (a.status || '').localeCompare(b.status || '');
+                case 'newest':
+                default:
+                    return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+            }
+        });
+    }, [cropDamageRecordItems, searchTerm, filterSeverity, filterStatus, filterDamageType, filterCommodity, sortBy]);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, filterSeverity, filterStatus, filterDamageType, filterCommodity, sortBy, pageSize]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+    const safePage = Math.min(currentPage, totalPages);
+    const startIdx = (safePage - 1) * pageSize;
+    const paginatedItems = useMemo(
+        () => filteredItems.slice(startIdx, startIdx + pageSize),
+        [filteredItems, startIdx, pageSize],
+    );
 
     const handleCreateItem = () => {
         const formDataObj = new FormData();
@@ -616,6 +687,46 @@ export default function CropDamageRecordDetail({
                                         <SelectItem value="closed">Closed</SelectItem>
                                     </SelectContent>
                                 </Select>
+                                <Select value={filterDamageType} onValueChange={setFilterDamageType}>
+                                    <SelectTrigger aria-label="Filter by damage type" className="h-9 rounded-lg bg-background text-xs">
+                                        <SelectValue placeholder="All Damage Types" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Damage Types</SelectItem>
+                                        {availableDamageTypes.map((dt) => (
+                                            <SelectItem key={dt.id} value={dt.id}>
+                                                {dt.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <Select value={filterCommodity} onValueChange={setFilterCommodity}>
+                                    <SelectTrigger aria-label="Filter by commodity" className="h-9 rounded-lg bg-background text-xs">
+                                        <SelectValue placeholder="All Commodities" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Commodities</SelectItem>
+                                        {availableCommodities.map((c) => (
+                                            <SelectItem key={c} value={c}>
+                                                {c}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <Select value={sortBy} onValueChange={setSortBy}>
+                                    <SelectTrigger aria-label="Sort items" className="h-9 rounded-lg bg-background text-xs">
+                                        <SelectValue placeholder="Sort by" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="newest">Sort: Newest First</SelectItem>
+                                        <SelectItem value="oldest">Sort: Oldest First</SelectItem>
+                                        <SelectItem value="severity_desc">Sort: Severity (High → Low)</SelectItem>
+                                        <SelectItem value="severity_asc">Sort: Severity (Low → High)</SelectItem>
+                                        <SelectItem value="commodity_asc">Sort: Commodity (A → Z)</SelectItem>
+                                        <SelectItem value="fid_asc">Sort: Farm FID (A → Z)</SelectItem>
+                                        <SelectItem value="status_asc">Sort: Status (A → Z)</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </div>
 
                             <div className="flex flex-wrap items-center justify-between gap-2.5 xl:justify-end">
@@ -710,7 +821,7 @@ export default function CropDamageRecordDetail({
                                     )}
                                 </div>
                             ) : (
-                                filteredItems.map((item) => {
+                                paginatedItems.map((item) => {
                                     const severity = getSeverityBadge(item.damage_severity);
                                     const status = getStatusBadge(item.status);
                                     return (
@@ -947,7 +1058,7 @@ export default function CropDamageRecordDetail({
                                             </TableCell>
                                         </TableRow>
                                     ) : (
-                                        filteredItems.map((item) => {
+                                        paginatedItems.map((item) => {
                                             const severity = getSeverityBadge(item.damage_severity);
                                             const status = getStatusBadge(item.status);
                                             return (
@@ -1076,6 +1187,79 @@ export default function CropDamageRecordDetail({
                                     )}
                                 </TableBody>
                             </Table>
+                        </div>
+                    )}
+
+                    {/* Pagination Footer */}
+                    {filteredItems.length > 0 && (
+                        <div className="flex flex-col gap-3 border-t border-border/70 bg-muted/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                                <span className="tabular-nums">
+                                    Showing <strong className="text-foreground">{startIdx + 1}</strong>–
+                                    <strong className="text-foreground">{Math.min(startIdx + pageSize, filteredItems.length)}</strong> of{' '}
+                                    <strong className="text-foreground">{filteredItems.length}</strong> entries
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <span>Rows:</span>
+                                    <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
+                                        <SelectTrigger className="h-7 w-16 rounded-md bg-background text-xs">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="12">12</SelectItem>
+                                            <SelectItem value="24">24</SelectItem>
+                                            <SelectItem value="48">48</SelectItem>
+                                            <SelectItem value="100">100</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 px-2 text-xs"
+                                    disabled={safePage <= 1}
+                                    onClick={() => setCurrentPage(1)}
+                                >
+                                    First
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 px-2.5 text-xs"
+                                    disabled={safePage <= 1}
+                                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                                >
+                                    Prev
+                                </Button>
+                                <span className="min-w-20 text-center text-xs font-medium tabular-nums text-foreground">
+                                    Page {safePage} / {totalPages}
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 px-2.5 text-xs"
+                                    disabled={safePage >= totalPages}
+                                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                                >
+                                    Next
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 px-2 text-xs"
+                                    disabled={safePage >= totalPages}
+                                    onClick={() => setCurrentPage(totalPages)}
+                                >
+                                    Last
+                                </Button>
+                            </div>
                         </div>
                     )}
                 </div>

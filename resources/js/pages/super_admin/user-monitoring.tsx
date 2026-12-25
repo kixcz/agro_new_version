@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type User } from '@/types';
 import { Head, router, usePage, Link, useForm } from '@inertiajs/react';
-import { ArrowUpDown, Check, Clock, Eye, MoreHorizontal, MoreVertical, Pencil, Search, Trash2, X, Key, Shield, Plus, Users, UserCheck, UserX, Activity, LayoutGrid, List, Upload, Info } from 'lucide-react';
+import { ArrowUpDown, UserIcon, Check, Clock, Eye, MoreHorizontal, MoreVertical, Pencil, Search, Trash2, X, Key, Shield, Plus, Users, UserCheck, UserX, Activity, LayoutGrid, List, Upload, Info } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -66,7 +66,84 @@ interface UserWithFullDetails extends User {
 }
 
 export default function UserMonitoring() {
-    const { users, permissions } = usePage<{ users: UserWithFullDetails[]; permissions?: Record<string, Array<{id: number; name: string; display_name: string; description: string}>> }>().props;
+    const { users, permissions, roles = [], errors = {} } = usePage<{
+        users: UserWithFullDetails[];
+        permissions?: Record<string, Array<{id: number; name: string; display_name: string; description: string}>>;
+        roles?: Array<{ id: number; name: string }>;
+        errors?: Record<string, string>;
+    }>().props;
+    const [isCreateUserOpen, setIsCreateUserOpen] = useState(false);
+    const [creatingUser, setCreatingUser] = useState(false);
+    const [createAvatarFile, setCreateAvatarFile] = useState<File | null>(null);
+    const [createAvatarPreview, setCreateAvatarPreview] = useState<string | null>(null);
+    const [createForm, setCreateForm] = useState({
+        first_name: '',
+        middle_name: '',
+        last_name: '',
+        gender: 'male',
+        dob: '1995-01-01',
+        email: '',
+        contact_number: '',
+        street: '',
+        barangay: '',
+        municipality: 'Digos City',
+        province: 'Davao del Sur',
+        postal_code: '8002',
+        role_id: roles[0]?.id ? String(roles[0].id) : '',
+        registration_status: 'approved',
+        password: '',
+        password_confirmation: '',
+    });
+
+    const openCreateUserModal = () => {
+        setCreateAvatarFile(null);
+        setCreateAvatarPreview(null);
+        setCreateForm({
+            first_name: '',
+            middle_name: '',
+            last_name: '',
+            gender: 'male',
+            dob: '1995-01-01',
+            email: '',
+            contact_number: '',
+            street: '',
+            barangay: '',
+            municipality: 'Digos City',
+            province: 'Davao del Sur',
+            postal_code: '8002',
+            role_id: roles[0]?.id ? String(roles[0].id) : '',
+            registration_status: 'approved',
+            password: '',
+            password_confirmation: '',
+        });
+        setIsCreateUserOpen(true);
+    };
+
+    const handleCreateAvatarChange = (file: File | null) => {
+        setCreateAvatarFile(file);
+        if (createAvatarPreview) URL.revokeObjectURL(createAvatarPreview);
+        setCreateAvatarPreview(file ? URL.createObjectURL(file) : null);
+    };
+
+    const handleCreateUser = (e: React.FormEvent) => {
+        e.preventDefault();
+        const fd = new FormData();
+        Object.entries(createForm).forEach(([k, v]) => {
+            if (v !== null && v !== undefined) fd.append(k, v);
+        });
+        if (createAvatarFile) {
+            fd.append('avatar', createAvatarFile);
+        }
+        setCreatingUser(true);
+        router.post('/super-admin/users', fd, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setIsCreateUserOpen(false);
+                handleCreateAvatarChange(null);
+            },
+            onFinish: () => setCreatingUser(false),
+        });
+    };
     const [searchTerm, setSearchTerm] = useState('');
     const [sortField, setSortField] = useState<SortField>('created_at');
     const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
@@ -306,6 +383,15 @@ export default function UserMonitoring() {
                         <p className="text-sm text-muted-foreground">Review and manage user registrations and activities</p>
                     </div>
                     <div className="flex items-center gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            className="h-9 gap-1.5 rounded-lg text-xs font-semibold"
+                            onClick={openCreateUserModal}
+                        >
+                            <Plus className="h-4 w-4" />
+                            Create User
+                        </Button>
                         <ExportButtons onExportCsv={handleExportCsv} onExportPdf={exportToPdf} />
                     </div>
                 </div>
@@ -669,6 +755,285 @@ export default function UserMonitoring() {
                         </Table>
                     </div>
                     )}
+
+                    {/* Create New User Modal */}
+                    <Dialog open={isCreateUserOpen} onOpenChange={setIsCreateUserOpen}>
+                        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+                            <DialogHeader className="border-b border-border/70 bg-muted/20 px-6 py-4 text-left">
+                                <DialogTitle className="flex items-center gap-2 text-base">
+                                    <Plus className="h-4 w-4 text-primary" />
+                                    Create New User Account
+                                </DialogTitle>
+                                <DialogDescription className="text-xs">
+                                    Add a new system user with profile photo, personal details, address, and role.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <form onSubmit={handleCreateUser} className="flex flex-1 flex-col overflow-hidden">
+                                <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+                                    {/* Avatar Upload */}
+                                    <div className="flex items-center gap-4 rounded-xl border border-border/70 bg-muted/20 p-3.5">
+                                        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-border bg-background">
+                                            {createAvatarPreview ? (
+                                                <img
+                                                    src={createAvatarPreview}
+                                                    alt="Avatar preview"
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            ) : (
+                                                <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                                                    <UserIcon className="h-7 w-7" />
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <Label htmlFor="cu_avatar" className="text-xs font-semibold">Profile Avatar (Optional)</Label>
+                                            <p className="text-[11px] text-muted-foreground">JPG, PNG, or WEBP up to 5MB.</p>
+                                            <div className="flex items-center gap-2 pt-0.5">
+                                                <label
+                                                    htmlFor="cu_avatar"
+                                                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium hover:bg-muted"
+                                                >
+                                                    Upload Photo
+                                                </label>
+                                                {createAvatarFile && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-7 px-2 text-xs text-destructive"
+                                                        onClick={() => handleCreateAvatarChange(null)}
+                                                    >
+                                                        Remove
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            <input
+                                                id="cu_avatar"
+                                                type="file"
+                                                accept="image/jpeg,image/png,image/webp"
+                                                className="hidden"
+                                                onChange={(e) => handleCreateAvatarChange(e.target.files?.[0] || null)}
+                                            />
+                                            {errors.avatar && <p className="text-[11px] text-destructive">{errors.avatar}</p>}
+                                        </div>
+                                    </div>
+
+                                    {/* Name */}
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_first" className="text-xs">First Name *</Label>
+                                            <Input
+                                                id="cu_first"
+                                                required
+                                                value={createForm.first_name}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, first_name: e.target.value }))}
+                                                className="h-9"
+                                            />
+                                            {errors.first_name && <p className="text-[11px] text-destructive">{errors.first_name}</p>}
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_middle" className="text-xs">Middle Name</Label>
+                                            <Input
+                                                id="cu_middle"
+                                                value={createForm.middle_name}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, middle_name: e.target.value }))}
+                                                className="h-9"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_last" className="text-xs">Last Name *</Label>
+                                            <Input
+                                                id="cu_last"
+                                                required
+                                                value={createForm.last_name}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, last_name: e.target.value }))}
+                                                className="h-9"
+                                            />
+                                            {errors.last_name && <p className="text-[11px] text-destructive">{errors.last_name}</p>}
+                                        </div>
+                                    </div>
+
+                                    {/* Gender, DOB, Contact */}
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_gender" className="text-xs">Gender *</Label>
+                                            <Select
+                                                value={createForm.gender}
+                                                onValueChange={(v) => setCreateForm((p) => ({ ...p, gender: v }))}
+                                            >
+                                                <SelectTrigger id="cu_gender" className="h-9 text-xs">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="male">Male</SelectItem>
+                                                    <SelectItem value="female">Female</SelectItem>
+                                                    <SelectItem value="other">Other</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_dob" className="text-xs">Date of Birth *</Label>
+                                            <Input
+                                                id="cu_dob"
+                                                type="date"
+                                                required
+                                                value={createForm.dob}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, dob: e.target.value }))}
+                                                className="h-9 text-xs"
+                                            />
+                                            {errors.dob && <p className="text-[11px] text-destructive">{errors.dob}</p>}
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_contact" className="text-xs">Contact Number</Label>
+                                            <Input
+                                                id="cu_contact"
+                                                value={createForm.contact_number}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, contact_number: e.target.value }))}
+                                                placeholder="09XXXXXXXXX"
+                                                className="h-9"
+                                            />
+                                            {errors.contact_number && <p className="text-[11px] text-destructive">{errors.contact_number}</p>}
+                                        </div>
+                                    </div>
+
+                                    {/* Account & Role */}
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_email" className="text-xs">Email Address *</Label>
+                                            <Input
+                                                id="cu_email"
+                                                type="email"
+                                                required
+                                                value={createForm.email}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, email: e.target.value }))}
+                                                placeholder="user@agroprofiler.gov.ph"
+                                                className="h-9"
+                                            />
+                                            {errors.email && <p className="text-[11px] text-destructive">{errors.email}</p>}
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_role" className="text-xs">Role *</Label>
+                                            <Select
+                                                value={createForm.role_id}
+                                                onValueChange={(v) => setCreateForm((p) => ({ ...p, role_id: v }))}
+                                            >
+                                                <SelectTrigger id="cu_role" className="h-9 text-xs">
+                                                    <SelectValue placeholder="Select role..." />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {roles.map((r) => (
+                                                        <SelectItem key={r.id} value={String(r.id)} className="capitalize">
+                                                            {r.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            {errors.role_id && <p className="text-[11px] text-destructive">{errors.role_id}</p>}
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_status" className="text-xs">Account Status</Label>
+                                            <Select
+                                                value={createForm.registration_status}
+                                                onValueChange={(v) => setCreateForm((p) => ({ ...p, registration_status: v }))}
+                                            >
+                                                <SelectTrigger id="cu_status" className="h-9 text-xs">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="approved">Approved</SelectItem>
+                                                    <SelectItem value="pending">Pending</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </div>
+
+                                    {/* Address */}
+                                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_brgy" className="text-xs">Barangay</Label>
+                                            <Input
+                                                id="cu_brgy"
+                                                value={createForm.barangay}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, barangay: e.target.value }))}
+                                                className="h-9 text-xs"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_muni" className="text-xs">Municipality / City</Label>
+                                            <Input
+                                                id="cu_muni"
+                                                value={createForm.municipality}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, municipality: e.target.value }))}
+                                                className="h-9 text-xs"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_prov" className="text-xs">Province</Label>
+                                            <Input
+                                                id="cu_prov"
+                                                value={createForm.province}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, province: e.target.value }))}
+                                                className="h-9 text-xs"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_zip" className="text-xs">Postal Code</Label>
+                                            <Input
+                                                id="cu_zip"
+                                                value={createForm.postal_code}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, postal_code: e.target.value }))}
+                                                className="h-9 text-xs"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* Password */}
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_pass" className="text-xs">Password (min 8 chars) *</Label>
+                                            <Input
+                                                id="cu_pass"
+                                                type="password"
+                                                required
+                                                minLength={8}
+                                                value={createForm.password}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, password: e.target.value }))}
+                                                className="h-9"
+                                            />
+                                            {errors.password && <p className="text-[11px] text-destructive">{errors.password}</p>}
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="cu_pass2" className="text-xs">Confirm Password *</Label>
+                                            <Input
+                                                id="cu_pass2"
+                                                type="password"
+                                                required
+                                                minLength={8}
+                                                value={createForm.password_confirmation}
+                                                onChange={(e) => setCreateForm((p) => ({ ...p, password_confirmation: e.target.value }))}
+                                                className="h-9"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <DialogFooter className="border-t border-border/70 bg-muted/20 px-6 py-3.5">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setIsCreateUserOpen(false)}
+                                        disabled={creatingUser}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button type="submit" size="sm" disabled={creatingUser || !createForm.role_id}>
+                                        {creatingUser ? 'Creating...' : 'Create User Account'}
+                                    </Button>
+                                </DialogFooter>
+                            </form>
+                        </DialogContent>
+                    </Dialog>
 
                     {/* Edit User Profile & Avatar Modal */}
                     <Dialog open={isEditUserOpen} onOpenChange={setIsEditUserOpen}>

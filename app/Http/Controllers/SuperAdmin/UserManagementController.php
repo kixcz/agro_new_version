@@ -88,6 +88,7 @@ class UserManagementController extends Controller
         return Inertia::render('super_admin/user-monitoring', [
             'users' => $users,
             'permissions' => $permissions,
+            'roles' => Role::orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -210,7 +211,7 @@ class UserManagementController extends Controller
     }
 
     /**
-     * Store a newly created user.
+     * Store a newly created user (with optional avatar, profile, and address fields).
      */
     public function store(Request $request): RedirectResponse
     {
@@ -218,20 +219,50 @@ class UserManagementController extends Controller
             'first_name' => 'required|string|max:255',
             'middle_name' => 'nullable|string|max:255',
             'last_name' => 'required|string|max:255',
+            'gender' => 'nullable|in:male,female,other',
+            'dob' => 'nullable|date',
             'email' => 'required|string|email|max:255|unique:users',
+            'contact_number' => 'nullable|string|max:50|unique:users,contact_number',
+            'street' => 'nullable|string|max:255',
+            'barangay' => 'nullable|string|max:255',
+            'municipality' => 'nullable|string|max:255',
+            'province' => 'nullable|string|max:255',
+            'postal_code' => 'nullable|string|max:20',
             'password' => 'required|string|min:8|confirmed',
             'role_id' => 'required|exists:roles,id',
+            'registration_status' => 'nullable|in:pending,approved,rejected',
             'assigned_barangays' => 'nullable|array',
             'assigned_barangays.*' => 'string',
+            'avatar' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
-        $user = User::create([
+        $avatarPath = null;
+        if ($request->hasFile('avatar')) {
+            $avatarPath = $request->file('avatar')->store('avatars', 'public');
+        }
+
+        $contactNumber = trim((string) ($validated['contact_number'] ?? ''));
+        if ($contactNumber === '') {
+            $contactNumber = '09' . str_pad((string) random_int(100000000, 999999999), 9, '0', STR_PAD_LEFT);
+        }
+
+        User::create([
             'first_name' => $validated['first_name'],
             'middle_name' => $validated['middle_name'] ?? null,
             'last_name' => $validated['last_name'],
+            'gender' => $validated['gender'] ?? 'other',
+            'dob' => $validated['dob'] ?? '1990-01-01',
             'email' => $validated['email'],
+            'contact_number' => $contactNumber,
+            'street' => $validated['street'] ?: 'N/A',
+            'barangay' => $validated['barangay'] ?: 'N/A',
+            'municipality' => $validated['municipality'] ?: 'Digos City',
+            'province' => $validated['province'] ?: 'Davao del Sur',
+            'postal_code' => $validated['postal_code'] ?: '8002',
+            'avatar' => $avatarPath,
             'password' => Hash::make($validated['password']),
             'role_id' => $validated['role_id'],
+            'registration_status' => $validated['registration_status'] ?? 'approved',
             'assigned_barangays' => $validated['assigned_barangays'] ?? [],
             'is_active' => true,
         ]);

@@ -1273,20 +1273,20 @@ export default function Farmers() {
                                             </div>
 
                                             {/* Card Action Footer */}
-                                            <div className="flex items-center gap-2 border-t border-border/60 bg-muted/15 px-4 py-3">
+                                            <div className="flex items-center gap-1.5 border-t border-border/60 bg-muted/15 px-3 py-3">
                                                 <Button
                                                     size="sm"
                                                     variant="default"
-                                                    className="h-8 flex-1 gap-1.5 rounded-lg text-xs font-semibold"
+                                                    className="h-8 min-w-0 flex-1 gap-1 rounded-lg px-2.5 text-xs font-semibold"
                                                     onClick={(e) => { e.stopPropagation(); router.get(`/admin/farmers/${farmer.id}`); }}
                                                 >
-                                                    <User className="h-3.5 w-3.5" />
-                                                    View Farmer
+                                                    <User className="h-3.5 w-3.5 shrink-0" />
+                                                    <span className="truncate">View</span>
                                                 </Button>
                                                 <Button
                                                     size="sm"
                                                     variant="outline"
-                                                    className="h-8 gap-1 rounded-lg bg-background px-2.5 text-xs"
+                                                    className="h-8 shrink-0 gap-1 rounded-lg bg-background px-2 text-xs"
                                                     onClick={(e) => { e.stopPropagation(); openEditModal(farmer); }}
                                                 >
                                                     <Pencil className="h-3.5 w-3.5" />
@@ -1295,21 +1295,22 @@ export default function Farmers() {
                                                 <Button
                                                     size="sm"
                                                     variant="outline"
-                                                    className="h-8 gap-1 rounded-lg bg-background px-2.5 text-xs"
+                                                    className="h-8 w-8 shrink-0 rounded-lg bg-background p-0"
                                                     title="Download RSBSA Digital Form (PDF)"
+                                                    aria-label="Download RSBSA Digital Form"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         window.open(`/admin/farmers/${farmer.id}/rsbsa-form/print`, '_blank');
                                                     }}
                                                 >
                                                     <Download className="h-3.5 w-3.5 text-primary" />
-                                                    RSBSA
                                                 </Button>
                                                 <Button
                                                     size="sm"
                                                     variant="outline"
-                                                    className="h-8 w-8 rounded-lg bg-background p-0"
+                                                    className="h-8 w-8 shrink-0 rounded-lg bg-background p-0"
                                                     title="View QR Code"
+                                                    aria-label="View QR Code"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         if (farmer.lfid) {
