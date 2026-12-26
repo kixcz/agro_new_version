@@ -117,6 +117,25 @@ export default function FarmsIndex({ farms, analytics }: FarmsProps) {
         );
     };
 
+    useEffect(() => {
+        const expected = viewMode === 'card' ? 12 : 10;
+        if (farms.per_page && farms.per_page !== expected) {
+            router.get(
+                '/admin/farms',
+                {
+                    page: 1,
+                    per_page: expected,
+                    search: searchTerm || undefined,
+                    farmer_id: filterFarmer !== 'all' ? filterFarmer : undefined,
+                    sort: sortField,
+                    order: sortOrder,
+                    ...(dateRange ? { date_start: dateRange.start, date_end: dateRange.end } : {}),
+                },
+                { preserveState: true, preserveScroll: true, replace: true },
+            );
+        }
+    }, []);
+
     // Convert farms.data to array (Laravel pagination)
     const farmsArray = farms.data || [];
 

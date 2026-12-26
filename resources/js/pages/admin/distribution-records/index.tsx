@@ -34,7 +34,7 @@ export default function DistributionRecordsIndex() {
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
     const [filterSourceType, setFilterSourceType] = useState<'all' | 'dss_generated' | 'manual'>('all');
     const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage] = useState(10);
+    const itemsPerPage = viewMode === 'card' ? 12 : 10;
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);

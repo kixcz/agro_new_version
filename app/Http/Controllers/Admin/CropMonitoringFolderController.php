@@ -38,7 +38,11 @@ class CropMonitoringFolderController extends Controller
         $sortOrder = $request->get('sort_order', 'desc');
         $query->orderBy($sortBy, $sortOrder);
 
-        $folders = $query->paginate(12)->withQueryString();
+        $perPage = in_array((int) $request->get('per_page'), [10, 12, 24], true)
+            ? (int) $request->get('per_page')
+            : 12;
+
+        $folders = $query->paginate($perPage)->withQueryString();
 
         $categories = CropMonitoringCategory::orderBy('category_name')->get();
         $commodities = Commodity::orderBy('name')->get();

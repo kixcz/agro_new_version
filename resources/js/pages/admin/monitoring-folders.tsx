@@ -382,7 +382,10 @@ export default function MonitoringFolders({ folders, categories, commodities, fi
                                 <div className="inline-flex items-center rounded-lg border border-border bg-background p-0.5">
                                     <button
                                         type="button"
-                                        onClick={() => setViewMode('card')}
+                                        onClick={() => {
+                                            setViewMode('card');
+                                            router.get('/admin/monitoring-folders', { ...filters, page: 1, per_page: 12 }, { preserveState: true, preserveScroll: true, replace: true });
+                                        }}
                                         className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
                                             viewMode === 'card'
                                                 ? 'bg-primary text-primary-foreground shadow-2xs'
@@ -394,7 +397,10 @@ export default function MonitoringFolders({ folders, categories, commodities, fi
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => setViewMode('list')}
+                                        onClick={() => {
+                                            setViewMode('list');
+                                            router.get('/admin/monitoring-folders', { ...filters, page: 1, per_page: 10 }, { preserveState: true, preserveScroll: true, replace: true });
+                                        }}
                                         className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
                                             viewMode === 'list'
                                                 ? 'bg-primary text-primary-foreground shadow-2xs'

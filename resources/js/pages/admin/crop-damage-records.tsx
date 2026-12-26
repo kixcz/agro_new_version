@@ -72,7 +72,7 @@ export default function CropDamageRecords({ cropDamageRecords, damageTypes = [] 
     const [sortField, setSortField] = useState<'name' | 'recorded_date'>('recorded_date');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 12;
+    const itemsPerPage = viewMode === 'card' ? 12 : 10;
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -302,7 +302,7 @@ export default function CropDamageRecords({ cropDamageRecords, damageTypes = [] 
                             <div className="inline-flex w-fit items-center rounded-lg border border-border bg-background p-0.5">
                                 <button
                                     type="button"
-                                    onClick={() => setViewMode('card')}
+                                    onClick={() => { setViewMode('card'); setCurrentPage(1); }}
                                     className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
                                         viewMode === 'card'
                                             ? 'bg-primary text-primary-foreground shadow-2xs'
@@ -314,7 +314,7 @@ export default function CropDamageRecords({ cropDamageRecords, damageTypes = [] 
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setViewMode('list')}
+                                    onClick={() => { setViewMode('list'); setCurrentPage(1); }}
                                     className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
                                         viewMode === 'list'
                                             ? 'bg-primary text-primary-foreground shadow-2xs'
