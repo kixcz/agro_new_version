@@ -4,13 +4,16 @@ import {
     Compass,
     Crosshair,
     ExternalLink,
+    Eye,
     Image as ImageIcon,
     LandPlot,
     Loader2,
     LocateFixed,
     MapPin,
+    MoreVertical,
     Pencil,
     Plus,
+    Sprout,
     Trash2,
     Upload,
     X,
@@ -28,6 +31,13 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -48,6 +58,22 @@ interface FarmerFarmsParcelsTabProps {
     farms: any[];
     auditLogs?: ProfileAuditLog[];
 }
+
+const OWNERSHIP_DOCUMENT_OPTIONS = [
+    '1. Certificate of Land Transfer',
+    '2. Emancipation Patent',
+    '3. Individual Certificate of Land Ownership Award (CLOA)',
+    '4. Collective CLOA',
+    '5. Co-ownership CLOA',
+    '6. Agricultural sales patent',
+    '7. Homestead patent',
+    '8. Free Patent',
+    '9. Certificate of Title or Regular Title',
+    '10. Certificate of Ancestral Domain Title',
+    '11. Certificate of Ancestral Land Title',
+    '12. Tax Declaration',
+    '13. Others (e.g. Barangay Certification)',
+];
 
 function hasGps(lat?: unknown, lng?: unknown): boolean {
     return lat !== null && lat !== undefined && lat !== '' && lng !== null && lng !== undefined && lng !== '';
@@ -91,8 +117,13 @@ export function FarmerFarmsParcelsTab({
     const [parcelCity, setParcelCity] = useState('');
     const [parcelArea, setParcelArea] = useState('');
     const [parcelFarmType, setParcelFarmType] = useState('irrigated');
+    const [parcelCategory, setParcelCategory] = useState<'crop' | 'livestock_poultry'>('crop');
+    const [animalType, setAnimalType] = useState('');
+    const [animalVariety, setAnimalVariety] = useState('');
+    const [livestockHeads, setLivestockHeads] = useState('');
     const [parcelOwnershipType, setParcelOwnershipType] = useState('registered_owner');
     const [parcelDocType, setParcelDocType] = useState('');
+    const [ownershipDocFile, setOwnershipDocFile] = useState<File | null>(null);
     const [parcelOrganic, setParcelOrganic] = useState(false);
     const [parcelAncestral, setParcelAncestral] = useState(false);
     const [parcelArb, setParcelArb] = useState(false);
@@ -133,8 +164,13 @@ export function FarmerFarmsParcelsTab({
         setParcelCity(defaultMunicipality);
         setParcelArea('');
         setParcelFarmType('irrigated');
+        setParcelCategory('crop');
+        setAnimalType('');
+        setAnimalVariety('');
+        setLivestockHeads('');
         setParcelOwnershipType('registered_owner');
         setParcelDocType('');
+        setOwnershipDocFile(null);
         setParcelOrganic(false);
         setParcelAncestral(false);
         setParcelArb(false);
@@ -161,8 +197,13 @@ export function FarmerFarmsParcelsTab({
                   : '',
         );
         setParcelFarmType(parcel.farm_type || 'irrigated');
+        setParcelCategory((parcel.parcel_category as 'crop' | 'livestock_poultry') || 'crop');
+        setAnimalType(parcel.animal_type || '');
+        setAnimalVariety(parcel.animal_variety || '');
+        setLivestockHeads(parcel.livestock_heads != null ? String(parcel.livestock_heads) : '');
         setParcelOwnershipType(parcel.ownership_type || 'registered_owner');
         setParcelDocType(parcel.ownership_document_type || '');
+        setOwnershipDocFile(null);
         setParcelOrganic(Boolean(parcel.is_organic_practitioner));
         setParcelAncestral(Boolean(parcel.within_ancestral_domain));
         setParcelArb(Boolean(parcel.is_agrarian_reform_beneficiary));
@@ -248,6 +289,15 @@ export function FarmerFarmsParcelsTab({
 
         const formData = new FormData();
         formData.append('parcel_number', parcelNumber.trim());
+        formData.append('parcel_category', parcelCategory);
+        if (parcelCategory === 'livestock_poultry') {
+            formData.append('animal_type', animalType.trim());
+            formData.append('animal_variety', animalVariety.trim());
+            if (livestockHeads.trim()) formData.append('livestock_heads', livestockHeads.trim());
+        }
+        if (ownershipDocFile) {
+            formData.append('ownership_document_file', ownershipDocFile);
+        }
         formData.append('location', parcelLocation.trim());
         formData.append('barangay', parcelBarangay.trim());
         formData.append('city_municipality', parcelCity.trim());
@@ -539,34 +589,50 @@ export function FarmerFarmsParcelsTab({
                                                 const loc = [parcel.location, parcel.barangay, parcel.city_municipality]
                                                     .filter(Boolean)
                                                     .join(', ');
+                                                const commodityName = parcel.commodity?.name || parcel.commodity_name || null;
+                                                const varietyName = parcel.variety?.name || parcel.variety_name || null;
+                                                const openParcelDetail = () =>
+                                                    setDetailRecord({
+                                                        entityType: 'parcel',
+                                                        entityId: parcel.id,
+                                                        title: parcel.fpid || parcel.parcel_number || `Parcel ${pi + 1}`,
+                                                        subtitle: `Parcel under ${farmFid}`,
+                                                        badges: [
+                                                            { label: `${area.toFixed(2)} ha` },
+                                                            ...(commodityName ? [{ label: commodityName }] : []),
+                                                            ...(parcel.farm_type ? [{ label: capWords(parcel.farm_type) }] : []),
+                                                        ],
+                                                        photos: collectEntityPhotos(parcel).map((p) => (p.startsWith('/storage/') ? p : `/storage/${p}`)),
+                                                        fields: [
+                                                            { label: 'Parcel ID (FPID)', value: parcel.fpid || parcel.parcel_number, mono: true },
+                                                            { label: 'Farm FID', value: farmFid, mono: true },
+                                                            { label: 'Production Category', value: parcel.parcel_category === 'livestock_poultry' ? 'Livestock & Poultry' : 'Crop / Commodity' },
+                                                            ...(parcel.parcel_category === 'livestock_poultry'
+                                                                ? [
+                                                                      { label: 'Type of Animal', value: parcel.animal_type },
+                                                                      { label: 'Animal Variety / Breed', value: parcel.animal_variety },
+                                                                      { label: 'No. of Head', value: parcel.livestock_heads },
+                                                                  ]
+                                                                : [
+                                                                      { label: 'Commodity', value: commodityName },
+                                                                      { label: 'Variety', value: varietyName },
+                                                                  ]),
+                                                            { label: 'Area (ha)', value: `${area.toFixed(2)} ha` },
+                                                            { label: 'Location', value: loc },
+                                                            { label: 'Farm Type', value: capWords(parcel.farm_type) },
+                                                            { label: 'Ownership / Tenure', value: capWords(parcel.ownership_type) },
+                                                            { label: 'Ownership Document', value: parcel.ownership_document_type },
+                                                            { label: 'Latitude', value: parcel.latitude, mono: true },
+                                                            { label: 'Longitude', value: parcel.longitude, mono: true },
+                                                        ],
+                                                        notes: parcel.remarks,
+                                                        fileUrl: parcel.ownership_document_path ? `/storage/${parcel.ownership_document_path}` : null,
+                                                        onEdit: () => openEditParcelModal(farm, parcel),
+                                                    });
                                                 return (
                                                     <div
                                                         key={parcel.id || pi}
-                                                        onClick={() =>
-                                                            setDetailRecord({
-                                                                entityType: 'parcel',
-                                                                entityId: parcel.id,
-                                                                title: parcel.fpid || parcel.parcel_number || `Parcel ${pi + 1}`,
-                                                                subtitle: `Parcel under ${farmFid}`,
-                                                                badges: [
-                                                                    { label: `${area.toFixed(2)} ha` },
-                                                                    ...(parcel.farm_type ? [{ label: capWords(parcel.farm_type) }] : []),
-                                                                ],
-                                                                photos: collectEntityPhotos(parcel).map((p) => (p.startsWith('/storage/') ? p : `/storage/${p}`)),
-                                                                fields: [
-                                                                    { label: 'Parcel ID (FPID)', value: parcel.fpid || parcel.parcel_number, mono: true },
-                                                                    { label: 'Farm FID', value: farmFid, mono: true },
-                                                                    { label: 'Area (ha)', value: `${area.toFixed(2)} ha` },
-                                                                    { label: 'Location', value: loc },
-                                                                    { label: 'Farm Type', value: capWords(parcel.farm_type) },
-                                                                    { label: 'Ownership / Tenure', value: capWords(parcel.ownership_type) },
-                                                                    { label: 'Latitude', value: parcel.latitude, mono: true },
-                                                                    { label: 'Longitude', value: parcel.longitude, mono: true },
-                                                                ],
-                                                                notes: parcel.remarks,
-                                                                onEdit: () => openEditParcelModal(farm, parcel),
-                                                            })
-                                                        }
+                                                        onClick={openParcelDetail}
                                                         className="flex cursor-pointer flex-col overflow-hidden rounded-xl border border-border/80 bg-muted/15 transition-colors hover:border-primary/40"
                                                     >
                                                         <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border/60 bg-muted/35">
@@ -575,6 +641,7 @@ export function FarmerFarmsParcelsTab({
                                                                     href={`/storage/${parcel.photo_path}`}
                                                                     target="_blank"
                                                                     rel="noopener noreferrer"
+                                                                    onClick={(e) => e.stopPropagation()}
                                                                     className="block h-full w-full"
                                                                 >
                                                                     <img
@@ -589,33 +656,41 @@ export function FarmerFarmsParcelsTab({
                                                                     <ImageIcon className="h-6 w-6" aria-hidden="true" />
                                                                 </div>
                                                             )}
-                                                            <div className="absolute right-2 top-2 flex items-center gap-1">
-                                                                <Button
-                                                                    type="button"
-                                                                    size="sm"
-                                                                    variant="secondary"
-                                                                    className="h-7 gap-1 rounded-lg bg-background/90 px-2 text-[11px] shadow-xs backdrop-blur-xs"
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        openEditParcelModal(farm, parcel);
-                                                                    }}
-                                                                >
-                                                                    <Pencil className="h-3 w-3 text-primary" aria-hidden="true" />
-                                                                    Edit
-                                                                </Button>
-                                                                <Button
-                                                                    type="button"
-                                                                    size="sm"
-                                                                    variant="secondary"
-                                                                    aria-label={`Delete parcel ${parcel.fpid || pi + 1}`}
-                                                                    className="h-7 w-7 rounded-lg bg-background/90 p-0 text-destructive shadow-xs backdrop-blur-xs hover:bg-destructive/10"
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        handleDeleteParcel(farm, parcel);
-                                                                    }}
-                                                                >
-                                                                    <Trash2 className="h-3 w-3" aria-hidden="true" />
-                                                                </Button>
+                                                            <div
+                                                                className="absolute right-2 top-2"
+                                                                onClick={(e) => e.stopPropagation()}
+                                                            >
+                                                                <DropdownMenu>
+                                                                    <DropdownMenuTrigger asChild>
+                                                                        <Button
+                                                                            type="button"
+                                                                            size="icon"
+                                                                            variant="secondary"
+                                                                            aria-label={`Actions for parcel ${parcel.fpid || pi + 1}`}
+                                                                            className="h-7 w-7 rounded-lg bg-background/90 shadow-xs backdrop-blur-xs hover:bg-background"
+                                                                        >
+                                                                            <MoreVertical className="h-4 w-4 text-foreground" aria-hidden="true" />
+                                                                        </Button>
+                                                                    </DropdownMenuTrigger>
+                                                                    <DropdownMenuContent align="end" className="w-40">
+                                                                        <DropdownMenuItem onClick={openParcelDetail}>
+                                                                            <Eye className="mr-2 h-3.5 w-3.5" />
+                                                                            View Details
+                                                                        </DropdownMenuItem>
+                                                                        <DropdownMenuItem onClick={() => openEditParcelModal(farm, parcel)}>
+                                                                            <Pencil className="mr-2 h-3.5 w-3.5 text-primary" />
+                                                                            Edit Parcel
+                                                                        </DropdownMenuItem>
+                                                                        <DropdownMenuSeparator />
+                                                                        <DropdownMenuItem
+                                                                            onClick={() => handleDeleteParcel(farm, parcel)}
+                                                                            className="text-destructive focus:text-destructive"
+                                                                        >
+                                                                            <Trash2 className="mr-2 h-3.5 w-3.5" />
+                                                                            Delete Parcel
+                                                                        </DropdownMenuItem>
+                                                                    </DropdownMenuContent>
+                                                                </DropdownMenu>
                                                             </div>
                                                         </div>
 
@@ -635,6 +710,18 @@ export function FarmerFarmsParcelsTab({
                                                                     {area.toFixed(2)} ha
                                                                 </Badge>
                                                             </div>
+
+                                                            {(commodityName || varietyName) && (
+                                                                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2.5 py-1.5 text-[11px]">
+                                                                    <Sprout className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                                                                    <span className="font-semibold text-foreground">
+                                                                        {commodityName || 'Crop'}
+                                                                    </span>
+                                                                    {varietyName && (
+                                                                        <span className="text-muted-foreground">• {varietyName}</span>
+                                                                    )}
+                                                                </div>
+                                                            )}
 
                                                             <p className="line-clamp-1 text-muted-foreground">
                                                                 <MapPin className="mr-1 inline h-3 w-3 text-primary/70" aria-hidden="true" />
@@ -879,6 +966,74 @@ export function FarmerFarmsParcelsTab({
                                 </div>
                             </div>
 
+                            {/* Production Category: Crop/Commodity vs Livestock & Poultry */}
+                            <div className="space-y-2 rounded-xl border border-border/70 bg-muted/20 p-3">
+                                <Label className="text-xs font-semibold">Production Type *</Label>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setParcelCategory('crop')}
+                                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                                            parcelCategory === 'crop'
+                                                ? 'border-primary bg-primary text-primary-foreground shadow-2xs'
+                                                : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                                        }`}
+                                    >
+                                        Crop / Commodity
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setParcelCategory('livestock_poultry')}
+                                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                                            parcelCategory === 'livestock_poultry'
+                                                ? 'border-primary bg-primary text-primary-foreground shadow-2xs'
+                                                : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                                        }`}
+                                    >
+                                        Livestock &amp; Poultry
+                                    </button>
+                                </div>
+
+                                {parcelCategory === 'livestock_poultry' && (
+                                    <div className="grid grid-cols-1 gap-2.5 pt-2 sm:grid-cols-3">
+                                        <div className="space-y-1">
+                                            <Label htmlFor="fp_animal_type" className="text-xs font-medium">Type of Animal *</Label>
+                                            <Input
+                                                id="fp_animal_type"
+                                                required
+                                                value={animalType}
+                                                onChange={(e) => setAnimalType(e.target.value)}
+                                                placeholder="e.g., Cattle, Swine, Chicken"
+                                                className="h-9 bg-background text-xs"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="fp_animal_var" className="text-xs font-medium">Variety / Breed</Label>
+                                            <Input
+                                                id="fp_animal_var"
+                                                value={animalVariety}
+                                                onChange={(e) => setAnimalVariety(e.target.value)}
+                                                placeholder="e.g., Brahman, Native"
+                                                className="h-9 bg-background text-xs"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="fp_heads" className="text-xs font-medium">No. of Head *</Label>
+                                            <Input
+                                                id="fp_heads"
+                                                type="number"
+                                                min="1"
+                                                required
+                                                value={livestockHeads}
+                                                onChange={(e) => setLivestockHeads(e.target.value)}
+                                                placeholder="e.g., 25"
+                                                className="h-9 bg-background text-xs"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="fp_parcel_type" className="text-xs font-medium">Farm Type</Label>
@@ -894,7 +1049,7 @@ export function FarmerFarmsParcelsTab({
                                     </Select>
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="fp_parcel_own" className="text-xs font-medium">Ownership</Label>
+                                    <Label htmlFor="fp_parcel_own" className="text-xs font-medium">Ownership Type</Label>
                                     <Select value={parcelOwnershipType} onValueChange={setParcelOwnershipType}>
                                         <SelectTrigger id="fp_parcel_own" className="h-9 text-xs">
                                             <SelectValue />
@@ -903,8 +1058,53 @@ export function FarmerFarmsParcelsTab({
                                             <SelectItem value="registered_owner">Registered Owner</SelectItem>
                                             <SelectItem value="tenant">Tenant</SelectItem>
                                             <SelectItem value="lessee">Lessee</SelectItem>
+                                            <SelectItem value="others">Others</SelectItem>
                                         </SelectContent>
                                     </Select>
+                                </div>
+                            </div>
+
+                            {/* Ownership Document Type & Optional Supporting Document Attachment */}
+                            <div className="space-y-2.5 rounded-xl border border-border/70 bg-muted/20 p-3">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="fp_own_doc_type" className="text-xs font-medium">
+                                        Ownership Document (Optional)
+                                    </Label>
+                                    <Select value={parcelDocType || '__none__'} onValueChange={(v) => setParcelDocType(v === '__none__' ? '' : v)}>
+                                        <SelectTrigger id="fp_own_doc_type" className="h-9 bg-background text-xs">
+                                            <SelectValue placeholder="Select ownership document type..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="__none__">— None selected —</SelectItem>
+                                            {OWNERSHIP_DOCUMENT_OPTIONS.map((opt) => (
+                                                <SelectItem key={opt} value={opt} className="text-xs">
+                                                    {opt}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-1">
+                                    <Label htmlFor="fp_own_doc_file" className="text-xs font-medium">
+                                        Attach Supporting Document (Optional — PDF, JPG, PNG, DOC/DOCX)
+                                    </Label>
+                                    <Input
+                                        id="fp_own_doc_file"
+                                        type="file"
+                                        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+                                        onChange={(e) => setOwnershipDocFile(e.target.files?.[0] || null)}
+                                        className="h-9 cursor-pointer bg-background text-xs file:mr-2 file:rounded file:border-0 file:bg-primary/10 file:px-2 file:py-1 file:text-xs file:font-semibold file:text-primary"
+                                    />
+                                    {editingParcel?.ownership_document_path && !ownershipDocFile && (
+                                        <a
+                                            href={`/storage/${editingParcel.ownership_document_path}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                                        >
+                                            View currently attached document
+                                        </a>
+                                    )}
                                 </div>
                             </div>
 

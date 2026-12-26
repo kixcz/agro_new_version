@@ -411,8 +411,13 @@ class FarmController extends Controller
             'city_municipality' => 'nullable|string|max:255',
             'total_farm_area' => 'nullable|numeric|min:0',
             'farm_type' => 'nullable|string|max:100',
+            'parcel_category' => 'nullable|in:crop,livestock_poultry',
+            'animal_type' => 'nullable|required_if:parcel_category,livestock_poultry|string|max:150',
+            'animal_variety' => 'nullable|string|max:150',
+            'livestock_heads' => 'nullable|required_if:parcel_category,livestock_poultry|integer|min:1',
             'ownership_type' => 'nullable|string|max:100',
-            'ownership_document_type' => 'nullable|string|max:120',
+            'ownership_document_type' => 'nullable|string|max:200',
+            'ownership_document_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
             'is_organic_practitioner' => 'nullable|boolean',
             'within_ancestral_domain' => 'nullable|boolean',
             'is_agrarian_reform_beneficiary' => 'nullable|boolean',
@@ -429,6 +434,10 @@ class FarmController extends Controller
             ? (float) $validated['total_farm_area']
             : 0;
 
+        $ownershipDocPath = $request->hasFile('ownership_document_file')
+            ? $request->file('ownership_document_file')->store("parcel-ownership-docs/{$farm->id}", 'public')
+            : null;
+
         $parcel = FarmParcel::create([
             'farm_id' => $farm->id,
             'parcel_number' => !empty($validated['parcel_number']) ? $validated['parcel_number'] : "Parcel {$nextNum}",
@@ -438,8 +447,13 @@ class FarmController extends Controller
             'total_farm_area' => $area,
             'parcel_size' => $area,
             'farm_type' => ($validated['farm_type'] ?? '') !== '' ? $validated['farm_type'] : 'irrigated',
+            'parcel_category' => $validated['parcel_category'] ?? 'crop',
+            'animal_type' => ($validated['parcel_category'] ?? 'crop') === 'livestock_poultry' ? ($validated['animal_type'] ?? null) : null,
+            'animal_variety' => ($validated['parcel_category'] ?? 'crop') === 'livestock_poultry' ? ($validated['animal_variety'] ?? null) : null,
+            'livestock_heads' => ($validated['parcel_category'] ?? 'crop') === 'livestock_poultry' ? ($validated['livestock_heads'] ?? null) : null,
             'ownership_type' => ($validated['ownership_type'] ?? '') !== '' ? $validated['ownership_type'] : 'registered_owner',
             'ownership_document_type' => ($validated['ownership_document_type'] ?? '') !== '' ? $validated['ownership_document_type'] : null,
+            'ownership_document_path' => $ownershipDocPath,
             'is_organic_practitioner' => $request->boolean('is_organic_practitioner'),
             'within_ancestral_domain' => $request->boolean('within_ancestral_domain'),
             'is_agrarian_reform_beneficiary' => $request->boolean('is_agrarian_reform_beneficiary'),
@@ -510,8 +524,13 @@ class FarmController extends Controller
             'city_municipality' => 'nullable|string|max:255',
             'total_farm_area' => 'nullable|numeric|min:0',
             'farm_type' => 'nullable|string|max:100',
+            'parcel_category' => 'nullable|in:crop,livestock_poultry',
+            'animal_type' => 'nullable|required_if:parcel_category,livestock_poultry|string|max:150',
+            'animal_variety' => 'nullable|string|max:150',
+            'livestock_heads' => 'nullable|required_if:parcel_category,livestock_poultry|integer|min:1',
             'ownership_type' => 'nullable|string|max:100',
-            'ownership_document_type' => 'nullable|string|max:120',
+            'ownership_document_type' => 'nullable|string|max:200',
+            'ownership_document_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
             'is_organic_practitioner' => 'nullable|boolean',
             'within_ancestral_domain' => 'nullable|boolean',
             'is_agrarian_reform_beneficiary' => 'nullable|boolean',
@@ -527,11 +546,17 @@ class FarmController extends Controller
         ]);
 
         $updateData = [];
-        foreach (['parcel_number', 'location', 'barangay', 'city_municipality', 'total_farm_area', 'farm_type', 'ownership_type', 'ownership_document_type', 'remarks', 'latitude', 'longitude'] as $field) {
+        foreach (['parcel_number', 'location', 'barangay', 'city_municipality', 'total_farm_area', 'farm_type', 'parcel_category', 'animal_type', 'animal_variety', 'livestock_heads', 'ownership_type', 'ownership_document_type', 'remarks', 'latitude', 'longitude'] as $field) {
             if ($request->has($field)) {
                 $val = $validated[$field] ?? null;
                 $updateData[$field] = ($val === '' || $val === null) ? null : $val;
             }
+        }
+        if ($request->hasFile('ownership_document_file')) {
+            if ($parcel->ownership_document_path && Storage::disk('public')->exists($parcel->ownership_document_path)) {
+                Storage::disk('public')->delete($parcel->ownership_document_path);
+            }
+            $updateData['ownership_document_path'] = $request->file('ownership_document_file')->store("parcel-ownership-docs/{$farm->id}", 'public');
         }
         if (array_key_exists('total_farm_area', $updateData) && $updateData['total_farm_area'] !== null) {
             $updateData['parcel_size'] = $updateData['total_farm_area'];
